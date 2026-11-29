@@ -1,6 +1,6 @@
 import { Conflito, ErroValidacao, NaoEncontrado } from '../../dominio/comum/erros.js'
 import {
-  ACESSOS_DIGITAL, ESTADOS_EXEMPLAR, IDIOMAS, TIPOS_OBRA, dublinCore, exemplarEmprestavel, normalizarIsbn, podeLerDigital, validarExemplar, validarObra,
+  ACESSOS_DIGITAL, ESTADOS_EXEMPLAR, IDIOMAS, TIPOS_OBRA, dublinCore, exemplarEmprestavel, normalizarIsbn, ondeEsta, podeLerDigital, validarExemplar, validarObra,
 } from '../../dominio/biblioteca/obra.js'
 
 const semAcentos = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -225,7 +225,8 @@ export class ServicoCatalogo {
       id: o.id, tipo: o.tipo, titulo: o.titulo, subtitulo: o.subtitulo, autores: o.autores, ano: o.ano, editora: o.editora, edicao: o.edicao, isbn: o.isbn,
       cota: o.cota, assuntos: o.assuntos, idioma: o.idioma, resumo: o.resumo, capa: o.capa, criadoEm: o.criadoEm,
       exemplares: exemplares.length, disponiveis: livres, devolucaoPrevista: livres ? null : proxima,
-      localizacoes: [...new Set(exemplares.map((x) => x.localizacao).filter(Boolean))],
+      // onde estão (na estante): a sala, a estante e a prateleira dos que estão disponíveis (ou de todos)
+      localizacoes: [...new Set((exemplares.some((x) => !x.emprestimo) ? exemplares.filter((x) => !x.emprestimo) : exemplares).map(ondeEsta).filter(Boolean))],
       digital: o.ficheiroId ? { podeLer: podeLerDigital(o, conta), acesso: o.acesso, tamanho: o.ficheiro?.tamanho ?? null } : null,
     }
   }

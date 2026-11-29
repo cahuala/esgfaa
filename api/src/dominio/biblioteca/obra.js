@@ -87,6 +87,13 @@ export function validarExemplar(d, atual = null) {
     r.estado = d.estado ?? 'bom'
   }
   if (d.localizacao !== undefined || !atual) r.localizacao = texto(d.localizacao, 'localizacao', 'Localização', { max: 120 })
+  // a estante da planta e a prateleira (A, B… ou 1, 2…)
+  if (d.estanteId !== undefined) {
+    const n = d.estanteId === null || d.estanteId === '' ? null : Number(d.estanteId)
+    if (n !== null && (!Number.isSafeInteger(n) || n < 1)) throw erro('estanteId', 'Estante inválida.')
+    r.estanteId = n
+  }
+  if (d.prateleira !== undefined) r.prateleira = texto(d.prateleira, 'prateleira', 'Prateleira', { max: 10 }).toUpperCase()
   return r
 }
 
@@ -95,6 +102,12 @@ export const exemplarEmprestavel = (e) => e.estado === 'bom' || e.estado === 'da
 
 // quem pode ler a versão digital
 export const podeLerDigital = (obra, conta) => Boolean(obra.ficheiroId) && (obra.acesso === 'todos' || conta?.tipo === 'docente')
+
+// onde está um exemplar, por extenso: «Sala de Leitura 1 · Estante A (Estratégia) · Prateleira 3»
+export function ondeEsta(x) {
+  if (!x.estante) return x.localizacao || ''
+  return [x.estante.local, `Estante ${x.estante.codigo}${x.estante.nome ? ` (${x.estante.nome})` : ''}`, x.prateleira && `Prateleira ${x.prateleira}`].filter(Boolean).join(' · ')
+}
 
 const xml = (s) => String(s).replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;' })[c])
 const TIPO_DC = { livro: 'Text/Book', tese: 'Text/Thesis', monografia: 'Text/Monograph', tfc: 'Text/Thesis', artigo: 'Text/Article', revista: 'Text/Serial', outro: 'Text' }

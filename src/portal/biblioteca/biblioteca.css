@@ -202,3 +202,10 @@
 @media (prefers-reduced-motion: reduce) {
   .b-livro .b-capa, .b-livro3d { transition: none; }
 }
+
+/* a biblioteca agora: aberta/fechada (abre o horário) e os lugares livres nas salas */
+.b-agora { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.b-agora-estado { border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(255, 255, 255, 0.08); color: #f3e9d2; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 600; }
+.b-agora-estado.aberta { background: rgba(42, 157, 143, 0.25); border-color: #2a9d8f; color: #fff; }
+.b-agora-estado:hover { background: rgba(255, 255, 255, 0.18); }
+.b-agora-sala { border-radius: 999px; padding: 4px 12px; font-size: 13px; background: rgba(224, 179, 84, 0.18); color: #f3e9d2; }

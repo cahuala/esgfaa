@@ -102,6 +102,8 @@ export function rotasPortal({ servicos, config, privados }) {
   r.post('/biblioteca/obras/:id/reserva', validar({ params: pId }), async (req, res) => res.status(201).json(await b.circulacao.reservar(ctx(req), req.dados.params.id)))
   r.delete('/biblioteca/reservas/:id', validar({ params: pId }), async (req, res) => res.json(await b.circulacao.cancelarMinhaReserva(ctx(req), req.dados.params.id)))
   r.post('/biblioteca/emprestimos/:id/renovar', validar({ params: pId }), async (req, res) => res.json(await b.circulacao.renovarMeu(ctx(req), req.dados.params.id)))
+  // a biblioteca agora: o horário, se está aberta e os lugares livres nas salas de leitura
+  r.get('/biblioteca/espaco', async (req, res) => res.json(await servicos.biblioteca.leitura.espacoPortal()))
   // sugestões de compra à biblioteca (e a resposta)
   r.get('/biblioteca/sugestoes', async (req, res) => res.json(await servicos.biblioteca.leitura.minhasSugestoes(ctx(req))))
   r.post('/biblioteca/sugestoes', limitar(L.mensagens), validar({ body: z.object({ titulo: z.string().max(400), autores: z.string().max(400).optional(), isbn: z.string().max(30).optional(), motivo: z.string().max(1200).optional() }) }), async (req, res) => res.status(201).json(await servicos.biblioteca.leitura.sugerir(ctx(req), req.dados.body)))

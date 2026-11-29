@@ -5,6 +5,8 @@ import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../
 import { descarregarCsv } from '../academico/documentos/csv'
 import { nomeTipo } from './comum'
 import ProcurarLeitor from './ProcurarLeitor'
+import EditorHorario from './EditorHorario'
+import { textoEstado } from '../../../utils/horarioBiblioteca'
 import { t as tx, localAtual } from '../../../i18n/linguas'
 
 const hora = (iso) => (iso ? new Date(iso).toLocaleTimeString(localAtual(), { hour: '2-digit', minute: '2-digit' }) : '—')
@@ -75,7 +77,8 @@ export default function Salas() {
                   <div className="p-3 border-bottom">
                     <div className="d-flex justify-content-between small mb-1"><span>{tx('{0} de {1} lugares ocupados', { 0: s.ocupados, 1: s.lugares })}</span><span className={s.livres ? 'text-success' : 'text-danger fw-bold'}>{s.livres ? tx('{0} livre(s)', { 0: s.livres }) : tx('Cheia')}</span></div>
                     <div className="progress" style={{ height: 8 }}><div className={`progress-bar ${s.ocupados / s.lugares > 0.9 ? 'bg-danger' : s.ocupados / s.lugares > 0.7 ? 'bg-warning' : 'bg-success'}`} style={{ width: `${Math.min(100, (s.ocupados / s.lugares) * 100)}%` }} /></div>
-                    {s.descricao && <div className="small text-muted mt-2">{s.descricao}</div>}
+                    {s.estado && <div className={`small mt-2 ${s.estado.aberto ? 'text-success' : 'text-muted'}`}><i className={`fa ${s.estado.aberto ? 'fa-door-open' : 'fa-door-closed'} me-1`} />{textoEstado(s.estado)}{s.horario && ` · ${tx('horário próprio')}`}</div>}
+                    {s.descricao && <div className="small text-muted mt-1">{s.descricao}</div>}
                   </div>
                   {s.presentes.length === 0 ? <p className="text-muted p-3 mb-0">{tx('Ninguém na sala.')}</p> : (
                     <div className="list-group list-group-flush">
@@ -179,7 +182,7 @@ function JuntarLivro({ visita, fechar, feito, falhou }) {
 }
 
 function EditarSala({ sala, fechar, feito, falhou }) {
-  const [f, setF] = useState({ nome: sala.nome, lugares: sala.lugares, descricao: sala.descricao ?? '', ativa: sala.ativa !== false })
+  const [f, setF] = useState({ nome: sala.nome, lugares: sala.lugares, descricao: sala.descricao ?? '', ativa: sala.ativa !== false, horario: sala.horario ?? null })
   async function enviar(e) {
     e.preventDefault()
     try {
@@ -187,7 +190,7 @@ function EditarSala({ sala, fechar, feito, falhou }) {
     } catch (falha) { falhou(falha) }
   }
   return (
-    <Janela titulo={sala.id ? tx('Editar a sala') : tx('Nova sala de leitura')} onFechar={fechar}
+    <Janela larga titulo={sala.id ? tx('Editar a sala') : tx('Nova sala de leitura')} onFechar={fechar}
       rodape={<><button type="button" className="btn btn-white" onClick={fechar}>{tx('Cancelar')}</button><button type="submit" form="form-sala" className="btn btn-theme">{tx('Guardar')}</button></>}>
       <form id="form-sala" onSubmit={enviar}>
         <div className="row g-2">
@@ -195,6 +198,8 @@ function EditarSala({ sala, fechar, feito, falhou }) {
           <div className="col-md-4"><label className="form-label" htmlFor="sl-lugares">{tx('Lugares')}</label><input id="sl-lugares" type="number" min={1} max={2000} className="form-control" value={f.lugares} onChange={(e) => setF({ ...f, lugares: e.target.value })} required /></div>
           <div className="col-12"><label className="form-label" htmlFor="sl-desc">{tx('Descrição (opcional)')}</label><input id="sl-desc" className="form-control" value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} placeholder={tx('Ex.: silêncio; computadores; periódicos')} /></div>
           {sala.id && <div className="col-12 form-check ms-1"><input id="sl-ativa" type="checkbox" className="form-check-input" checked={f.ativa} onChange={(e) => setF({ ...f, ativa: e.target.checked })} /><label className="form-check-label" htmlFor="sl-ativa">{tx('Aberta (recebe leitores)')}</label></div>}
+          <div className="col-12 form-check ms-1"><input id="sl-horario" type="checkbox" className="form-check-input" checked={Boolean(f.horario)} onChange={(e) => setF({ ...f, horario: e.target.checked ? { semana: { 1: [{ abre: '08:00', fecha: '17:00' }] }, encerramentos: [], nota: '' } : null })} /><label className="form-check-label" htmlFor="sl-horario">{tx('Horário próprio (senão, o da biblioteca)')}</label></div>
+          {f.horario && <div className="col-12"><EditorHorario valor={f.horario} mudar={(h) => setF({ ...f, horario: h })} /></div>}
         </div>
       </form>
     </Janela>

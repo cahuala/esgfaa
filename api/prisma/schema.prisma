@@ -1434,8 +1434,12 @@ model Exemplar {
   criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
   // a última vez que se viu na estante (inventário)
   verificadoEm DateTime? @map("verificado_em") @db.Timestamptz(3)
+  // onde está na biblioteca: a estante (da planta) e a prateleira
+  estanteId    Int?      @map("estante_id")
+  prateleira   String    @default("")
 
-  obra        Obra            @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  obra        Obra               @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  estante     EstanteBiblioteca? @relation(fields: [estanteId], references: [id], onDelete: SetNull)
   emprestimos Emprestimo[]
   consultas   ConsultaLocal[]
 
@@ -1520,10 +1524,39 @@ model SalaLeitura {
   ativa     Boolean  @default(true)
   ordem     Int      @default(0)
   criadaEm  DateTime @default(now()) @map("criada_em") @db.Timestamptz(3)
+  // quantos estão lá agora (só o número: vai para o portal, sem nomes)
+  ocupados   Int      @default(0)
+  // horário próprio da sala (o mesmo formato do da biblioteca); vazio: o da biblioteca
+  horario    Json?
 
   visitas VisitaBiblioteca[]
 
   @@map("biblioteca_salas")
+}
+
+// a planta da biblioteca: cada estante (com o código pintado nela), onde fica e quantas prateleiras tem
+model EstanteBiblioteca {
+  id          Int      @id @default(autoincrement())
+  codigo      String   @unique // A, B, C… ou E01
+  nome        String   @default("") // ex.: Estratégia e Arte Militar
+  local       String   @default("") // sala, piso ou zona (ex.: Sala de Leitura 1, Depósito)
+  prateleiras Int      @default(5)
+  assuntos    String   @default("") // ex.: CDU 355–359
+  ordem       Int      @default(0)
+  criadaEm    DateTime @default(now()) @map("criada_em") @db.Timestamptz(3)
+
+  exemplares Exemplar[]
+
+  @@map("biblioteca_estantes")
+}
+
+// configuração da biblioteca que vai também para o portal (o horário)
+model ConfiguracaoBiblioteca {
+  chave        String   @id
+  valor        Json
+  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+
+  @@map("biblioteca_config")
 }
 
 // quem está (ou esteve) a ler numa sala: entrada e saída; o leitor é uma conta do portal, um leitor da biblioteca

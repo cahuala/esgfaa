@@ -11,7 +11,8 @@ const paraLeitor = (l) => l && {
   id: l.id, numero: l.numero, tipo: l.tipo, nome: l.nome, documento: l.documento, nip: l.nip, instituicao: l.instituicao, contacto: l.contacto,
   email: l.email, validoAte: iso(l.validoAte), ativo: l.ativo, observacoes: l.observacoes, criadoEm: iso(l.criadoEm),
 }
-const paraSala = (s) => s && { id: s.id, nome: s.nome, lugares: s.lugares, descricao: s.descricao, ativa: s.ativa, ordem: s.ordem }
+const paraSala = (s) => s && { id: s.id, nome: s.nome, lugares: s.lugares, descricao: s.descricao, ativa: s.ativa, ordem: s.ordem, ocupadosPortal: s.ocupados ?? 0, horario: s.horario ?? null }
+const paraEstante = (e) => e && { id: e.id, codigo: e.codigo, nome: e.nome, local: e.local, prateleiras: e.prateleiras, assuntos: e.assuntos, ordem: e.ordem, exemplares: e._count?.exemplares ?? undefined }
 const paraVisita = (v) => v && {
   id: v.id, salaId: v.salaId, sala: v.sala?.nome, contaId: v.contaId, leitorId: v.leitorId, nome: v.nome, documento: v.documento, tipo: v.tipo,
   motivo: v.motivo, lugar: v.lugar, entrada: iso(v.entrada), saida: iso(v.saida), registadoPor: v.registadoPor,
@@ -98,6 +99,48 @@ export class RepositorioBibliotecaLeitura {
 
   async guardarSala(id, dados) {
     return paraSala(await this.prisma.salaLeitura.update({ where: { id }, data: dados }))
+  }
+
+  // quantos estão na sala agora: o número vai para o portal (sem nomes)
+  async recontar(salaId) {
+    const n = await this.prisma.visitaBiblioteca.count({ where: { salaId, saida: null } })
+    await this.prisma.salaLeitura.update({ where: { id: salaId }, data: { ocupados: n } })
+    return n
+  }
+
+  // ---------- a planta: estantes ----------
+
+  async estantes() {
+    return (await this.prisma.estanteBiblioteca.findMany({ orderBy: [{ ordem: 'asc' }, { codigo: 'asc' }], include: { _count: { select: { exemplares: true } } } })).map(paraEstante)
+  }
+
+  async estante(id) {
+    const n = Number(id)
+    if (!Number.isSafeInteger(n) || n < 1) return null
+    return paraEstante(await this.prisma.estanteBiblioteca.findUnique({ where: { id: n }, include: { _count: { select: { exemplares: true } } } }))
+  }
+
+  async guardarEstante(id, dados) {
+    try {
+      return paraEstante(id ? await this.prisma.estanteBiblioteca.update({ where: { id }, data: dados }) : await this.prisma.estanteBiblioteca.create({ data: dados }))
+    } catch (e) {
+      if (eDuplicado(e)) throw new Conflito(`Já existe a estante ${dados.codigo}.`)
+      throw e
+    }
+  }
+
+  apagarEstante(id) {
+    return this.prisma.estanteBiblioteca.delete({ where: { id } })
+  }
+
+  // ---------- configuração (o horário) ----------
+
+  async config(chave) {
+    return (await this.prisma.configuracaoBiblioteca.findUnique({ where: { chave } }))?.valor ?? null
+  }
+
+  guardarConfig(chave, valor) {
+    return this.prisma.configuracaoBiblioteca.upsert({ where: { chave }, create: { chave, valor }, update: { valor } })
   }
 
   // ---------- entradas e saídas ----------

@@ -156,13 +156,17 @@ function Formulario({ o, meta, nova, feito, falhou }) {
 }
 
 function Exemplares({ o, meta, setO, falhou }) {
-  const [n, setN] = useState({ quantidade: 1, localizacao: '', codigo: '' })
+  const [n, setN] = useState({ quantidade: 1, localizacao: '', codigo: '', estanteId: '', prateleira: '' })
+  // a planta: as estantes (para dizer onde está cada exemplar)
+  const [estantes, setEstantes] = useState([])
+  useEffect(() => { api('/biblioteca/estantes').then(setEstantes).catch(() => {}) }, [])
+  const prateleiras = (id) => Array.from({ length: estantes.find((e) => String(e.id) === String(id))?.prateleiras ?? 0 }, (_, i) => String(i + 1))
   const [aCriar, setACriar] = useState(false)
   async function adicionar(e) {
     e.preventDefault()
     setACriar(true)
     try {
-      setO(await api(`/biblioteca/obras/${o.id}/exemplares`, { metodo: 'POST', corpo: { quantidade: Number(n.quantidade), localizacao: n.localizacao, ...(n.codigo ? { codigo: n.codigo } : {}) } }))
+      setO(await api(`/biblioteca/obras/${o.id}/exemplares`, { metodo: 'POST', corpo: { quantidade: Number(n.quantidade), localizacao: n.localizacao, ...(n.estanteId ? { estanteId: Number(n.estanteId), prateleira: n.prateleira } : {}), ...(n.codigo ? { codigo: n.codigo } : {}) } }))
       setN({ ...n, codigo: '' })
     } catch (falha) {
       falhou(falha)
@@ -191,8 +195,14 @@ function Exemplares({ o, meta, setO, falhou }) {
               </span>
               <button type="button" className="btn btn-xs btn-white text-danger" onClick={() => apagar(x)} aria-label={tx('Apagar {0}', { 0: x.codigo })}><i className="fa fa-trash-alt" /></button>
             </div>
+            {estantes.length > 0 && (
+              <div className="d-flex gap-1 mt-1">
+                <select className="form-select form-select-sm w-auto" value={x.estanteId ?? ''} onChange={(e) => mudar(x, { estanteId: e.target.value ? Number(e.target.value) : null, prateleira: '' })} aria-label={tx('Estante de {0}', { 0: x.codigo })}><option value="">{tx('Estante…')}</option>{estantes.map((e) => <option key={e.id} value={e.id}>{e.codigo}{e.nome ? ` · ${e.nome}` : ''}</option>)}</select>
+                {x.estanteId && <select className="form-select form-select-sm w-auto" value={x.prateleira ?? ''} onChange={(e) => mudar(x, { prateleira: e.target.value })} aria-label={tx('Prateleira de {0}', { 0: x.codigo })}><option value="">{tx('Prateleira…')}</option>{prateleiras(x.estanteId).map((p) => <option key={p}>{p}</option>)}</select>}
+              </div>
+            )}
             <div className="small text-muted mt-1">
-              {x.localizacao || tx('Sem localização')}
+              {x.estante ? [x.estante.local, `${tx('Estante')} ${x.estante.codigo}`, x.prateleira && `${tx('Prateleira')} ${x.prateleira}`].filter(Boolean).join(' · ') : x.localizacao || tx('Sem localização')}
               {x.emprestimo && <> {tx('· com')} <b>{x.emprestimo.leitor.nome}</b> ({x.emprestimo.leitor.numero})</>}
             </div>
           </div>
@@ -201,7 +211,10 @@ function Exemplares({ o, meta, setO, falhou }) {
       <form className="panel-body border-top" onSubmit={adicionar}>
         <div className="row g-2 align-items-end">
           <div className="col-3"><label className="form-label small" htmlFor="x-qtd">{tx('Quantos')}</label><input id="x-qtd" type="number" min={1} max={50} className="form-control form-control-sm" value={n.quantidade} onChange={(e) => setN({ ...n, quantidade: e.target.value, codigo: '' })} /></div>
-          <div className="col-5"><label className="form-label small" htmlFor="x-loc">{tx('Localização')}</label><input id="x-loc" className="form-control form-control-sm" value={n.localizacao} onChange={(e) => setN({ ...n, localizacao: e.target.value })} placeholder={tx('Sala 1, estante 3')} /></div>
+          {estantes.length > 0 ? <>
+            <div className="col-3"><label className="form-label small" htmlFor="x-est">{tx('Estante')}</label><select id="x-est" className="form-select form-select-sm" value={n.estanteId} onChange={(e) => setN({ ...n, estanteId: e.target.value, prateleira: '' })}><option value="">—</option>{estantes.map((e) => <option key={e.id} value={e.id}>{e.codigo}{e.nome ? ` · ${e.nome}` : ''}</option>)}</select></div>
+            <div className="col-2"><label className="form-label small" htmlFor="x-prat">{tx('Prateleira')}</label><select id="x-prat" className="form-select form-select-sm" value={n.prateleira} onChange={(e) => setN({ ...n, prateleira: e.target.value })} disabled={!n.estanteId}><option value="">—</option>{prateleiras(n.estanteId).map((p) => <option key={p}>{p}</option>)}</select></div>
+          </> : <div className="col-5"><label className="form-label small" htmlFor="x-loc">{tx('Localização')}</label><input id="x-loc" className="form-control form-control-sm" value={n.localizacao} onChange={(e) => setN({ ...n, localizacao: e.target.value })} placeholder={tx('Sala 1, estante 3')} /></div>}
           <div className="col-4"><label className="form-label small" htmlFor="x-cod">{tx('Código')}</label><input id="x-cod" className="form-control form-control-sm" value={n.codigo} onChange={(e) => setN({ ...n, codigo: e.target.value, quantidade: 1 })} placeholder={tx('automático')} /></div>
         </div>
         <button type="submit" className="btn btn-sm btn-theme mt-2" disabled={aCriar}><i className="fa fa-plus me-1" />{aCriar ? tx('A registar…') : tx('Registar exemplar(es)')}</button>

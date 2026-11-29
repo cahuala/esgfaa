@@ -9,6 +9,7 @@ import LeitorPdf from '../../leitor/LeitorPdf'
 import { useSessao } from '../sessaoContexto'
 import { t as tx } from '../../i18n/linguas'
 import JanelaFormulario from '../JanelaFormulario'
+import { DIAS_SEMANA, periodos, textoEstado } from '../../utils/horarioBiblioteca'
 
 const MIGALHA = { rotulo: tx('Biblioteca'), para: '/biblioteca' }
 const ACADEMICOS = ['tese', 'tfc', 'monografia']
@@ -19,6 +20,29 @@ function Biblioteca() {
   if (!id) return <Sala />
   // um endereço que não é o número de uma obra volta à biblioteca
   return /^\d+$/.test(id) ? <FichaObra key={id} id={Number(id)} /> : <Navigate to="/biblioteca" replace />
+}
+
+// o horário da biblioteca (e das salas com horário próprio), os encerramentos próximos e a nota
+function Horario({ espaco, fechar }) {
+  const hoje = new Date().toISOString().slice(0, 10)
+  const proximos = (espaco.horario.encerramentos ?? []).filter((e) => (e.ate || e.de) >= hoje).slice(0, 6)
+  const linha = (h) => DIAS_SEMANA.map(([d, nome]) => <tr key={d}><th className="fw-normal">{nome}</th><td className="text-end">{periodos(h.semana?.[d])}</td></tr>)
+  return (
+    <JanelaFormulario titulo={tx('Horário da biblioteca')} aoFechar={fechar}>
+      <p className={`fw-bold ${espaco.estado.aberto ? 'text-success' : ''}`}>{textoEstado(espaco.estado)}</p>
+      <table className="table table-sm mb-3"><tbody>{linha(espaco.horario)}</tbody></table>
+      {proximos.length > 0 && <><h6>{tx('Encerramentos')}</h6><ul className="small">{proximos.map((e) => <li key={e.de}>{new Date(`${e.de}T12:00:00`).toLocaleDateString()}{e.ate && e.ate !== e.de ? ` – ${new Date(`${e.ate}T12:00:00`).toLocaleDateString()}` : ''}{e.motivo && ` · ${e.motivo}`}</li>)}</ul></>}
+      {espaco.horario.nota && <p className="small fst-italic">{espaco.horario.nota}</p>}
+      {espaco.salas.length > 0 && (
+        <>
+          <h6>{tx('Salas de leitura')}</h6>
+          <ul className="list-unstyled small mb-0">
+            {espaco.salas.map((x) => <li key={x.id} className="mb-1"><b>{x.nome}</b> — {x.lugares} {tx('lugares')} · {textoEstado(x.estado)}{x.estado.aberto && ` · ${x.livres ? tx('{0} lugar(es) livre(s)', { 0: x.livres }) : tx('cheia')}`}{x.horario && <span className="text-muted"> · {tx('horário próprio')}</span>}</li>)}
+          </ul>
+        </>
+      )}
+    </JanelaFormulario>
+  )
 }
 
 // sugerir à biblioteca a compra de um livro (e ver a resposta às sugestões anteriores)
@@ -140,7 +164,15 @@ function Sala() {
   const [resultados, setResultados] = useState(null)
   const [erro, setErro] = useState('')
   const [sugerir, setSugerir] = useState(null) // o título por onde começar
+  const [espaco, setEspaco] = useState(null) // o horário e os lugares livres nas salas
+  const [verHorario, setVerHorario] = useState(false)
   useEffect(() => { api('/biblioteca').then(setTodas).catch((e) => setErro(e.message)) }, [])
+  useEffect(() => {
+    const ler = () => api('/biblioteca/espaco').then(setEspaco).catch(() => {})
+    ler()
+    const t = setInterval(ler, 60_000)
+    return () => clearInterval(t)
+  }, [])
   const procura = q.trim() || tipo || assunto
   useEffect(() => {
     if (!procura) return undefined
@@ -179,6 +211,16 @@ function Sala() {
     <div className="b-sala">
       <header className="b-entrada">
         <div className="b-entrada-rotulo">{tx('Biblioteca · Escola Superior de Guerra')}</div>
+        {espaco && (
+          <div className="b-agora">
+            <button type="button" className={`b-agora-estado ${espaco.estado.aberto ? 'aberta' : ''}`} onClick={() => setVerHorario(true)} title={tx('Ver o horário')}>
+              <i className={`fa ${espaco.estado.aberto ? 'fa-door-open' : 'fa-door-closed'} me-1`} />{textoEstado(espaco.estado)} <i className="fa fa-clock ms-1 opacity-75" />
+            </button>
+            {espaco.salas.filter((x) => x.estado.aberto).map((x) => (
+              <span key={x.id} className="b-agora-sala" title={tx('{0} de {1} lugares ocupados', { 0: x.ocupados, 1: x.lugares })}><i className="fa fa-chair me-1" />{x.nome}: <b>{x.livres ? tx('{0} lugar(es) livre(s)', { 0: x.livres }) : tx('cheia')}</b></span>
+            ))}
+          </div>
+        )}
         <h1>{tx('Escolha o seu próximo livro')}</h1>
         <p>{tx('Percorra as estantes, abra a ficha de cada obra, leia no portal o que tem versão digital e reserve o que quer levantar no balcão.')}</p>
         <form className="b-procura" role="search" onSubmit={(e) => { e.preventDefault(); definir({ assunto: '' }) }}>
@@ -210,6 +252,7 @@ function Sala() {
       ) : obras.length === 0 ? <Vazio>{tx('A biblioteca ainda não tem obras no catálogo.')}</Vazio> : (
         estantes.map(([t, n, l]) => <Estante key={t} titulo={t} nota={n} obras={l} />)
       )}
+      {verHorario && espaco && <Horario espaco={espaco} fechar={() => setVerHorario(false)} />}
       {sugerir !== null && <SugerirLivro titulo={sugerir} fechar={() => setSugerir(null)} />}
       {todas.regras && <p className="small text-muted">{tx('Pode ter até')} {todas.regras.maximo} {tx('livros de cada vez, por')} {todas.regras.prazoDias} {tx('dias. Levanta-se e devolve-se no balcão da biblioteca.')}</p>}
     </div>

@@ -23,7 +23,8 @@ const paraObra = (o) => o && {
   criadoEm: iso(o.criadoEm), atualizadoEm: iso(o.atualizadoEm),
   ...(o.exemplares ? {
     exemplares: o.exemplares.map((x) => ({
-      id: x.id, codigo: x.codigo, estado: x.estado, localizacao: x.localizacao,
+      id: x.id, codigo: x.codigo, estado: x.estado, localizacao: x.localizacao, estanteId: x.estanteId ?? null, prateleira: x.prateleira ?? '',
+      estante: x.estante ? { id: x.estante.id, codigo: x.estante.codigo, nome: x.estante.nome, local: x.estante.local } : null,
       emprestimo: x.emprestimos?.[0] ? paraEmprestimo(x.emprestimos[0]) : null,
       emConsulta: Boolean(x.consultas?.length), verificadoEm: iso(x.verificadoEm),
     })),
@@ -58,7 +59,7 @@ export class RepositorioBiblioteca {
   async listarObras({ tipo = '', soDigital = false, soPortal = false, portal = '' } = {}) {
     const l = await this.prisma.obra.findMany({
       where: { ...(tipo ? { tipo } : {}), ...(soDigital ? { ficheiroId: { not: null } } : {}), ...(soPortal ? { portal: 'aprovado' } : portal ? { portal } : {}) }, orderBy: [{ titulo: 'asc' }], take: 20_000,
-      include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom, consultas: emConsulta } } },
+      include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom, consultas: emConsulta, estante: true } } },
     })
     return l.map(paraObra)
   }
@@ -78,7 +79,7 @@ export class RepositorioBiblioteca {
     const n = Number(id)
     if (!Number.isSafeInteger(n) || n < 1) return null
     return paraObra(await this.prisma.obra.findUnique({
-      where: { id: n }, include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom, consultas: emConsulta } } },
+      where: { id: n }, include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom, consultas: emConsulta, estante: true } } },
     }))
   }
 

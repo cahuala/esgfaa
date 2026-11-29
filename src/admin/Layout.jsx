@@ -325,6 +325,7 @@ function Layout({ children }) {
               { para: '/biblioteca', icone: 'fa-book', texto: tx('Catálogo'), fim: true, ver: pode('biblioteca.ver') },
               { para: '/biblioteca/emprestimos', icone: 'fa-hand-holding', texto: tx('Empréstimos'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/salas', icone: 'fa-book-reader', texto: tx('Salas de leitura'), ver: pode('biblioteca.ver') },
+              { para: '/biblioteca/espaco', icone: 'fa-clock', texto: tx('Horário e planta'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/leitores', icone: 'fa-id-card', texto: tx('Leitores'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/sugestoes', icone: 'fa-lightbulb', texto: tx('Sugestões de compra'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/inventario', icone: 'fa-clipboard-check', texto: tx('Inventário'), ver: pode('biblioteca.ver') },

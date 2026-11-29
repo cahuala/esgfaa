@@ -53,6 +53,7 @@ import LeitoresBiblioteca from './paginas/biblioteca/Leitores'
 import SugestoesBiblioteca from './paginas/biblioteca/Sugestoes'
 import InventarioBiblioteca from './paginas/biblioteca/Inventario'
 import RelatoriosBiblioteca from './paginas/biblioteca/Relatorios'
+import EspacoBiblioteca from './paginas/biblioteca/Espaco'
 import Integridade from './paginas/integridade/Integridade'
 import PedidosAcademicos from './paginas/academico/Pedidos'
 import ProvasImprimir from './paginas/academico/ProvasImprimir'
@@ -115,6 +116,7 @@ function App() {
         {pode('biblioteca.ver') && <Route path="/biblioteca/sugestoes" element={<SugestoesBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/inventario" element={<InventarioBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/relatorios" element={<RelatoriosBiblioteca />} />}
+        {pode('biblioteca.ver') && <Route path="/biblioteca/espaco" element={<EspacoBiblioteca />} />}
         {pode('academico.ver') && <Route path="/academico/turmas/:id/pauta-final" element={<PautaFinal />} />}
         {pode('academico.ver') && <Route path="/academico/turmas/:id/oficios" element={<Oficios />} />}
         {pode('academico.ver') && <Route path="/academico/turmas/:id/horario-mensal" element={<HorarioMensal />} />}

@@ -54,7 +54,17 @@ export function rotasBiblioteca({ servicos, config, privados }) {
   r.post('/leitores-biblioteca/importar', validar({ body: z.object({ linhas: linhas.max(5000), tipo: z.string().max(20).default('efectivo'), simular: z.boolean().default(true) }) }), async (req, res) => res.json(await leitura.importarLeitores(ctx(req), req.dados.body)))
 
   // salas de leitura: as salas, quem lá está, entradas, saídas e os livros lidos lá dentro
-  const sala = z.object({ nome: z.string().max(100).optional(), lugares: z.coerce.number().int().optional(), descricao: z.string().max(400).optional(), ativa: z.boolean().optional(), ordem: z.coerce.number().int().optional() })
+  const periodo = z.object({ abre: z.string().max(5), fecha: z.string().max(5) })
+  const horario = z.object({ semana: z.record(z.string().regex(/^[0-6]$/), z.array(periodo).max(4)), encerramentos: z.array(z.object({ de: z.string().max(10), ate: z.string().max(10).optional(), motivo: z.string().max(200).optional() })).max(60).default([]), nota: z.string().max(600).default('') })
+  const sala = z.object({ nome: z.string().max(100).optional(), lugares: z.coerce.number().int().optional(), descricao: z.string().max(400).optional(), ativa: z.boolean().optional(), ordem: z.coerce.number().int().optional(), horario: horario.nullable().optional() })
+  // o horário (configurado pelo bibliotecário) e a planta (estantes e prateleiras)
+  r.get('/horario', async (req, res) => res.json(await leitura.horario(ctx(req))))
+  r.put('/horario', validar({ body: horario }), async (req, res) => res.json(await leitura.guardarHorario(ctx(req), req.dados.body)))
+  const estante = z.object({ codigo: z.string().max(20).optional(), nome: z.string().max(100).optional(), local: z.string().max(100).optional(), prateleiras: z.coerce.number().int().optional(), assuntos: z.string().max(150).optional(), ordem: z.coerce.number().int().optional() })
+  r.get('/estantes', async (req, res) => res.json(await leitura.estantes(ctx(req))))
+  r.post('/estantes', validar({ body: estante }), async (req, res) => res.status(201).json(await leitura.guardarEstante(ctx(req), null, req.dados.body)))
+  r.put('/estantes/:id', validar({ params: pId, body: estante }), async (req, res) => res.json(await leitura.guardarEstante(ctx(req), req.dados.params.id, req.dados.body)))
+  r.delete('/estantes/:id', validar({ params: pId }), async (req, res) => res.json(await leitura.apagarEstante(ctx(req), req.dados.params.id)))
   r.get('/salas', async (req, res) => res.json(await leitura.salas(ctx(req))))
   r.post('/salas', validar({ body: sala }), async (req, res) => res.status(201).json(await leitura.criarSala(ctx(req), req.dados.body)))
   r.put('/salas/:id', validar({ params: pId, body: sala }), async (req, res) => res.json(await leitura.editarSala(ctx(req), req.dados.params.id, req.dados.body)))

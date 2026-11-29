@@ -303,8 +303,8 @@ export const obra = z.object({
   isbn: texto(40).nullable().optional(), cota: texto(100).optional(), assuntos: textoOuLista.optional(), idioma: texto(10).optional(),
   resumo: texto(6000).optional(), acesso: texto(20).optional(), capa: texto(300).optional(), removerDigital: z.union([z.boolean(), texto(5)]).optional(),
 })
-export const exemplares = z.object({ quantidade: z.coerce.number().int().optional(), codigo: texto(60).optional(), estado: texto(20).optional(), localizacao: texto(200).optional() })
-export const exemplar = z.object({ codigo: texto(60).optional(), estado: texto(20).optional(), localizacao: texto(200).optional() })
+export const exemplares = z.object({ quantidade: z.coerce.number().int().optional(), codigo: texto(60).optional(), estado: texto(20).optional(), localizacao: texto(200).optional(), estanteId: idNumerico.nullable().optional(), prateleira: texto(10).optional() })
+export const exemplar = z.object({ codigo: texto(60).optional(), estado: texto(20).optional(), localizacao: texto(200).optional(), estanteId: idNumerico.nullable().optional(), prateleira: texto(10).optional() })
 export const filtrosObras = z.object({ q: texto(200).default(''), tipo: texto(20).default(''), soDigital: z.enum(['1', '0', '']).default('').transform((v) => v === '1') })
 export const emprestar = z.object({ codigo: texto(60).default(''), contaId: idNumerico.optional(), leitorId: idNumerico.optional() })
 export const devolver = z.object({ codigo: texto(60).optional(), id: idNumerico.optional() })

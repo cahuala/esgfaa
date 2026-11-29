@@ -1,6 +1,7 @@
 import { describe, it, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { criarAmbiente, relogioFalso } from '../apoio/ambiente.js'
+import { estadoHorario, validarHorario } from '../../src/dominio/biblioteca/horario.js'
 
 const NOVA = 'Portal2026segura'
 
@@ -9,6 +10,26 @@ const NOVA = 'Portal2026segura'
   leitura (entrada, lotação, livros lidos lá dentro, saída), sugestões de compra, importação do catálogo,
   inventário e relatório.
 */
+describe('biblioteca: o horário', () => {
+  const h = validarHorario({ semana: { 1: [{ abre: '14:00', fecha: '18:00' }, { abre: '08:00', fecha: '12:00' }], 6: [{ abre: '09:00', fecha: '13:00' }] }, encerramentos: [{ de: '2026-11-11', motivo: 'Dia da Independência' }] })
+  it('valida e ordena os períodos; recusa horas trocadas ou sobrepostas', () => {
+    assert.deepEqual(h.semana[1].map((p) => p.abre), ['08:00', '14:00'])
+    assert.throws(() => validarHorario({ semana: { 2: [{ abre: '10:00', fecha: '09:00' }] } }), /depois da de abertura/)
+    assert.throws(() => validarHorario({ semana: { 2: [{ abre: '08:00', fecha: '12:00' }, { abre: '11:00', fecha: '13:00' }] } }), /sobrepõem/)
+    assert.throws(() => validarHorario({ semana: { 2: [{ abre: '8h', fecha: '12:00' }] } }), /HH:MM/)
+  })
+  it('aberta agora, fecha às…, próxima abertura e encerramentos (hora de Luanda)', () => {
+    // segunda 2026-11-02 10:30 em Luanda = 09:30 UTC
+    assert.deepEqual(estadoHorario(h, '2026-11-02T09:30:00Z'), { aberto: true, fechaAs: '12:00', proxima: null, encerramento: null })
+    const almoco = estadoHorario(h, '2026-11-02T11:30:00Z')
+    assert.deepEqual([almoco.aberto, almoco.proxima.abre, almoco.proxima.hoje], [false, '14:00', true])
+    const fimDeSemana = estadoHorario(h, '2026-11-08T10:00:00Z') // domingo
+    assert.deepEqual([fimDeSemana.aberto, fimDeSemana.proxima.dia, fimDeSemana.proxima.amanha], [false, 'Segunda-feira', true])
+    const feriado = estadoHorario(h, '2026-11-11T09:00:00Z') // quarta, mas encerrada (sem horário a quarta, segue para sábado)
+    assert.deepEqual([feriado.aberto, feriado.encerramento.motivo], [false, 'Dia da Independência'])
+  })
+})
+
 describe('biblioteca: leitores, salas de leitura, sugestões, inventário e relatórios', () => {
   let amb, bib, ana, anaId, sala
   const codigos = []
@@ -80,6 +101,31 @@ describe('biblioteca: leitores, salas de leitura, sugestões, inventário e rela
     await bib.post(`/api/admin/biblioteca/entradas/${a.id}/saida`).expect(200)
     await bib.post('/api/admin/biblioteca/emprestimos').send({ codigo: codigos[1], contaId: anaId }).expect(201)
     assert.equal((await bib.get('/api/admin/biblioteca/visitas').expect(200)).body.length, 2)
+  })
+
+  it('a planta e o horário: onde está cada livro, e no portal o horário e os lugares livres', async () => {
+    const est = (await bib.post('/api/admin/biblioteca/estantes').send({ codigo: 'a', nome: 'Estratégia', local: 'Sala de Leitura 1', prateleiras: 6 }).expect(201)).body
+    assert.equal(est[0].codigo, 'A')
+    assert.equal((await bib.post('/api/admin/biblioteca/estantes').send({ codigo: 'A' })).status, 409)
+    const obras = (await bib.get('/api/admin/biblioteca/obras')).body
+    const x = obras.flatMap((o) => o.exemplares).find((e) => e.codigo === codigos[2])
+    await bib.put(`/api/admin/biblioteca/exemplares/${x.id}`).send({ estanteId: est[0].id, prateleira: '3' }).expect(200)
+    assert.equal((await bib.delete(`/api/admin/biblioteca/estantes/${est[0].id}`)).status, 409) // tem livros
+    // o portal (as obras autorizadas pelo Comandante) diz onde está
+    const comandante = amb.com((await amb.criarUtilizador('comandante')).token)
+    const obra = obras.find((o) => o.exemplares.some((e) => e.id === x.id))
+    await bib.post(`/api/admin/biblioteca/obras/${obra.id}/portal`).expect(200)
+    await comandante.post(`/api/admin/publicacoes/biblioteca_obras/${obra.id}/decisao`).send({ decisao: 'aprovar' }).expect(200)
+    const ficha = (await ana.get(`/api/portal/biblioteca/obras/${obra.id}`).expect(200)).body
+    assert.ok(ficha.localizacoes.includes('Sala de Leitura 1 · Estante A (Estratégia) · Prateleira 3'))
+    // o horário, configurado pelo bibliotecário, e os lugares livres (sem nomes) no portal
+    assert.equal((await bib.put('/api/admin/biblioteca/horario').send({ semana: { 1: [{ abre: '18:00', fecha: '08:00' }] } })).status, 400)
+    await bib.put('/api/admin/biblioteca/horario').send({ semana: { 1: [{ abre: '08:00', fecha: '17:00' }] }, encerramentos: [], nota: 'Aberta à segunda' }).expect(200)
+    const espaco = (await ana.get('/api/portal/biblioteca/espaco').expect(200)).body
+    assert.equal(espaco.horario.nota, 'Aberta à segunda')
+    assert.equal(espaco.estado.aberto, true) // segunda 2026-11-02, 10:00 em Luanda
+    assert.deepEqual(espaco.salas.map((s2) => [s2.nome, s2.lugares, s2.ocupados]), [['Sala de Leitura 1', 2, 1]])
+    assert.ok(!JSON.stringify(espaco).includes('Visitante Avulso'))
   })
 
   it('sugestões de compra: o leitor sugere no portal e recebe a resposta', async () => {

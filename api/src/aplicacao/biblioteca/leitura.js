@@ -2,6 +2,7 @@ import { Conflito, ErroValidacao, NaoEncontrado } from '../../dominio/comum/erro
 import { limparTexto } from '../../dominio/comum/texto.js'
 import { exemplarEmprestavel } from '../../dominio/biblioteca/obra.js'
 import { TIPOS_LEITOR } from '../../dominio/biblioteca/emprestimo.js'
+import { DIAS, HORARIO_PADRAO, estadoHorario, validarHorario } from '../../dominio/biblioteca/horario.js'
 
 /*
   A biblioteca para lá dos empréstimos:
@@ -121,11 +122,13 @@ export class ServicoBibliotecaLeitura {
     const inicioDia = new Date(agora)
     inicioDia.setHours(0, 0, 0, 0)
     const [salas, presentes, hoje] = await Promise.all([this.leitura.salas({ todas: true }), this.leitura.presentes(), this.leitura.visitasEntre(inicioDia, new Date(agora.getTime() + 60_000))])
+    const geral = (await this.leitura.config('horario')) ?? HORARIO_PADRAO
     return {
       salas: salas.map((s) => {
         const ali = presentes.filter((p) => p.salaId === s.id)
-        return { ...s, ocupados: ali.length, livres: Math.max(0, s.lugares - ali.length), presentes: ali, livrosEmConsulta: ali.reduce((n, p) => n + p.consultas.filter((c) => !c.fim).length, 0) }
+        return { ...s, ocupados: ali.length, livres: Math.max(0, s.lugares - ali.length), presentes: ali, livrosEmConsulta: ali.reduce((n, p) => n + p.consultas.filter((c) => !c.fim).length, 0), estado: estadoHorario(s.horario ?? geral, agora) }
       }),
+      estado: estadoHorario(geral, agora),
       hoje: { visitas: hoje.length, consultas: hoje.reduce((n, v) => n + v.consultas.length, 0), saidas: hoje.filter((v) => v.saida).length },
       tipos: TIPOS_LEITOR,
     }
@@ -142,6 +145,8 @@ export class ServicoBibliotecaLeitura {
     if (d.descricao !== undefined) r.descricao = texto(d.descricao, 'descricao', 'Descrição', { max: 300 })
     if (d.ativa !== undefined) r.ativa = Boolean(d.ativa)
     if (d.ordem !== undefined) r.ordem = Number(d.ordem) || 0
+    // horário próprio da sala (null: o da biblioteca)
+    if (d.horario !== undefined) r.horario = d.horario === null ? null : validarHorario(d.horario)
     return r
   }
 
@@ -186,6 +191,7 @@ export class ServicoBibliotecaLeitura {
     const ocupados = (await this.leitura.presentes()).filter((p) => p.salaId === sala.id).length
     if (ocupados >= sala.lugares) throw new Conflito(`A sala ${sala.nome} está cheia (${sala.lugares} lugares).`)
     const v = await this.leitura.entrar({ salaId: sala.id, ...quem, motivo: texto(motivo, 'motivo', 'Motivo', { max: 120 }), lugar: texto(lugar, 'lugar', 'Lugar', { max: 20 }), entrada: this.relogio.agora(), registadoPor: ctx.actor.nome || '' })
+    await this.leitura.recontar(sala.id)
     await this.auditoria.registar(ctx, { acao: 'entrada_sala_leitura', colecao: 'biblioteca', alvoId: v.id, alvoTitulo: `${v.nome} → ${sala.nome}` })
     return v
   }
@@ -201,6 +207,7 @@ export class ServicoBibliotecaLeitura {
     ctx.actor.exigir('biblioteca.gerir')
     const v = await this.#visitaAberta(visitaId)
     const g = await this.leitura.sair(v.id, this.relogio.agora())
+    await this.leitura.recontar(v.salaId)
     await this.auditoria.registar(ctx, { acao: 'saida_sala_leitura', colecao: 'biblioteca', alvoId: v.id, alvoTitulo: v.nome, detalhes: { livros: v.consultas.filter((c) => !c.fim).length } })
     return g
   }
@@ -241,6 +248,65 @@ export class ServicoBibliotecaLeitura {
     const inicio = de ? local(de, false) : new Date(new Date(fim).setHours(0, 0, 0, 0))
     if (Number.isNaN(inicio.getTime()) || Number.isNaN(fim.getTime())) throw erro('de', 'Datas inválidas.')
     return this.leitura.visitasEntre(inicio, new Date(fim.getTime() + 1))
+  }
+
+  // ---------- horário (configurado pelo bibliotecário) ----------
+
+  async horario(ctx) {
+    ctx.actor.exigir('biblioteca.ver')
+    const h = (await this.leitura.config('horario')) ?? HORARIO_PADRAO
+    return { horario: h, estado: estadoHorario(h, this.relogio.agora()), dias: DIAS }
+  }
+
+  async guardarHorario(ctx, dados) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const h = validarHorario(dados)
+    await this.leitura.guardarConfig('horario', h)
+    await this.auditoria.registar(ctx, { acao: 'horario_biblioteca', colecao: 'biblioteca', alvoTitulo: 'horário da biblioteca' })
+    return this.horario(ctx)
+  }
+
+  // ---------- a planta: estantes e prateleiras ----------
+
+  async estantes(ctx) {
+    ctx.actor.exigir('biblioteca.ver')
+    return this.leitura.estantes()
+  }
+
+  async guardarEstante(ctx, id, d) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const atual = id ? await this.leitura.estante(id) : null
+    if (id && !atual) throw new NaoEncontrado('Estante não encontrada.')
+    const n = Number(d.prateleiras ?? atual?.prateleiras ?? 5)
+    if (!Number.isInteger(n) || n < 1 || n > 30) throw erro('prateleiras', 'Prateleiras: de 1 a 30.')
+    const codigo = texto(d.codigo ?? atual?.codigo, 'codigo', 'Código da estante', { min: 1, max: 10 }).toUpperCase()
+    if (!/^[A-Z0-9-]+$/.test(codigo)) throw erro('codigo', 'Código da estante: letras e algarismos (ex.: A, B, E01).')
+    const e = await this.leitura.guardarEstante(atual?.id ?? null, {
+      codigo, prateleiras: n, nome: texto(d.nome ?? atual?.nome, 'nome', 'Nome', { max: 80 }), local: texto(d.local ?? atual?.local, 'local', 'Onde fica', { max: 80 }),
+      assuntos: texto(d.assuntos ?? atual?.assuntos, 'assuntos', 'Assuntos', { max: 120 }), ordem: Number(d.ordem ?? atual?.ordem ?? 0) || 0,
+    })
+    await this.auditoria.registar(ctx, { acao: id ? 'editar_estante' : 'criar_estante', colecao: 'biblioteca', alvoId: e.id, alvoTitulo: `Estante ${e.codigo}` })
+    return this.leitura.estantes()
+  }
+
+  async apagarEstante(ctx, id) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const e = await this.leitura.estante(id)
+    if (!e) throw new NaoEncontrado('Estante não encontrada.')
+    if (e.exemplares) throw new Conflito(`A estante ${e.codigo} tem ${e.exemplares} exemplar(es): mude-os primeiro para outra estante.`)
+    await this.leitura.apagarEstante(e.id)
+    return this.leitura.estantes()
+  }
+
+  /*
+    No portal (o que é público, sem nomes): o horário e se está aberta agora, e as salas com os lugares livres.
+    No servidor online os números chegam do sistema da biblioteca (replicação).
+  */
+  async espacoPortal() {
+    const agora = this.relogio.agora()
+    const geral = (await this.leitura.config('horario')) ?? HORARIO_PADRAO
+    const salas = (await this.leitura.salas()).map((s) => ({ id: s.id, nome: s.nome, descricao: s.descricao, lugares: s.lugares, ocupados: s.ocupadosPortal, livres: Math.max(0, s.lugares - s.ocupadosPortal), horario: s.horario, estado: estadoHorario(s.horario ?? geral, agora) }))
+    return { horario: geral, estado: estadoHorario(geral, agora), dias: DIAS, salas }
   }
 
   // ---------- sugestões de compra ----------
