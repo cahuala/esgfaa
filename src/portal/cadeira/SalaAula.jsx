@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../api'
+import JanelaFormulario from '../JanelaFormulario'
 import { useSessao } from '../sessaoContexto'
 import { Bloqueio, Vazio } from '../componentes'
 import { dataHora, estadoSessao, faltam, nota, primeiroNome } from '../formatar'
@@ -16,7 +19,9 @@ import { t as tx } from '../../i18n/linguas'
   e, ao meio, o que se escolheu — a entrada da sala, um capítulo ou a aula aberta
   (PDF no leitor, vídeo, página, pasta, trabalho, questionário…), com "anterior / seguinte".
   Endereços: ?capitulo=ID (ou "geral") e ?atividade=material-5, como na página da cadeira.
-  O docente pode pré-visualizá-la (?ver=estudante): vê o que os estudantes veem, sem entregar nem responder.
+  O docente pode pré-visualizá-la (?ver=estudante): vê o que os estudantes veem, sem entregar nem responder; e abre
+  os seus materiais aqui também (com os capítulos ao lado). Como no YouTube: a aula grande ao meio, a lista dos
+  capítulos com o que já se viu à direita, e no canto de cima «Mensagem ao professor» sobre esse conteúdo.
 */
 const chaveGrupo = (g) => (g.id === null ? 'geral' : String(g.id))
 
@@ -38,6 +43,8 @@ function SalaAula(props) {
   const atual = especie ? ordem.find((a) => a.chave === `${especie}-${atividadeId}`) : null
   const grupoAtual = atual ? grupos.find((g) => g.itens.includes(atual)) : capitulo ? grupos.find((g) => chaveGrupo(g) === capitulo) : null
   const feita = (a) => concluida(a, progresso)
+  // o docente (fora da pré-visualização) não tem progresso: no índice vê só quantas actividades há
+  const comProgresso = !props.eDocente || previsualizar
   const feitas = ordem.filter(feita).length
   // "continuar": a última aula aberta nesta cadeira; senão a primeira por fazer dos capítulos (a secção geral fica para o fim)
   const ultima = lerContinuar(conta.id)
@@ -102,7 +109,7 @@ function SalaAula(props) {
             <button type="button" className={`p-sala-inicio ${!atual && !grupoAtual ? 'ativo' : ''}`} onClick={() => ir({})}>
               <i className="fa fa-chalkboard me-2" />{tx('Sala de aula')}
             </button>
-            {ordem.length > 0 && (
+            {ordem.length > 0 && comProgresso && (
               <div className="p-sala-progresso" title={tx('{0} de {1} actividades concluídas', { 0: feitas, 1: ordem.length })}>
                 <div className="progress"><div className="progress-bar bg-success" style={{ width: `${Math.round((feitas / ordem.length) * 100)}%` }} /></div>
                 <span>{feitas}/{ordem.length}</span>
@@ -122,7 +129,7 @@ function SalaAula(props) {
                     <span className={`p-sala-num ${completo ? 'completo' : ''}`}>{completo ? <i className="fa fa-check" /> : g.id === null ? <i className="fa fa-home" /> : (grupos[0].id === null ? i : i + 1)}</span>
                     <span className="p-sala-capitulo-titulo">
                       <span>{g.titulo}</span>
-                      <small>{g.fechado ? <><i className="fa fa-lock me-1" />{tx('Abre')} {dataHora(g.disponivelDe)}</> : tx('{0} de {1} concluídas', { 0: n, 1: g.itens.length })}</small>
+                      <small>{g.fechado ? <><i className="fa fa-lock me-1" />{tx('Abre')} {dataHora(g.disponivelDe)}</> : comProgresso ? tx('{0} de {1} concluídas', { 0: n, 1: g.itens.length }) : tx('{0} actividade(s)', { 0: g.itens.length })}</small>
                     </span>
                     <i className={`fa fa-chevron-${estaAberto ? 'up' : 'down'} p-sala-seta`} aria-hidden="true" />
                   </button>
@@ -136,7 +143,7 @@ function SalaAula(props) {
                             <button type="button" className={`p-sala-item ${a === atual ? 'ativo' : ''} ${a.bloqueio ? 'fechado' : ''}`} onClick={() => abrirItem(a)} aria-current={a === atual ? 'page' : undefined}>
                               <span className={`p-sala-item-icone ${a.bloqueio ? 'bg-gray-400' : t.cor}`}><i className={`fa ${a.bloqueio ? 'fa-lock' : t.icone}`} /></span>
                               <span className="p-sala-item-titulo">{a.titulo}</span>
-                              <Marca a={a} feita={feita(a)} />
+                              {comProgresso && <Marca a={a} feita={feita(a)} />}
                             </button>
                           </li>
                         )
@@ -324,18 +331,28 @@ function Previa({ a, abrirComoDocente }) {
 // a aula aberta: o conteúdo do item e a navegação para o anterior e o seguinte
 function Aula(props) {
   const { a, grupo, ordem, abrirItem, abrirGrupo, irPara } = props
+  const [mensagem, setMensagem] = useState(false)
   const i = ordem.indexOf(a)
   const anterior = ordem[i - 1]
   const seguinte = ordem[i + 1]
   return (
     <>
-      <nav className="p-sala-migalhas" aria-label={tx('Localização na sala')}>
-        <button type="button" onClick={() => irPara({})}>{tx('Sala de aula')}</button>
-        <i className="fa fa-chevron-right" aria-hidden="true" />
-        {grupo && <button type="button" onClick={() => abrirGrupo(grupo)}>{grupo.titulo}</button>}
-        <i className="fa fa-chevron-right" aria-hidden="true" />
-        <span aria-current="page">{a.titulo}</span>
-      </nav>
+      <div className="p-sala-aula-topo">
+        <nav className="p-sala-migalhas" aria-label={tx('Localização na sala')}>
+          <button type="button" onClick={() => irPara({})}>{tx('Sala de aula')}</button>
+          <i className="fa fa-chevron-right" aria-hidden="true" />
+          {grupo && <button type="button" onClick={() => abrirGrupo(grupo)}>{grupo.titulo}</button>}
+          <i className="fa fa-chevron-right" aria-hidden="true" />
+          <span aria-current="page">{a.titulo}</span>
+        </nav>
+        <div className="p-sala-aula-acoes">
+          {!props.eDocente && (props.feita(a)
+            ? <span className="badge bg-success"><i className="fa fa-check me-1" />{tx('Visto')}</span>
+            : <span className="badge bg-light text-dark border"><i className="far fa-circle me-1" />{tx('Por ver')}</span>)}
+          {!props.eDocente && !props.previsualizar && props.c.docentes.length > 0 && <button type="button" className="btn btn-sm btn-theme" onClick={() => setMensagem(true)} title={tx('Enviar uma mensagem ao professor sobre este conteúdo')}><i className="fa fa-comment-dots me-1" />{tx('Mensagem ao professor')}</button>}
+        </div>
+      </div>
+      {mensagem && <MensagemProfessor c={props.c} a={a} grupo={grupo} avisar={props.avisar} aoFechar={() => setMensagem(false)} />}
 
       {a.especie === 'material' && <VerMaterial {...props} so={a.id} />}
       {props.previsualizar && a.especie !== 'material' ? <Previa a={a} abrirComoDocente={props.abrirComoDocente} /> : (
@@ -360,6 +377,63 @@ function Aula(props) {
         )}
       </div>
     </>
+  )
+}
+
+/*
+  Mensagem ao professor sobre o conteúdo aberto: vai para as Mensagens do docente escolhido (o regente, por omissão),
+  com a referência da aula (cadeira, capítulo e título) no início; o docente recebe a notificação.
+*/
+function MensagemProfessor({ c, a, grupo, avisar, aoFechar }) {
+  const docentes = [...c.docentes].sort((x, y) => (x.papel === 'regente' ? -1 : 0) - (y.papel === 'regente' ? -1 : 0))
+  const [para, setPara] = useState(docentes[0]?.id)
+  const [texto, setTexto] = useState('')
+  const [aEnviar, setAEnviar] = useState(false)
+  const [enviada, setEnviada] = useState(null)
+  const referencia = `${tx('Sobre')} «${a.titulo}» (${c.codigo} ${c.nome}${grupo?.id ? ` · ${grupo.titulo}` : ''}):`
+  async function enviar(e) {
+    e.preventDefault()
+    setAEnviar(true)
+    try {
+      await api(`/mensagens/${para}`, { metodo: 'POST', corpo: { texto: `${referencia}\n\n${texto.trim()}` } })
+      setEnviada(para)
+    } catch (falha) {
+      avisar({ tipo: 'erro', texto: falha.message })
+    } finally { setAEnviar(false) }
+  }
+  return (
+    <JanelaFormulario titulo={tx('Mensagem ao professor')} aoFechar={aoFechar}>
+      {enviada ? (
+        <div className="text-center py-2">
+          <i className="fa fa-check-circle fa-3x text-success mb-2" />
+          <p className="fw-bold mb-1">{tx('Mensagem enviada.')}</p>
+          <p className="small text-muted">{tx('A resposta do professor aparece nas suas Mensagens.')}</p>
+          <div className="d-flex justify-content-center gap-2">
+            <Link to={`/mensagens/${enviada}`} className="btn btn-white"><i className="fa fa-envelope me-1" />{tx('Ver a conversa')}</Link>
+            <button type="button" className="btn btn-theme" onClick={aoFechar}>{tx('Voltar à aula')}</button>
+          </div>
+        </div>
+      ) : (
+        <form className="p-formulario" onSubmit={enviar}>
+          {docentes.length > 1 && (
+            <div className="mb-2">
+              <label htmlFor="msg-para" className="form-label">{tx('Para')}</label>
+              <select id="msg-para" className="form-select" value={para} onChange={(e) => setPara(Number(e.target.value))}>
+                {docentes.map((d) => <option key={d.id} value={d.id}>{d.nome} — {d.papel === 'regente' ? tx('Regente') : tx('Assistente')}</option>)}
+              </select>
+            </div>
+          )}
+          {docentes.length === 1 && <p className="small mb-2"><i className="fa fa-chalkboard-teacher me-1" />{tx('Para')}: <strong>{docentes[0].nome}</strong></p>}
+          <div className="p-msg-referencia small mb-2"><i className="fa fa-quote-left me-1" />{referencia}</div>
+          <label htmlFor="msg-texto" className="form-label">{tx('A sua pergunta ou comentário')}</label>
+          <textarea id="msg-texto" className="form-control" rows={5} maxLength={5000} value={texto} onChange={(e) => setTexto(e.target.value)} autoFocus required placeholder={tx('Ex.: Na página 12 não percebi…')} />
+          <div className="d-flex justify-content-end gap-2 mt-3">
+            <button type="button" className="btn btn-white" onClick={aoFechar}>{tx('Cancelar')}</button>
+            <button type="submit" className="btn btn-theme" disabled={aEnviar || !texto.trim() || !para}><i className={`fa ${aEnviar ? 'fa-spinner fa-spin' : 'fa-paper-plane'} me-1`} />{tx('Enviar')}</button>
+          </div>
+        </form>
+      )}
+    </JanelaFormulario>
   )
 }
 

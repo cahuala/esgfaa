@@ -82,7 +82,8 @@ function Cadeira() {
   const separadores = SEPARADORES.filter((s) => !s.docente || eDocente).map((s) => (s.id === 'curso' && !eDocente ? { ...s, texto: tx('Sala de aula'), icone: 'fa-chalkboard' } : s))
   // o docente pode ver a sala como os estudantes a veem (?ver=estudante)
   const previsualizar = eDocente && params.get('ver') === 'estudante'
-  const naSala = (!eDocente || previsualizar) && (especie || separador === 'curso')
+  // o docente abre os seus materiais (PDF, vídeo, página…) na sala também: a aula ao meio e os capítulos ao lado
+  const naSala = ((!eDocente || previsualizar) && (especie || separador === 'curso')) || (eDocente && especie === 'material')
   const contagem = { avisos: c.avisos.length, forum: c.forum.topicos }
 
   return (
