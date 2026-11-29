@@ -2,6 +2,7 @@ import { criarConfig } from './infraestrutura/config.js'
 import { criarContentor } from './contentor.js'
 import { criarApp } from './interfaces/http/app.js'
 import { prepararSistema } from './aplicacao/arranque.js'
+import { soIdentificacao } from './infraestrutura/bd/soIdentificacao.js'
 import { semear } from '../scripts/semear.js'
 import { cifrarExistentes } from './infraestrutura/bd/cifraDados.js'
 
@@ -13,6 +14,9 @@ const contentor = criarContentor(config)
 // dados pessoais de antes da encriptação: cifram-se no arranque (só o que ainda está em texto)
 const cifrados = await cifrarExistentes(contentor.prismaBase, contentor.cifraDados)
 if (cifrados) console.log(`Dados pessoais cifrados em ${cifrados} registo(s).`)
+// só o Sistema de Pessoal guarda os dados pessoais: as contas ficam só com a identificação
+const limpas = await soIdentificacao(contentor.prisma)
+if (limpas) console.log(`Dados pessoais retirados de ${limpas} conta(s) (ficam só no Sistema de Pessoal).`)
 
 // 1.º arranque: carrega os conteúdos atuais do site para a base de dados
 // (em todos os sistemas: o site público não fica em branco e a Gestão Escolar tem logo os cursos; quando a Gestão

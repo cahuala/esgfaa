@@ -1,6 +1,6 @@
 # Referência da API da Gestão Escolar, Site, Biblioteca e Portal (`api/`)
 
-> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 503 rotas.
+> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 506 rotas.
 
 Um só código (`api/`) serve vários sistemas separados, conforme `SISTEMA` (escolar, site, biblioteca, ciberseguranca, online): cada um só monta as rotas que lhe pertencem (ver `api/src/interfaces/http/app.js`). Respostas em JSON; erros como `{ "erro": "mensagem", "codigo": "..." }` com o estado HTTP certo (400 validação, 401 sem sessão, 403 sem permissão, 404, 409 conflito, 429 limite). As entradas são validadas com zod (`api/src/interfaces/http/esquemas.js`); a coluna «Validação» diz que esquema valida os parâmetros (`params`), a consulta (`query`) e o corpo (`body`).
 
@@ -212,7 +212,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/secretaria.js`](../../api/src/interfac
 | `POST` | `/api/admin/academico/contas/:id/repor-senha` | params: pId | `p.registo.reporSenha` |  |
 | `GET` | `/api/admin/academico/turmas` |  | `a.turmas.listarTurmas` |  |
 | `POST` | `/api/admin/academico/turmas` | body: turma | `a.turmas.criarTurma` |  |
-| `GET` | `/api/admin/academico/turmas/:id` | params: pId | `a.turmas.turma` |  |
+| `GET` | `/api/admin/academico/turmas/:id` | params: pId, query: esquema na rota | `a.turmas.turma` |  |
 | `GET` | `/api/admin/academico/turmas/:id/horario-mensal` | params: pId, query: esquema na rota | `a.horarioMensal.doMes` | horário mensal da turma: os dias úteis × os tempos, com a cadeira (e a sessão) ou um texto em cada célula |
 | `PUT` | `/api/admin/academico/turmas/:id/horario-mensal` | params: pId, body: esquema na rota | `a.horarioMensal.guardar` |  |
 | `GET` | `/api/admin/academico/directores-curso` |  | `a.turmas.directoresDeCurso` | lista do curso (todas as turmas de um curso num ano lectivo), pela ordem hierárquica o Director de cada curso (designado pela Administração Escolar) |
@@ -426,7 +426,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/traducoes.js`](../../api/src/interface
 
 Sessão do portal em cookie HttpOnly. O que cada um vê é decidido no servidor pela matrícula (estudante) ou pela docência da cadeira (regente, assistente).
 
-Ficheiro: [`api/src/interfaces/http/rotas/portal.js`](../../api/src/interfaces/http/rotas/portal.js) · 196 rotas.
+Ficheiro: [`api/src/interfaces/http/rotas/portal.js`](../../api/src/interfaces/http/rotas/portal.js) · 197 rotas.
 
 #### Geral
 
@@ -435,6 +435,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/portal.js`](../../api/src/interfaces/h
 | `GET` | `/api/portal/desafio` |  |  |  |
 | `POST` | `/api/portal/traduzir` | body: traduzirTextos | `traducaoDados.traduzir` |  |
 | `GET` | `/api/portal/eu` |  | `sessaoPortal.eu` |  |
+| `GET` | `/api/portal/assinantes` |  | `administracaoEscolar.conclusao.assinantes` | quem assina hoje os documentos (cargo, nome e posto), para os Excel que se exportam no portal (ex.: a pauta) |
 | `GET` | `/api/portal/eu/foto` |  | `pessoal.registo.fotoDaConta` | ficheiro |
 | `POST` | `/api/portal/sair` |  | `sessaoPortal.sair` |  |
 | `PUT` | `/api/portal/eu/senha` | body: mudarSenha | `sessaoPortal.mudarSenha` |  |
@@ -702,12 +703,14 @@ Ficheiro: [`api/src/interfaces/http/rotas/lti.js`](../../api/src/interfaces/http
 
 Só entre servidores: pedidos assinados com HMAC-SHA256 e a hora (janela de 5 minutos), com o segredo partilhado `INTEGRACAO_SEGREDO`. O Pessoal envia as pessoas (docentes e estudantes), os cargos e quem assina.
 
-Ficheiro: [`api/src/interfaces/http/rotas/integracao.js`](../../api/src/interfaces/http/rotas/integracao.js) · 7 rotas.
+Ficheiro: [`api/src/interfaces/http/rotas/integracao.js`](../../api/src/interfaces/http/rotas/integracao.js) · 9 rotas.
 
 #### Geral
 
 | Método | Endereço | Validação | Serviço | Notas |
 |---|---|---|---|---|
+| `POST` | `/api/integracao/pessoal/efectivos` |  |  |  |
+| `POST` | `/api/integracao/pessoal/pendencias` |  |  |  |
 | `POST` | `/api/integracao/pessoal/ficha-acesso` |  |  | ficha de acesso pedida no Pessoal: palavra-passe inicial nova (só vai na resposta, para imprimir) |
 | `POST` | `/api/integracao/pessoal/estado-contas` |  |  | estado das contas (número, ativa, último acesso, palavra-passe inicial) para as tabelas do Pessoal |
 | `POST` | `/api/integracao/pessoal/contas` |  |  |  |

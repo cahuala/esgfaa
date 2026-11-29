@@ -25,6 +25,7 @@ import Carregar from '../componentes/Carregar'
 import { Campo, Carregando, Condicoes, Erro, Escolha, Estado, InputData, Modal, NaoEncontrado } from '../componentes/Ui'
 import { anos, dataPt } from '../formatar'
 import { descarregarMeusDados } from '../../utils/meusDados'
+import NadaConsta from '../componentes/NadaConsta'
 
 // campo da ficha como no SIGP: rótulo pequeno em maiúsculas e o valor numa caixa
 const Dado = ({ r, v, cheio }) => (
@@ -121,6 +122,8 @@ export default function Perfil() {
         </div>
       </div>
 
+      {/* «nada consta» da Biblioteca: só aparece se tiver livros por devolver */}
+      <NadaConsta pessoaId={p.id} compacto />
       <div className="pes-ficha-tabs" role="tablist">
         {ABAS.map(([k, t, ic]) => (k === 'militar' && !militar ? [k, 'Profissional', 'fa-briefcase'] : [k, t, ic])).map(([k, t, ic]) => <button key={k} type="button" role="tab" aria-selected={aba === k} className={`pes-ftab ${aba === k ? 'active' : ''}`} onClick={() => setAba(k)}><i className={`fa ${ic}`} />{t}{k === 'familiares' && (p.agregado?.length ?? 0) > 0 && <span className="pes-ftab-n">{p.agregado.length}</span>}</button>)}
       </div>

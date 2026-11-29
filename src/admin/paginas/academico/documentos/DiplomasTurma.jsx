@@ -67,7 +67,7 @@ function DiplomasTurma() {
     setEstado('enviar')
     try {
       const r = await api(`/academico/turmas/${turmaId}/certificados`, { metodo: 'POST', corpo: { estudanteIds: paraEnviar.map((x) => x.estudante.id) } })
-      setD({ turma: r.turma, direto: r.direto, estudantes: r.estudantes })
+      setD({ turma: r.turma, direto: r.direto, estudantes: r.estudantes, biblioteca: r.biblioteca })
       setSel(new Set())
       setAviso({ tipo: r.erros.length ? 'erro' : undefined, texto: [direto ? tx('{0} emitido(s).', { 0: r.enviados }) : tx('{0} enviado(s) ao Comandante: ficam disponíveis quando ele aprovar.', { 0: r.enviados }), ...r.erros].join(' ') })
     } catch (e) { setAviso({ tipo: 'erro', texto: e.message }) } finally { setEstado('') }
@@ -101,6 +101,7 @@ function DiplomasTurma() {
           : tx('1) marque os estudantes; 2) «Enviar ao Comandante» — ele aprova uma só vez para todos; 3) depois de aprovados, «Imprimir» ou «Descarregar PDF» — todos de uma vez. Os já aprovados reimprimem-se sempre que for preciso (2.ª via).')}
       </div>
 
+      {d.biblioteca?.erro && <div className="alert alert-warning py-2 small"><i className="fa fa-book me-2" />{d.biblioteca.erro}</div>}
       <div className="row">
         <div className="col-xl-8">
           <Painel titulo={tx('Estudantes da turma')} acoes={<span className="small text-muted">{tx('{0} aprovado(s) · {1} à espera · {2} por enviar', { 0: conta('aprovado'), 1: conta('pendente'), 2: conta('por pedir') + conta('recusado') })}</span>} corpo={false}>
@@ -127,6 +128,8 @@ function DiplomasTurma() {
                           <span className={`badge ${cor}`}>{tx(x.estado === 'por pedir' && direto ? 'Por emitir' : rotulo)}</span>
                           {x.estado === 'nao concluido' && <div className="small text-muted">{x.motivo}</div>}
                           {x.estado === 'recusado' && <div className="small text-danger">{x.aprovacao?.motivo}</div>}
+                          {/* «nada consta» da Biblioteca: avisa (não bloqueia) os livros que ainda tem */}
+                          {x.livrosPorDevolver?.length > 0 && <div className="small text-danger" title={x.livrosPorDevolver.map((l) => l.titulo).join(' · ')}><i className="fa fa-book me-1" />{tx('{0} livro(s) da biblioteca por devolver', { 0: x.livrosPorDevolver.length })}</div>}
                         </td>
                         <td className="text-end">{x.estado !== 'nao concluido' && <Link to={`/academico/documentos/turma/${t.id}/certificado/${e.id}`} className="btn btn-xs btn-white" title={tx('Ver só este estudante')}><i className="fa fa-eye" /></Link>}</td>
                       </tr>

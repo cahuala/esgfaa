@@ -89,6 +89,7 @@ const GESTAO = [
 ]
 const PESSOAL = [
   { titulo: 'API do Sistema de Gestão de Pessoal', ficheiro: 'api-pessoal/src/http/rotas.js', prefixo: '/api', porSegmento: true, texto: 'Só na rede interna. Sessão em cookie HttpOnly; depois de autenticar, `podeNaRota(papel, método, caminho)` decide antes de chegar ao serviço (por área: ver nas leituras, alterar nas escritas), e os serviços voltam a confirmar o que é sensível. Todas as alterações ficam na auditoria.' },
+  { titulo: 'Consulta das fichas pelos outros sistemas', ficheiro: 'api-pessoal/src/http/integracao.js', prefixo: '/api/integracao', texto: 'Só a Gestão Escolar e a Biblioteca, na rede interna, em pedido assinado (INTEGRACAO_CHAVE, cabeçalhos X-Esg-*). Devolve os dados pessoais pedidos, sem os guardar do outro lado; cada consulta fica na auditoria.' },
   { titulo: 'Relógios de ponto (protocolo ADMS/iclock)', ficheiro: 'api-pessoal/src/http/aparelhosPonto.js', prefixo: '/iclock', texto: 'Os relógios biométricos enviam as marcações. Só aceita aparelhos registados (número de série) e das redes configuradas.' },
 ]
 

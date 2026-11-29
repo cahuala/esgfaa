@@ -12,7 +12,8 @@ import { t as tx } from '../../../i18n/linguas'
 import { useAnoTrabalho } from '../../anoTrabalho'
 
 const RAMOS = [tx('Exército'), tx('Força Aérea Nacional'), tx('Marinha de Guerra Angolana')]
-const VAZIO = { tipo: 'estudante', nome: '', email: '', posto: '', ramo: '', nip: '', telefone: '', departamento: '' }
+// só a identificação: os dados pessoais (telefone, nascimento…) registam-se no Sistema de Pessoal
+const VAZIO = { tipo: 'estudante', nome: '', email: '', posto: '', ramo: '', nip: '', departamento: '' }
 
 /*
   Registo de estudantes e docentes (Repartição de Pessoal e Quadros): dados pessoais e conta do portal.
@@ -53,7 +54,7 @@ function Registo() {
     return () => clearTimeout(t)
   }, [carregar])
 
-  const dadosDe = (x) => ({ posto: x.posto, ramo: x.ramo, nip: x.nip, telefone: x.telefone, ...(x.tipo === 'docente' ? { departamento: x.departamento } : {}) })
+  const dadosDe = (x) => ({ posto: x.posto, ramo: x.ramo, nip: x.nip, ...(x.tipo === 'docente' ? { departamento: x.departamento } : {}) })
   async function guardar(e) {
     e.preventDefault()
     setErroForm('')
@@ -75,7 +76,7 @@ function Registo() {
   const abrirEdicao = (c) => {
     setEditar(c.id)
     setErroForm('')
-    setF({ tipo: c.tipo, nome: c.nome, email: c.email, posto: c.dados?.posto || '', ramo: c.dados?.ramo || '', nip: c.dados?.nip || '', telefone: c.dados?.telefone || '', departamento: c.dados?.departamento || '' })
+    setF({ tipo: c.tipo, nome: c.nome, email: c.email, posto: c.dados?.posto || '', ramo: c.dados?.ramo || '', nip: c.dados?.nip || '', departamento: c.dados?.departamento || '' })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const ativar = (c) => api(`/academico/contas/${c.id}`, { metodo: 'PUT', corpo: { ativo: !c.ativo } })
@@ -167,7 +168,6 @@ function Registo() {
                   <div className="col-md-6"><label className="form-label" htmlFor="r-posto">{tx('Posto')}</label><input id="r-posto" className="form-control" value={f.posto} onChange={(e) => setF({ ...f, posto: e.target.value })} /></div>
                   <div className="col-md-6"><label className="form-label" htmlFor="r-ramo">{tx('Ramo')}</label><select id="r-ramo" className="form-select" value={f.ramo} onChange={(e) => setF({ ...f, ramo: e.target.value })}><option value="">—</option>{RAMOS.map((r) => <option key={r}>{r}</option>)}</select></div>
                   <div className="col-md-6"><label className="form-label" htmlFor="r-nip">{tx('NIP')}</label><input id="r-nip" className="form-control" value={f.nip} onChange={(e) => setF({ ...f, nip: e.target.value })} /></div>
-                  <div className="col-md-6"><label className="form-label" htmlFor="r-tel">{tx('Telefone')}</label><input id="r-tel" className="form-control" value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} /></div>
                   {f.tipo === 'docente' && <div className="col-12"><label className="form-label" htmlFor="r-dep">{tx('Departamento')}</label><input id="r-dep" className="form-control" value={f.departamento} onChange={(e) => setF({ ...f, departamento: e.target.value })} /></div>}
                 </div>
                 {!editar && <div className="form-text mb-3">{tx('O sistema dá uma palavra-passe inicial ao acaso, na ficha de acesso a entregar à pessoa; o portal obriga a mudá-la na primeira entrada.')}</div>}

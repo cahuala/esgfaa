@@ -10,6 +10,7 @@ import { Cabecalho, Campo, Carregando, Escolha, EscolhaCategoriaDocente, InputDa
 import { EscolhaSituacao } from '../componentes/Situacao'
 import { BANCOS } from '../bancos'
 import { textoDespacho } from '../despacho'
+import NadaConsta from '../componentes/NadaConsta'
 
 const VAZIA = {
   tipo: 'militar', vinculo: 'funcionario', nome: '', nomeGuerra: '', nip: '', numeroAgente: '', bi: '', dataNascimento: '', genero: '', estadoCivil: '', naturalidade: '', provincia: '', nacionalidade: 'Angolana', pai: '', mae: '',
@@ -368,6 +369,8 @@ export default function FormularioFicha() {
               {id && <label className="form-check"><input type="checkbox" className="form-check-input" checked={!d.ativo} onChange={(e) => set('ativo')(!e.target.checked)} /> <span className="form-check-label text-danger">Já não serve na Escola</span></label>}
             </div>
             {id && !d.ativo && <>
+              {/* antes de sair: os livros da biblioteca que ainda tem */}
+              <div className="col-12"><NadaConsta pessoaId={id} /></div>
               <Campo rotulo="Saiu da Escola em" col="col-md-3" ajuda="Vazio = hoje.">{data('dataSaidaEscola')}</Campo>
               <Campo rotulo="Motivo da saída" col="col-md-5" ajuda="Conta nos mapas de ausências (transferidos, mortos, condenados).">
                 {(() => {

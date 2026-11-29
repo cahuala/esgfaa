@@ -74,6 +74,30 @@ e envia-os à Gestão Escolar em `POST /api/integracao/...`, com assinatura **HM
 Ensino…) para os documentos sairem assinados por quem está no cargo. A **matrícula não é automática**: a Gestão
 Escolar só sugere a turma; a Repartição matricula.
 
+### 5.1A Só o Pessoal guarda os dados pessoais
+
+Decisão da Escola: com excepção do Sistema de Pessoal, nenhum sistema guarda dados pessoais.
+
+- A Gestão Escolar, a Biblioteca e o servidor online guardam só a **identificação**: nome, NIP/número, posto, ramo,
+  unidade e e-mail (`CAMPOS_IDENTIFICACAO` em `api/src/aplicacao/academico/pessoal/registo.js`).
+- O telefone, a data de nascimento, a naturalidade, a província, a nacionalidade, o género, a habilitação, a área
+  de formação, a função e a especialidade **consultam-se ao vivo** no Pessoal (`POST /api/integracao/fichas` do
+  Pessoal, pedido assinado com `INTEGRACAO_CHAVE`; `api/src/infraestrutura/pessoal/fichasPessoal.js`), quando se abre
+  uma ficha ou se imprime uma lista que os pede. Juntam-se só à resposta; cada consulta fica na auditoria do Pessoal.
+- No arranque, cada sistema retira das contas que já tinha os dados pessoais copiados antes desta decisão
+  (`api/src/infraestrutura/bd/soIdentificacao.js`).
+- Configuração: `PESSOAL_API_URL` na Gestão Escolar e na Biblioteca (os instaladores põem-no quando o Pessoal está no
+  mesmo servidor). O servidor online nunca chega ao Pessoal. Sem ligação, as colunas saem em branco, com aviso.
+
+### 5.1B Efectivo da Escola na Biblioteca e «nada consta»
+
+- O Pessoal envia à Biblioteca o efectivo da Escola (militares e civis: referência, nome, NIP, posto, unidade e se
+  ainda está na Escola) de 10 em 10 minutos, só quando muda (`BIBLIOTECA_API_URL` no Pessoal). Cada um fica leitor
+  com cartão, sem documentos nem contactos; quem sai da Escola fica inactivo e não leva mais livros.
+- **«Nada consta»**: a ficha da pessoa no Pessoal e o registo da saída mostram os livros por devolver
+  (`GET /api/pessoas/:id/nada-consta`); os diplomas da turma na Gestão Escolar mostram os dos estudantes
+  (`BIBLIOTECA_API_URL` na Gestão, ou o serviço local na instalação completa). Avisa, não bloqueia.
+
 ### 5.2 Replicação (sistemas internos ⇄ online)
 
 - Cada tabela tem um **dono** (`api/src/dominio/replicacao/donos.js`): o Site é dono das notícias e páginas; a Gestão

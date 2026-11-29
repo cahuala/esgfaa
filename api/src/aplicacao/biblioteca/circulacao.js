@@ -12,8 +12,8 @@ const dia = (d) => new Date(d).toLocaleDateString('pt-PT', { timeZone: 'Africa/L
   Todos os dias: lembrete 2 dias antes do prazo e aviso a quem está em atraso (no portal e por e-mail).
 */
 export class ServicoCirculacao {
-  constructor({ biblioteca, leitura, contas, notificacoes, correio, auditoria, relogio }) {
-    Object.assign(this, { biblioteca, leitura, contas, notificacoes, correio, auditoria, relogio })
+  constructor({ biblioteca, leitura, contas, notificacoes, correio, auditoria, relogio, fichasPessoal = null }) {
+    Object.assign(this, { biblioteca, leitura, contas, notificacoes, correio, auditoria, relogio, fichasPessoal })
   }
 
   // o leitor de um empréstimo: { externo: true } é um leitor da biblioteca
@@ -68,7 +68,15 @@ export class ServicoCirculacao {
     ctx.actor.exigir('biblioteca.ver')
     const c = await this.#leitorPara(externo ? { leitorId: id } : { contaId: id })
     const agora = this.relogio.agora()
-    return { id: c.id, externo, nome: c.nome, numero: c.numero, tipo: c.tipo, email: c.email, contacto: c.contacto ?? '', instituicao: c.instituicao ?? '', emprestimos: (await this.biblioteca.doLeitor(c.id, { externo })).map((e) => this.#comEstado(e, agora, c.tipo)) }
+    // a ficha do pessoal da Escola, dos estudantes e dos docentes consulta-se ao vivo no Sistema de Pessoal (não se guarda aqui)
+    const pessoaId = externo && /^pessoal-\d+$/.test(c.refPessoal ?? '') ? Number(c.refPessoal.slice(8)) : null
+    const consulta = !this.fichasPessoal ? null : pessoaId ? await this.fichasPessoal.porPessoas([pessoaId]) : !externo ? await this.fichasPessoal.porContas([c.id]) : null
+    const fichaPessoal = consulta ? { ligada: consulta.ligada, erro: consulta.erro, dados: consulta.dados[pessoaId ?? c.id] ?? null } : null
+    return {
+      id: c.id, externo, nome: c.nome, numero: c.numero, tipo: c.tipo, email: c.email, contacto: c.contacto ?? '', instituicao: c.instituicao ?? '', posto: c.posto ?? c.dados?.posto ?? '',
+      doPessoal: Boolean(pessoaId) || !externo, ativo: c.ativo, fichaPessoal,
+      emprestimos: (await this.biblioteca.doLeitor(c.id, { externo })).map((e) => this.#comEstado(e, agora, c.tipo)),
+    }
   }
 
   async emprestar(ctx, { codigo, contaId, leitorId }) {

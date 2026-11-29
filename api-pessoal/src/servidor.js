@@ -59,10 +59,17 @@ async function enviarTudo() {
 }
 const intervalo = sinc.ativa ? setInterval(enviarTudo, 3_000) : null
 
+// o efectivo da Escola para a Biblioteca (só a identificação; só quando mudou): ao arrancar e de 10 em 10 minutos
+const consulta = contentor.servicos.consultaFichas
+const enviarEfectivo = () => consulta.enviarEfectivo().catch((e) => console.error('Efectivo para a Biblioteca:', e.message))
+const intervaloEfectivo = consulta.bibliotecaLigada ? setInterval(enviarEfectivo, 10 * 60_000) : null
+if (consulta.bibliotecaLigada) setTimeout(enviarEfectivo, 20_000).unref()
+
 async function parar() {
   clearInterval(intervalo)
   clearInterval(intervaloComandante)
   clearInterval(intervaloGuias)
+  clearInterval(intervaloEfectivo)
   servidor.close()
   await contentor.fechar()
   process.exit(0)

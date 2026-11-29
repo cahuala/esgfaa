@@ -68,7 +68,8 @@ export function criarApp(contentor, { registarErro } = {}) {
   const tem = (...s) => sistema === 'completo' || s.includes(sistema)
   // a troca entre os sistemas separados (o servidor online recebe; o corpo assina-se tal como vem)
   if (sistema === 'online') app.use('/api/replicacao', semCache, rotasReplicacao({ contentor }))
-  if (tem('escolar')) app.use('/api/integracao', semCache, rotasIntegracao({ servicos, config }))
+  // o Sistema de Pessoal: as contas e as assinaturas para a Gestão Escolar; o efectivo e o «nada consta» para a Biblioteca
+  if (tem('escolar', 'biblioteca')) app.use('/api/integracao', semCache, rotasIntegracao({ servicos, config, escolar: tem('escolar'), biblioteca: tem('biblioteca') }))
   app.use(express.json({ limit: '2mb', strict: true }))
   // as gravações da fila sem ligação não se repetem (X-Id-Pedido)
   app.use(pedidoUnico())

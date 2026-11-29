@@ -653,6 +653,57 @@ $extra
 "@ | Set-Content -Path "$dir\$id.xml" -Encoding UTF8
   if (-not (Get-Service $id -ErrorAction SilentlyContinue)) { Correr "$dir\$id.exe" @('install') }
 }
+# a consulta das fichas no Sistema de Pessoal (só o Pessoal guarda os dados pessoais): a Gestão Escolar e a Biblioteca
+# perguntam-lhe o telefone, o nascimento, a habilitação… quando abrem uma ficha ou imprimem uma lista que os pede
+if ($Sistema -in @('escolar', 'biblioteca') -and (Test-Path $PessoalEnv)) {
+  $portaPessoal = (Select-String -Path $PessoalEnv -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  $chavePessoal = (Select-String -Path $PessoalEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
+  if ($portaPessoal -and $chavePessoal) {
+    $linhasEnv = @(Get-Content $EnvFicheiro -Encoding UTF8)
+    # a Gestão Escolar mantém a sua chave (o Pessoal alinha-se por ela, abaixo); a Biblioteca usa a do Pessoal
+    $querida = @("PESSOAL_API_URL=http://127.0.0.1:$portaPessoal") + $(if ($Sistema -eq 'biblioteca') { @("INTEGRACAO_CHAVE=$chavePessoal") } else { @() })
+    if (@($querida | Where-Object { $linhasEnv -notcontains $_ }).Count) {
+      $apagar = if ($Sistema -eq 'biblioteca') { '^(PESSOAL_API_URL|INTEGRACAO_CHAVE)=' } else { '^PESSOAL_API_URL=' }
+      $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch $apagar }) + $querida
+      [IO.File]::WriteAllLines($EnvFicheiro, [string[]]$linhasEnv, (New-Object Text.UTF8Encoding $false))
+    }
+    Ok 'consulta das fichas no Sistema de Pessoal deste servidor ligada'
+  }
+}
+
+# o «nada consta» da Biblioteca antes dos diplomas: a Gestão Escolar pergunta à Biblioteca deste servidor (a mesma chave)
+$EscolarEnv = 'C:\ESG-Gestao-Escolar\config\escolar.env'
+$BibliotecaEnv = 'C:\ESG-Biblioteca\config\biblioteca.env'
+if ($Sistema -eq 'escolar' -and (Test-Path $BibliotecaEnv)) {
+  $portaBib = (Select-String -Path $BibliotecaEnv -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  if ($portaBib) {
+    $linhasEnv = @(Get-Content $EnvFicheiro -Encoding UTF8)
+    if ($linhasEnv -notcontains "BIBLIOTECA_API_URL=http://127.0.0.1:$portaBib") {
+      $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^BIBLIOTECA_API_URL=' }) + "BIBLIOTECA_API_URL=http://127.0.0.1:$portaBib"
+      [IO.File]::WriteAllLines($EnvFicheiro, [string[]]$linhasEnv, (New-Object Text.UTF8Encoding $false))
+    }
+    Ok 'ligação à Biblioteca deste servidor (o «nada consta» antes dos diplomas)'
+  }
+}
+if ($Sistema -eq 'biblioteca' -and (Test-Path $EscolarEnv)) {
+  # sem o Pessoal neste servidor, a Biblioteca usa a chave da Gestão Escolar (a que ela assina)
+  if (-not (Test-Path $PessoalEnv)) {
+    $chaveEscolar = (Select-String -Path $EscolarEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
+    $linhasEnv = @(Get-Content $EnvFicheiro -Encoding UTF8)
+    if ($chaveEscolar -and $linhasEnv -notcontains "INTEGRACAO_CHAVE=$chaveEscolar") {
+      $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^INTEGRACAO_CHAVE=' }) + "INTEGRACAO_CHAVE=$chaveEscolar"
+      [IO.File]::WriteAllLines($EnvFicheiro, [string[]]$linhasEnv, (New-Object Text.UTF8Encoding $false))
+    }
+  }
+  $actual = @(Get-Content $EscolarEnv -Encoding UTF8)
+  if ($actual -notcontains "BIBLIOTECA_API_URL=http://127.0.0.1:$PortaApi") {
+    $le = @($actual | Where-Object { $_ -notmatch '^BIBLIOTECA_API_URL=' }) + "BIBLIOTECA_API_URL=http://127.0.0.1:$PortaApi"
+    [IO.File]::WriteAllLines($EscolarEnv, [string[]]$le, (New-Object Text.UTF8Encoding $false))
+    if (Get-Service 'ESG-Escolar' -ErrorAction SilentlyContinue) { Restart-Service 'ESG-Escolar' -Force -ErrorAction SilentlyContinue }
+  }
+  Ok 'Gestão Escolar deste servidor ligada à Biblioteca (o «nada consta» antes dos diplomas)'
+}
+
 Servico $Svc "ESG — $Titulo" $Node "--env-file=&quot;$EnvFicheiro&quot; src\server.js"
 Servico "$Svc-Web" "ESG — $Titulo — HTTPS (Caddy)" "$Destino\caddy\caddy.exe" "run --config &quot;$Caddyfile&quot; --adapter caddyfile" "  <env name=`"AppData`" value=`"$Dados\caddy`"/>" "$Destino\caddy"
 Servico "$Svc-Copias" "ESG — $Titulo — cópias de segurança diárias" $Node "--env-file=&quot;$EnvFicheiro&quot; scripts\copias.mjs agendar --sistema portal" "  <env name=`"PATH`" value=`"$PgBin;%PATH%`"/>" "$Destino\sistema"
@@ -725,6 +776,20 @@ if ($Sistema -eq 'escolar' -and (Test-Path $PessoalEnv)) {
     Ok 'Sistema de Pessoal deste servidor ligado à Gestão Escolar (envia os docentes e os estudantes)'
   } else { Ok 'Sistema de Pessoal já ligado à Gestão Escolar (não se mexeu nele)' }
   $Ligado = $true
+}
+
+# a Biblioteca neste servidor: o Sistema de Pessoal passa a enviar-lhe o efectivo da Escola (só a identificação) e
+# a perguntar-lhe o «nada consta» antes da saída de alguém
+if ($Sistema -eq 'biblioteca' -and (Test-Path $PessoalEnv)) {
+  # o Pessoal está em produção: só se mexe na configuração dele (e só se reinicia) se a ligação mudou
+  $actual = @(Get-Content $PessoalEnv -Encoding UTF8)
+  $querida = "BIBLIOTECA_API_URL=http://127.0.0.1:$PortaApi"
+  if ($actual -notcontains $querida) {
+    $lp = @($actual | Where-Object { $_ -notmatch '^BIBLIOTECA_API_URL=' }) + $querida
+    [IO.File]::WriteAllLines($PessoalEnv, [string[]]$lp, (New-Object Text.UTF8Encoding $false))
+    if (Get-Service 'ESG-Pessoal' -ErrorAction SilentlyContinue) { Restart-Service 'ESG-Pessoal' -Force -ErrorAction SilentlyContinue }
+    Ok 'Sistema de Pessoal deste servidor ligado à Biblioteca (envia o efectivo da Escola)'
+  } else { Ok 'Sistema de Pessoal já ligado à Biblioteca (não se mexeu nele)' }
 }
 
 # a palavra-passe inicial já criou o administrador: não fica no ficheiro de configuração

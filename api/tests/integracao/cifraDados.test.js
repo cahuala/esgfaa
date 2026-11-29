@@ -16,7 +16,7 @@ describe('Portal: dados pessoais cifrados na base de dados (AES-256-GCM)', () =>
   })
   after(() => amb.fechar())
 
-  it('dados da conta (posto, NIP, telefone): cifrados na base, legíveis no portal', async () => {
+  it('dados da conta (posto, NIP): cifrados na base, legíveis no portal; o telefone não se guarda (fica no Pessoal)', async () => {
     const corpo = JSON.stringify({ pessoas: [{ ref: 'pessoal-77', tipo: 'docente', nome: 'Coronel Mateus Kiala', email: 'mateus.kiala@esgfaa.gov.ao', ativo: true, dados: { posto: 'Coronel', ramo: 'EXE', nip: 'NIP7788', telefone: '+244 923 111 222' } }] })
     const data = String(Math.floor(Date.now() / 1000))
     await amb.http().post('/api/integracao/pessoal/contas').set('Content-Type', 'application/json').set('X-Pessoal-Data', data).set('X-Pessoal-Assinatura', assinar(data, corpo)).send(corpo).expect(200)
@@ -25,7 +25,7 @@ describe('Portal: dados pessoais cifrados na base de dados (AES-256-GCM)', () =>
     assert.ok(!JSON.stringify(bruto.dados).includes('NIP7788') && !JSON.stringify(bruto.dados).includes('923'))
     assert.equal(bruto.nome, 'Coronel Mateus Kiala') // nome e e-mail ficam em claro (entrar, procurar)
     const conta = await amb.contentor.repositorios.contasPortal.porEmail('mateus.kiala@esgfaa.gov.ao')
-    assert.deepEqual([conta.dados.nip, conta.dados.telefone], ['NIP7788', '+244 923 111 222'])
+    assert.deepEqual([conta.dados.nip, conta.dados.telefone], ['NIP7788', undefined])
     const lista = (await adm.get('/api/admin/academico/contas?tipo=docente').expect(200)).body
     const l = (Array.isArray(lista) ? lista : lista.contas ?? lista.itens ?? []).find((x) => x.email === 'mateus.kiala@esgfaa.gov.ao')
     assert.equal(l?.dados?.posto ?? l?.posto, 'Coronel')

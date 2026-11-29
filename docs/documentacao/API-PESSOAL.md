@@ -1,6 +1,6 @@
 # Referência da API do Sistema de Gestão de Pessoal (`api-pessoal/`)
 
-> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 194 rotas.
+> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 196 rotas.
 
 Servidor próprio, só na rede interna, com base de dados própria. Respostas em JSON; erros como `{ "erro": "mensagem", "codigo": "..." }`. Validação com zod (`api-pessoal/src/http/esquemas.js`).
 
@@ -8,7 +8,7 @@ Servidor próprio, só na rede interna, com base de dados própria. Respostas em
 
 Só na rede interna. Sessão em cookie HttpOnly; depois de autenticar, `podeNaRota(papel, método, caminho)` decide antes de chegar ao serviço (por área: ver nas leituras, alterar nas escritas), e os serviços voltam a confirmar o que é sensível. Todas as alterações ficam na auditoria.
 
-Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 189 rotas.
+Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 190 rotas.
 
 #### Desafio
 
@@ -94,6 +94,7 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 | `GET` | `/api/pessoas` | query: filtrosPessoas | `pessoas.listar` | fichas |
 | `POST` | `/api/pessoas` | body: pessoa | `pessoas.criar` |  |
 | `GET` | `/api/pessoas/:id` | params: pId | `pessoas.perfil` |  |
+| `GET` | `/api/pessoas/:id/nada-consta` | params: pId | `consultaFichas.nadaConsta` | «nada consta» da Biblioteca: os livros que a pessoa ainda tem (antes da saída, da transferência, da reserva) |
 | `PUT` | `/api/pessoas/:id` | params: pId, body: editarPessoa | `pessoas.editar` |  |
 | `POST` | `/api/pessoas/:id/cursos` | params: pId, body: curso | `pessoas.guardarCurso` |  |
 | `PUT` | `/api/pessoas/:id/cursos/:sub` | params: pIdSub, body: curso | `pessoas.guardarCurso` |  |
@@ -423,6 +424,18 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 | Método | Endereço | Validação | Serviço | Notas |
 |---|---|---|---|---|
 | `POST` | `/api/fichas-acesso` | body: esquema na rota | `sincronizacao.fichasAcesso` |  |
+
+## Consulta das fichas pelos outros sistemas
+
+Só a Gestão Escolar e a Biblioteca, na rede interna, em pedido assinado (INTEGRACAO_CHAVE, cabeçalhos X-Esg-*). Devolve os dados pessoais pedidos, sem os guardar do outro lado; cada consulta fica na auditoria.
+
+Ficheiro: [`api-pessoal/src/http/integracao.js`](../../api-pessoal/src/http/integracao.js) · 1 rotas.
+
+#### Geral
+
+| Método | Endereço | Validação | Serviço | Notas |
+|---|---|---|---|---|
+| `POST` | `/api/integracao/fichas` |  | `consultaFichas.fichas` |  |
 
 ## Relógios de ponto (protocolo ADMS/iclock)
 

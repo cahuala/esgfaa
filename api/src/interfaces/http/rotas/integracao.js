@@ -44,7 +44,7 @@ async function pendentesDoComandante(servicos, config) {
   }
 }
 
-export function rotasIntegracao({ servicos, config }) {
+export function rotasIntegracao({ servicos, config, escolar = true, biblioteca = false }) {
   const r = express.Router()
   // a assinatura do pedido (chave partilhada) e a data a menos de 5 minutos; null = recusado
   const verificar = (req) => {
@@ -69,6 +69,13 @@ export function rotasIntegracao({ servicos, config }) {
     }
     res.json(await tratar({ actor: null, ip: req.ip, agente: 'Sistema de Gestão de Pessoal' }, dados))
   }]
+  // a Biblioteca: o efectivo da Escola (só a identificação) e o «nada consta» antes da saída de alguém
+  if (biblioteca) {
+    const efectivo = z.object({ ref: z.string().regex(/^pessoal-\d+$/), nome: z.string().min(1).max(200), nip: z.string().max(40).default(''), posto: z.string().max(60).default(''), tipo: z.enum(['militar', 'civil']), unidade: z.string().max(200).default(''), ativo: z.boolean() })
+    r.post('/pessoal/efectivos', ...receber(z.object({ efectivos: z.array(efectivo).max(20_000) }), (ctx, d) => servicos.biblioteca.leitura.receberEfectivosDoPessoal(ctx, d.efectivos), '10mb'))
+    r.post('/pessoal/pendencias', ...receber(z.object({ refs: z.array(z.string().regex(/^pessoal-\d+$/)).max(50).default([]), contaIds: z.array(z.number().int().positive()).max(50).default([]) }), (ctx, d) => servicos.biblioteca.leitura.pendencias(d), '20kb'))
+  }
+  if (!escolar) return r
   // ficha de acesso pedida no Pessoal: palavra-passe inicial nova (só vai na resposta, para imprimir)
   r.post('/pessoal/ficha-acesso', ...receber(z.object({ contaId: z.number().int().positive(), pedidoPor: z.string().max(150).default('') }), (ctx, d) => servicos.pessoal.registo.reporSenhaDoPessoal(ctx, d.contaId, d.pedidoPor), '2kb'))
   // estado das contas (número, ativa, último acesso, palavra-passe inicial) para as tabelas do Pessoal

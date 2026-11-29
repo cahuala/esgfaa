@@ -114,6 +114,60 @@ export class ServicoBibliotecaLeitura {
     return { ...r, simular }
   }
 
+  /*
+    O efectivo da Escola vem do Sistema de Pessoal (pedido assinado): cada militar ou civil fica leitor (com o cartão),
+    só com a identificação — nome, NIP, posto e unidade; nada de documentos nem contactos (a ficha consulta-se no
+    Pessoal). Quem já estava registado à mão (pelo NIP) fica ligado e sem os dados pessoais que tinha. Quem sai da
+    Escola fica inactivo (não leva mais livros) e, se ainda tiver livros, fica no registo para o bibliotecário.
+  */
+  async receberEfectivosDoPessoal(ctx, efectivos) {
+    const existentes = new Map((await this.leitura.leitoresDoPessoal()).map((l) => [l.refPessoal, l]))
+    const r = { novos: 0, actualizados: 0, sairam: [] }
+    for (const e of efectivos) {
+      const l = existentes.get(e.ref) ?? (await this.leitura.efectivoSemLigacao(e.nip))
+      const dados = { tipo: 'efectivo', nome: e.nome.slice(0, 200), nip: e.nip.slice(0, 40), posto: e.posto.slice(0, 60), instituicao: e.unidade.slice(0, 200), ativo: e.ativo, refPessoal: e.ref }
+      if (!l) {
+        if (!e.ativo) continue
+        await this.leitura.criarLeitor(dados)
+        r.novos++
+        continue
+      }
+      const mudou = ['nome', 'nip', 'posto', 'instituicao', 'ativo', 'refPessoal'].some((k) => l[k] !== dados[k]) || l.documento || l.contacto
+      if (!mudou) continue
+      await this.leitura.guardarLeitor(l.id, { ...dados, documento: '', contacto: '' })
+      r.actualizados++
+      if (l.ativo && !e.ativo) {
+        const livros = await this.biblioteca.ativosDoLeitor(l.id, { externo: true })
+        if (livros.length) r.sairam.push({ nome: l.nome, numero: l.numero, livros: livros.map((x) => x.exemplar?.obra?.titulo ?? '') })
+      }
+    }
+    if (r.novos || r.actualizados) {
+      await this.auditoria.registar(ctx, { acao: 'efectivo_do_pessoal', colecao: 'biblioteca', alvoTitulo: `${r.novos} novo(s), ${r.actualizados} actualizado(s)`, detalhes: { sairamComLivros: r.sairam } })
+    }
+    for (const x of r.sairam) {
+      await this.auditoria.registar(ctx, { acao: 'saiu_com_livros', colecao: 'biblioteca', alvoTitulo: `${x.nome} (${x.numero}) saiu da Escola com ${x.livros.length} livro(s) por devolver`, detalhes: { livros: x.livros } })
+    }
+    return { novos: r.novos, actualizados: r.actualizados, sairamComLivros: r.sairam.length }
+  }
+
+  // «nada consta»: os livros que uma pessoa ainda tem (pelo Pessoal: o efectivo pela ref; estudantes e docentes pela conta)
+  async pendencias({ refs = [], contaIds = [] }) {
+    const agora = this.relogio.agora()
+    const livros = []
+    const porConta = {}
+    const juntar = (lista) => lista.map((x) => ({ titulo: x.exemplar?.obra?.titulo ?? '', codigo: x.exemplar?.codigo ?? '', emprestadoEm: x.emprestadoEm, prazo: x.prazo, emAtraso: x.emAtraso(agora) }))
+    for (const ref of refs) {
+      const l = await this.leitura.leitorPorRef(ref)
+      if (l) livros.push(...juntar(await this.biblioteca.ativosDoLeitor(l.id, { externo: true })))
+    }
+    for (const id of contaIds) {
+      const ls = juntar(await this.biblioteca.ativosDoLeitor(id))
+      porConta[id] = ls
+      livros.push(...ls)
+    }
+    return { livros, porConta }
+  }
+
   // ---------- salas de leitura ----------
 
   async salas(ctx) {

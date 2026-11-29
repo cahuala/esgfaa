@@ -10,6 +10,7 @@ const iso = (d) => (d ? d.toISOString() : null)
 const paraLeitor = (l) => l && {
   id: l.id, numero: l.numero, tipo: l.tipo, nome: l.nome, documento: l.documento, nip: l.nip, instituicao: l.instituicao, contacto: l.contacto,
   email: l.email, validoAte: iso(l.validoAte), ativo: l.ativo, observacoes: l.observacoes, criadoEm: iso(l.criadoEm),
+  refPessoal: l.refPessoal ?? null, posto: l.posto ?? '',
 }
 const paraSala = (s) => s && { id: s.id, nome: s.nome, lugares: s.lugares, descricao: s.descricao, ativa: s.ativa, ordem: s.ordem, ocupadosPortal: s.ocupados ?? 0, horario: s.horario ?? null }
 const paraEstante = (e) => e && { id: e.id, codigo: e.codigo, nome: e.nome, local: e.local, prateleiras: e.prateleiras, assuntos: e.assuntos, ordem: e.ordem, exemplares: e._count?.exemplares ?? undefined }
@@ -57,6 +58,21 @@ export class RepositorioBibliotecaLeitura {
     const or = [...(documento ? [{ documento: { equals: documento, mode: 'insensitive' } }] : []), ...(nip ? [{ nip }] : [])]
     if (!or.length) return null
     return paraLeitor(await this.prisma.leitorBiblioteca.findFirst({ where: { OR: or } }))
+  }
+
+  // o pessoal da Escola ligado ao Sistema de Pessoal (pessoal-<id>)
+  async leitoresDoPessoal() {
+    return (await this.prisma.leitorBiblioteca.findMany({ where: { refPessoal: { not: null } } })).map(paraLeitor)
+  }
+
+  async leitorPorRef(ref) {
+    return paraLeitor(await this.prisma.leitorBiblioteca.findUnique({ where: { refPessoal: String(ref) } }))
+  }
+
+  // um leitor do efectivo registado à mão antes (pelo NIP), ainda sem ligação ao Pessoal
+  async efectivoSemLigacao(nip) {
+    if (!nip) return null
+    return paraLeitor(await this.prisma.leitorBiblioteca.findFirst({ where: { tipo: 'efectivo', nip, refPessoal: null } }))
   }
 
   // próximo n.º de cartão livre (L-000123)

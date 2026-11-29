@@ -41,7 +41,8 @@ function ListaTurma() {
   const ramo = params.get('ramo') || ''
   const [t, setT] = useState(null)
   const [erro, setErro] = useState('')
-  useEffect(() => { api(`/academico/turmas/${id}`).then(setT).catch((e) => setErro(e.message)) }, [id])
+  // as listas levam o telefone, o nascimento, a habilitação ou a função: vêm ao vivo do Sistema de Pessoal (não se guardam)
+  useEffect(() => { api(`/academico/turmas/${id}?pessoal=1`).then(setT).catch((e) => setErro(e.message)) }, [id])
   if (erro) return <Erro texto={erro} />
   if (!t) return <Carregando />
   const pessoas = t.termos?.pessoas ?? 'Estudantes'
@@ -74,6 +75,7 @@ function ListaTurma() {
       </>}
       assinaturas={['O Chefe da Repartição de Administração Escolar']}
     >
+      {t.consultaPessoal?.erro && <div className="alert alert-warning py-2 small no-print">O Sistema de Pessoal não respondeu: as colunas com dados pessoais (telefone, nascimento, habilitação, função) saem em branco. {t.consultaPessoal.erro}</div>}
       <table>
         <thead><tr><th className="of-num">{tipo === 'relacao' ? 'N/O' : 'N.º'}</th>{def.colunas.map(([c], k) => <th key={k}>{c}</th>)}</tr></thead>
         <tbody>

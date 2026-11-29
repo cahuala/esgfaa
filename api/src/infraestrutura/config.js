@@ -74,6 +74,10 @@ const ESQUEMA = z.object({
   REPLICACAO_PARES: z.string().default('escolar,site,biblioteca'),
   // chave partilhada com o Sistema de Gestão de Pessoal (rede interna), que envia os docentes e estudantes; vazio = desligado
   INTEGRACAO_CHAVE: z.union([z.literal(''), z.string().min(32, 'INTEGRACAO_CHAVE deve ter pelo menos 32 caracteres.')]).default(''),
+  // o Sistema de Pessoal na rede interna: a Gestão Escolar e a Biblioteca consultam-lhe a ficha das pessoas (só ele guarda os dados pessoais)
+  PESSOAL_API_URL: z.union([z.literal(''), z.url()]).default(''),
+  // a Biblioteca na rede interna (sistemas separados): o «nada consta» dos estudantes antes dos diplomas
+  BIBLIOTECA_API_URL: z.union([z.literal(''), z.url()]).default(''),
   // anti-plágio: pesquisa na internet (Brave Search) e avaliação de IA / traduções (Claude)
   BRAVE_API_KEY: z.string().default(''),
   PESQUISAS_WEB_POR_DOCUMENTO: inteiro(8, 0, 40),
@@ -169,6 +173,8 @@ export function criarConfig(env = process.env, extras = {}) {
     // endereço do portal usado nas ligações dos e-mails (ex.: https://escola.ao/portal/)
     urlPortal: e.PORTAL_URL.replace(/\/$/, ''),
     chaveIntegracaoPessoal: e.INTEGRACAO_CHAVE,
+    urlPessoal: e.PESSOAL_API_URL.replace(/\/$/, ''),
+    urlBiblioteca: e.BIBLIOTECA_API_URL.replace(/\/$/, ''),
     aprovacaoComandante: e.APROVACAO_COMANDANTE === 'sim',
     // o painel de gestão só abre a partir destas redes (a rede interna da Escola), ex.: «10.0.0.0/8,192.168.0.0/16»;
     // vazio = de qualquer lado. O site, o Portal Académico e a ligação do Pessoal continuam na internet.

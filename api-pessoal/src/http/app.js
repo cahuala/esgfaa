@@ -9,6 +9,7 @@ import { rotas } from './rotas.js'
 import { rotasAparelhos } from './aparelhosPonto.js'
 import { rotasCertificado } from './certificado.js'
 import { pedidoUnico } from './pedidoUnico.js'
+import { rotasIntegracao } from './integracao.js'
 
 /*
   Aplicação do Sistema de Gestão de Pessoal (rede interna). Antes de tudo, recusa quem não vem das redes
@@ -38,6 +39,8 @@ export function criarApp(contentor, { registarErro } = {}) {
   app.use(cors({ origin: (o, cb) => cb(null, !o || config.origens.includes(o)), methods: ['GET', 'POST', 'PUT', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization', 'X-Sessao', 'X-Id-Pedido'], credentials: true, maxAge: 600 }))
   // os aparelhos de ponto (impressão digital) falam em texto simples, sem sessão: só contam os aprovados
   app.use('/iclock', express.text({ type: () => true, limit: '2mb' }), rotasAparelhos(servicos.ponto))
+  // as consultas da ficha pelos outros sistemas da rede interna (pedido assinado; lê o corpo tal como vem)
+  app.use('/api/integracao', semCache, rotasIntegracao({ servicos, config }))
   app.use(express.json({ limit: '2mb', strict: true }))
   // as gravações da fila sem ligação não se repetem (X-Id-Pedido)
   app.use(pedidoUnico())

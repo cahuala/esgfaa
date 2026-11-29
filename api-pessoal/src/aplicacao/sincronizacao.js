@@ -11,7 +11,7 @@ function postoEquivalente(p) {
   const x = lista.find((y) => simples(y.nome) === simples(p.postoExterno))
   return x ? nomeDoPosto(x.equivale) : ''
 }
-import { BI_ANGOLANO, HABILITACOES, origemDe } from '../dominio/pessoal/ficha.js'
+import { BI_ANGOLANO, origemDe } from '../dominio/pessoal/ficha.js'
 import { POLICIA_NACIONAL, POSTOS_POLICIA, forcaPorNome } from '../dominio/pessoal/forcas.js'
 import { invalido } from '../erros.js'
 import { emailDeAcesso } from '../dominio/pessoal/emailAcesso.js'
@@ -57,7 +57,7 @@ export const assinar = (chave, data, corpo) => crypto.createHmac('sha256', chave
 
 /*
   Envio, num só sentido, dos docentes e estudantes para as contas do Portal Académico. Só sai o necessário
-  para a conta (nome, e-mail, posto, ramo, NIP, telefone, unidade — da ESG ou a de origem — e a fotografia, só quando muda); o resto da
+  para a conta (nome, e-mail, posto, ramo, NIP, unidade — da ESG ou a de origem — e a fotografia, só quando muda); o resto da
   ficha nunca sai daqui.
   Quem deixa de ser docente/estudante ou sai da Escola é enviado como inativo (o portal desativa a conta).
 */
@@ -95,14 +95,12 @@ export class ServicoSincronizacao {
       dados: {
         posto: p.posto ? nomeDoPosto(p.posto, p.ramo) : p.postoExterno ?? '', postoEquivalente: !p.posto && p.postoExterno ? postoEquivalente(p) : '',
         // o ramo que as listas não diziam (ficou Exército por omissão) não vai: os mapas por ramo não o contam mal
-        ramo: p.ramoPorConfirmar ? '' : p.ramo ?? '', nip: p.nip || p.numeroAgente || '', telefone: p.telefone ?? '', departamento: p.unidade?.nome || p.unidadeOrigem || '',
+        ramo: p.ramoPorConfirmar ? '' : p.ramo ?? '', nip: p.nip || p.numeroAgente || '', departamento: p.unidade?.nome || p.unidadeOrigem || '',
         origem: origemDe(p), pais: origemDe(p) === 'estrangeiro' ? p.paisNascimento || p.nacionalidade || '' : '',
-        // para a ficha académica na Administração Escolar (sem BI, morada, família nem vencimentos)
-        genero: p.genero ?? '', dataNascimento: p.dataNascimento ? new Date(p.dataNascimento).toISOString().slice(0, 10) : '', naturalidade: p.naturalidade ?? '', provincia: p.provincia ?? '',
-        // a função: a escrita na ficha ou, nos efectivos da Escola, o cargo que ocupam na orgânica
-        nacionalidade: p.nacionalidade ?? '', habilitacao: HABILITACOES[p.habilitacao] ?? '', areaFormacao: (p.areaFormacao ?? '').slice(0, 120), funcaoActual: (p.funcaoActual || p.cargo?.nome || '').slice(0, 120),
         ...(p.unidadeId && posicoes?.has(p.unidadeId) ? { ordemUnidade: posicoes.get(p.unidadeId) } : {}),
-        especialidade: p.especialidade ?? '', tipoDocente: p.tipoDocente ?? '', categoriaDocente: p.categoriaDocente ?? '',
+        tipoDocente: p.tipoDocente ?? '', categoriaDocente: p.categoriaDocente ?? '',
+        // só a identificação: os dados pessoais (telefone, nascimento, naturalidade, habilitação, função…) ficam só
+        // aqui; a Gestão Escolar e a Biblioteca consultam-nos ao vivo (consultaFichas.js), sem os guardar
       },
       ...(foto !== undefined ? { foto } : {}),
       // os cursos de cada ano lectivo do estudante (as listas de cada ano): a Gestão Escolar matricula-o logo na turma

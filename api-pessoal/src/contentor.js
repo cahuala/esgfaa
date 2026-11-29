@@ -16,6 +16,7 @@ import { ServicoOrganica } from './aplicacao/organica.js'
 import { ServicoPainel } from './aplicacao/painel.js'
 import { TempoReal } from './aplicacao/tempoReal.js'
 import { ServicoSincronizacao } from './aplicacao/sincronizacao.js'
+import { ServicoConsultaFichas } from './aplicacao/consultaFichas.js'
 import { ServicoImportacao } from './aplicacao/importacao.js'
 import { ServicoProcessos } from './aplicacao/processos.js'
 import { ServicoExtractos } from './aplicacao/extractos.js'
@@ -75,6 +76,8 @@ export function criarContentor(config, { esquema = null, agora, enviar, enviarBi
     pastas: new ServicoPastas({ bd, auditoria, ficheiros }),
     privacidade: new ServicoPrivacidade({ bd, pessoas, auditoria, ...relogio }),
     sincronizacao: new ServicoSincronizacao({ bd, auditoria, config, cifra: new CifraSenhas(), ...(enviar ? { enviar } : {}), ...relogio }),
+    // só o Pessoal guarda os dados pessoais: os outros sistemas consultam a ficha; o efectivo vai para a Biblioteca
+    consultaFichas: new ServicoConsultaFichas({ bd, auditoria, config, ...(enviar ? { enviar } : {}), ...relogio }),
   }
   despachos.pessoas = pessoas
   despachos.sessao = servicos.sessao

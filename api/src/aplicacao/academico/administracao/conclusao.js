@@ -146,7 +146,10 @@ export class ServicoConclusaoCurso {
       }
     }
     const direto = true
-    return { turma: { id: turma.id, nome: turma.nome, anoLetivo: turma.anoLetivo, curso: turma.curso }, direto, estudantes }
+    // «nada consta» da Biblioteca: os livros que cada um ainda tem (o diploma não se bloqueia; a Repartição vê e avisa)
+    const nc = this.nadaConsta ? await this.nadaConsta.porContas(estudantes.map((x) => x.estudante?.id)) : { porConta: {} }
+    for (const x of estudantes) x.livrosPorDevolver = nc.porConta[x.estudante?.id] ?? []
+    return { turma: { id: turma.id, nome: turma.nome, anoLetivo: turma.anoLetivo, curso: turma.curso }, direto, estudantes, biblioteca: { ligada: Boolean(this.nadaConsta?.ligada), erro: nc.erro ?? null } }
   }
 
   // envia ao Comandante os de vários estudantes da turma (um só pedido e um só aviso)

@@ -85,6 +85,9 @@ function FichaConta() {
         </div>
       </div>
 
+      {/* os dados pessoais (telefone, nascimento, naturalidade, habilitação, função) vêm ao vivo do Sistema de Pessoal */}
+      {c.consultaPessoal?.ligada && c.consultaPessoal.erro && <div className="alert alert-warning py-2 small no-print"><i className="fa fa-plug me-2" />O Sistema de Pessoal não respondeu: os dados pessoais (telefone, nascimento, habilitação…) não aparecem agora. {c.consultaPessoal.erro}</div>}
+      {c.consultaPessoal && !c.consultaPessoal.ligada && <div className="alert alert-info py-2 small no-print"><i className="fa fa-info-circle me-2" />Os dados pessoais ficam só no Sistema de Pessoal; esta instalação não está ligada a ele (PESSOAL_API_URL).</div>}
       <div className="fc-tabs" role="tablist">
         {abas.map(([k, t, ic]) => <button key={k} type="button" role="tab" aria-selected={aba === k} className={`fc-tab ${aba === k ? 'active' : ''}`} onClick={() => setAba(k)}><i className={`fa ${ic}`} />{t}</button>)}
       </div>

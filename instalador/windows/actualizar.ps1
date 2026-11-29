@@ -193,6 +193,12 @@ if (Test-Path $PortalLocal) {
   $novas = @(Get-Content $FicheiroPortal -Encoding UTF8 | Where-Object { $_ -match '^(PORTAL_API_URL|INTEGRACAO_CHAVE)=.+' })
   if ($novas.Count -eq 2) { $linhas = @($linhas | Where-Object { $_ -notmatch '^(PORTAL_API_URL|INTEGRACAO_CHAVE)=' }) + $novas; Ok "ligação ao portal: $(($novas[0]) -replace '^PORTAL_API_URL=', '')" }
 }
+# a Biblioteca neste servidor (C:\ESG-Biblioteca): o Pessoal envia-lhe o efectivo da Escola e pergunta-lhe o «nada consta»
+$BibliotecaLocal = 'C:\ESG-Biblioteca\config\biblioteca.env'
+if (Test-Path $BibliotecaLocal) {
+  $portaBib = (Select-String -Path $BibliotecaLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  if ($portaBib) { $linhas = @($linhas | Where-Object { $_ -notmatch '^BIBLIOTECA_API_URL=' }) + "BIBLIOTECA_API_URL=http://127.0.0.1:$portaBib"; Ok 'ligação à Biblioteca deste servidor (o efectivo da Escola)' }
+}
 # as cópias de segurança numa pasta à vista (C:\ESG-Copias-de-Seguranca\<sistema>), com um atalho no ambiente de
 # trabalho de todos os utilizadores; as que já havia em dados\copias ficam também lá (as antigas não se apagam)
 function CopiasVisiveis($linhas, $nome) {

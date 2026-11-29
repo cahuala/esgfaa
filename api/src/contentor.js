@@ -119,6 +119,8 @@ import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
 import { ServicoAgendamentos } from './aplicacao/biblioteca/agendamentos.js'
 import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibliotecaLeitura.js'
 import { ServicoProcuraGeral } from './aplicacao/procuraGeral.js'
+import { criarFichasPessoal } from './infraestrutura/pessoal/fichasPessoal.js'
+import { criarNadaConsta } from './infraestrutura/pessoal/nadaConsta.js'
 import { RepositorioIntegridade } from './infraestrutura/repositorios/integridade.js'
 import { ServicoOriginalidade } from './aplicacao/integridade/originalidade.js'
 import { extrairTexto } from './infraestrutura/texto/extrair.js'
@@ -221,6 +223,11 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   // Lei n.º 22/11: a IA e a pesquisa externas (fora de Angola) só com autorização expressa (DADOS_FORA_DE_ANGOLA=sim)
   const fora = config.dadosForaDeAngola
   const claude = fora && config.ia?.chave ? new ClienteClaude({ chave: config.ia.chave, modelo: config.ia.modelo }) : null
+  // a consulta da ficha no Sistema de Pessoal (só ele guarda os dados pessoais; aqui só se juntam à resposta)
+  const fichasPessoal = 'fichasPessoal' in externos ? externos.fichasPessoal : criarFichasPessoal({ url: config.urlPessoal, chave: config.chaveIntegracaoPessoal, sistema: config.sistema ?? 'completo' })
+  // o «nada consta» da Biblioteca antes dos diplomas: na instalação completa, o serviço daqui; separados, a Biblioteca da rede
+  const completo = !config.sistema || config.sistema === 'completo'
+  const nadaConsta = 'nadaConsta' in externos ? externos.nadaConsta : criarNadaConsta({ local: completo ? (x) => servicos.biblioteca.leitura.pendencias(x) : null, url: config.urlBiblioteca, chave: config.chaveIntegracaoPessoal })
   const ext = {
     pesquisaWeb: fora && config.pesquisaWeb?.chave ? new PesquisaBrave({ chave: config.pesquisaWeb.chave }) : null,
     obterPagina, claude, ...externos,
@@ -278,7 +285,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
       anosLetivos,
       contas: r.contasPortal, academico: r.academico, recursos: r.recursos, conteudos: r.conteudos, pautas, esg, planosCurso: r.planosCurso, notificacoes, copias, copiasRepo: r.copias,
       privados, cifra, auditoria, relogio, dominioEmail: config.dominioEmail, filtroHtml: filtrarHtml, percursos, conclusao: r.conclusao, paginas: r.paginas,
-      utilizadores: r.utilizadores, papeis: r.papeis,
+      utilizadores: r.utilizadores, papeis: r.papeis, fichasPessoal, nadaConsta,
       aprovacaoComandante: config.aprovacaoComandante,
     }
     // distribuição dos docentes e publicação de notas: só valem com a aprovação do Comandante
@@ -347,13 +354,13 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
     // biblioteca: catálogo e circulação
     biblioteca: {
       catalogo: new ServicoCatalogo({ biblioteca: r.biblioteca, academico: r.academico, privados, auditoria, relogio, originalidade }),
-      circulacao: new ServicoCirculacao({ biblioteca: r.biblioteca, leitura: r.bibliotecaLeitura, contas: r.contasPortal, notificacoes, auditoria, relogio }),
+      circulacao: new ServicoCirculacao({ fichasPessoal, biblioteca: r.biblioteca, leitura: r.bibliotecaLeitura, contas: r.contasPortal, notificacoes, auditoria, relogio }),
       // leitores da biblioteca, salas de leitura, sugestões, inventário e relatórios
       leitura: new ServicoBibliotecaLeitura({ leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, contas: r.contasPortal, notificacoes, auditoria, relogio }),
     },
     // Repartição de Pessoal e Quadros: registo de estudantes e docentes
     pessoal: {
-      registo: new ServicoRegistoPessoal({ contas: r.contasPortal, academico: r.academico, cifra, auditoria, relogio, privados, dominioEmail: config.dominioEmail, noPessoal: Boolean(config.chaveIntegracaoPessoal), urlPortal: config.urlPortal }),
+      registo: new ServicoRegistoPessoal({ fichasPessoal, contas: r.contasPortal, academico: r.academico, cifra, auditoria, relogio, privados, dominioEmail: config.dominioEmail, noPessoal: Boolean(config.chaveIntegracaoPessoal), urlPortal: config.urlPortal }),
     },
   }
 
@@ -362,6 +369,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   // o que fica à espera do Comandante chega-lhe também por e-mail
   servicos.tempoReal = tempoReal
   // a pesquisa em todo o sistema (o campo do cabeçalho do painel), conforme as permissões de cada conta
+  servicos.fichasPessoal = fichasPessoal
   servicos.procuraGeral = new ServicoProcuraGeral({ turmas: servicos.administracaoEscolar.turmas, biblioteca: r.biblioteca, leituraBiblioteca: r.bibliotecaLeitura, conteudos: r.conteudos, utilizadores: r.utilizadores })
   // visitas à biblioteca marcadas no site
   servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico })

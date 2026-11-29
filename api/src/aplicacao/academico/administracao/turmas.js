@@ -104,15 +104,17 @@ export class ServicoTurmas {
     })
   }
 
-  async turma(ctx, id) {
+  // comPessoal: as listas que levam o telefone, o nascimento, a habilitação ou a função pedem-nos ao Sistema de Pessoal
+  async turma(ctx, id, { comPessoal = false } = {}) {
     ctx.actor.exigir('academico.ver')
     const t = await this.academico.turma(id)
     if (!t) throw new NaoEncontrado('Turma não encontrada.')
     const [matriculas, cadeiras] = await Promise.all([this.academico.matriculasDaTurma(t.id), this.academico.cadeirasDasTurmas([t.id])])
+    const consultaPessoal = comPessoal && this.fichasPessoal ? await this.fichasPessoal.completarContas(matriculas.map((m) => m.estudante)) : null
     const horarios = await this.academico.horariosDasCadeiras(cadeiras.map((c) => c.id))
     // os termos do curso (auditor/discente, TII/TFC), pelo plano de curso da turma
     const plano = this.planosCurso ? await this.planosCurso.daTurma(t) : null
-    return { ...t, matriculas, cadeiras: cadeiras.map((c) => ({ ...c, horarios: horarios.filter((h) => h.cadeiraId === c.id) })), termos: termosDoPlano(plano, cadeiras), temPlano: Boolean(plano), blocos: plano?.blocos ?? [] }
+    return { ...t, matriculas, cadeiras: cadeiras.map((c) => ({ ...c, horarios: horarios.filter((h) => h.cadeiraId === c.id) })), termos: termosDoPlano(plano, cadeiras), temPlano: Boolean(plano), ...(consultaPessoal ? { consultaPessoal } : {}), blocos: plano?.blocos ?? [] }
   }
 
   /*

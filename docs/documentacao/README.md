@@ -55,10 +55,10 @@ Documentos que já existiam e continuam válidos:
 
 | | Gestão (`api/`) | Pessoal (`api-pessoal/`) |
 |---|---|---|
-| Rotas HTTP | 503 | 194 |
+| Rotas HTTP | 506 | 196 |
 | Modelos de dados (Prisma) | 107 | 37 |
 | Migrações | 79 | 39 |
-| Testes automáticos | 530 (API) + testes do cliente (Vitest) | 172 |
+| Testes automáticos | 540 (API) + 190 do cliente (Vitest) | 178 |
 
 ## Entrega e manutenção
 

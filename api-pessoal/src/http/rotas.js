@@ -102,6 +102,8 @@ export function rotas({ servicos: s, config }) {
   r.get('/pessoas', validar({ query: E.filtrosPessoas }), async (req, res) => res.json(await s.pessoas.listar(u(req), req.dados.query)))
   r.post('/pessoas', validar({ body: E.pessoa }), async (req, res) => res.status(201).json(await s.pessoas.criar(u(req), req.dados.body)))
   r.get('/pessoas/:id', validar({ params: E.pId }), async (req, res) => res.json(await s.pessoas.perfil(u(req), req.dados.params.id)))
+  // «nada consta» da Biblioteca: os livros que a pessoa ainda tem (antes da saída, da transferência, da reserva)
+  r.get('/pessoas/:id/nada-consta', validar({ params: E.pId }), async (req, res) => res.json(await s.consultaFichas.nadaConsta(u(req), req.dados.params.id)))
   r.put('/pessoas/:id', validar({ params: E.pId, body: E.editarPessoa }), async (req, res) => res.json(await s.pessoas.editar(u(req), req.dados.params.id, req.dados.body)))
   r.post('/pessoas/:id/cursos', validar({ params: E.pId, body: E.curso }), async (req, res) => res.status(201).json(await s.pessoas.guardarCurso(u(req), req.dados.params.id, null, req.dados.body)))
   r.put('/pessoas/:id/cursos/:sub', validar({ params: E.pIdSub, body: E.curso }), async (req, res) => res.json(await s.pessoas.guardarCurso(u(req), req.dados.params.id, req.dados.params.sub, req.dados.body)))

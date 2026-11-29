@@ -113,6 +113,10 @@ faltas mensal.
 **Actor**: Repartição. Declarações numeradas, guias e fichas a partir da ficha; assinadas por quem ocupa o cargo
 («Assinaturas dos documentos»); exportações para Excel/PDF ficam registadas.
 
+### UC-P6A Saída de um efectivo com «nada consta»
+**Actor**: Repartição de Pessoal e Quadros. Ao marcar na ficha que a pessoa saiu da Escola, o sistema mostra os
+livros da biblioteca que ainda tem (pergunta à Biblioteca). A Biblioteca recebe a saída e bloqueia novos empréstimos.
+
 ### UC-P7 Expediente e mensagens entre áreas
 **Actor**: qualquer conta. Envia documentos a outra área (com anexos), recebe, encaminha; mensagens internas;
 contadores no cabeçalho.
@@ -158,6 +162,9 @@ certificados com a nota homologada.
 
 ### UC-E7 Diplomas e certificados de conclusão
 **Actores**: RAE (envia), **Comandante** (aprova por turma). Só depois da aprovação ficam disponíveis para imprimir.
+
+### UC-E7A «Nada consta» antes dos diplomas
+**Actor**: RAE. Nos diplomas da turma, cada estudante com livros da biblioteca por devolver aparece assinalado.
 
 ### UC-E8 Emitir documentos académicos
 **Actor**: RAE. Pedidos do portal (UC-A9) ou ao balcão → declaração, certificado, relação nominal, horário, pauta →
@@ -234,6 +241,10 @@ exemplares e localização (estante e prateleira) → capa e digital (opcional) 
 ### UC-B2 Pôr uma obra no portal e no site
 **Actores**: Bibliotecário (pede), **Comandante** (decide). Pedir publicação → **Por aprovar** → aprova (aparece no
 portal e no site) ou recusa (o motivo aparece na ficha) → retirar do portal a qualquer momento.
+
+### UC-B2A Pessoal da Escola como leitores (automático)
+**Actor**: Sistema de Pessoal. O efectivo chega sozinho à Biblioteca, com cartão de leitor, só com a identificação.
+O bibliotecário abre a «Ficha» do leitor: os dados pessoais vêm ao vivo do Pessoal; não se editam na Biblioteca.
 
 ### UC-B3 Emprestar, devolver, renovar e reservar
 **Actor**: Bibliotecário. Procurar o leitor (estudante, docente, efectivo, leitor externo) → exemplar → empréstimo com

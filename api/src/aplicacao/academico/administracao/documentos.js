@@ -60,7 +60,10 @@ export class ServicoDocumentos {
     ctx.actor.exigir('academico.ver')
     const cursos = new Map((await this.conteudos.listar('cursos')).map((c) => [c.id, c]))
     const porPessoa = new Map()
-    for (const m of await this.academico.antigosAlunos()) {
+    const todos = await this.academico.antigosAlunos()
+    // a função e o telefone de hoje vêm ao vivo do Sistema de Pessoal (não se guardam aqui)
+    await this.fichasPessoal?.completarContas(todos.map((m) => m.estudante))
+    for (const m of todos) {
       const e = m.estudante
       const d = e.dados
       const x = porPessoa.get(e.id) ?? {
@@ -91,6 +94,8 @@ export class ServicoDocumentos {
       porCurso.set(t.curso, x)
       x.turmas.push(t.nome)
       const matriculas = await this.academico.matriculasDaTurma(t.id)
+      // a função, a habilitação e o telefone vêm ao vivo do Sistema de Pessoal (não se guardam aqui)
+      await this.fichasPessoal?.completarContas(matriculas.map((y) => y.estudante))
       // o orientador do Trabalho de Investigação Individual de cada discente (para o quadro dos orientadores)
       const tfcs = new Map(((await this.conclusao?.tfcsDaTurma(t.id).catch(() => [])) ?? []).map((x) => [x.estudanteId, x]))
       // as baixas de curso (matrícula anulada ou suspensa): para os dados estatísticos finais

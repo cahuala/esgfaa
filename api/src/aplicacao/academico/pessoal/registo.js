@@ -14,6 +14,9 @@ import { emailDaEscola, numeroConta, senhaInicial, TIPOS_CONTA } from '../../../
 */
 const SO_NO_PESSOAL = 'Os estudantes e os docentes registam-se e mudam-se no Sistema de Gestão de Pessoal; o portal recebe-os de lá. Aqui pode imprimir a ficha de acesso.'
 
+// o que a Gestão Escolar guarda de cada pessoa: só a identificação (o resto consulta-se no Sistema de Pessoal)
+export const CAMPOS_IDENTIFICACAO = ['posto', 'ramo', 'nip', 'departamento', 'postoEquivalente', 'origem', 'pais', 'tipoDocente', 'categoriaDocente']
+
 export class ServicoRegistoPessoal {
   constructor(dependencias) {
     Object.assign(this, { gerarSenha: senhaInicial, noPessoal: false }, dependencias)
@@ -42,8 +45,11 @@ export class ServicoRegistoPessoal {
     if (!c) throw new NaoEncontrado('Conta não encontrada.')
     const matriculas = c.tipo === 'estudante' && this.academico ? await this.academico.matriculasDoEstudante(c.id).catch(() => []) : []
     const cadeiras = c.tipo === 'docente' && this.academico ? await this.academico.cadeirasDoDocente(c.id).catch(() => []) : []
+    // o telefone, o nascimento, a habilitação… vêm ao vivo do Sistema de Pessoal (não se guardam aqui)
+    const publico = c.publico()
+    const pessoal = this.fichasPessoal ? await this.fichasPessoal.completarContas([publico]) : { ligada: false }
     return {
-      ...c.publico(), deveMudarSenha: c.deveMudarSenha,
+      ...publico, deveMudarSenha: c.deveMudarSenha, consultaPessoal: { ligada: pessoal.ligada, erro: pessoal.erro ?? null },
       turmas: matriculas.map((m) => ({ id: m.turma?.id ?? m.turmaId, nome: m.turma?.nome ?? '', anoLetivo: m.turma?.anoLetivo ?? '', estado: m.estado })),
       cadeiras: cadeiras.map((x) => ({ id: x.id, codigo: x.codigo, nome: x.nome, turma: x.turma?.nome ?? '', anoLetivo: x.turma?.anoLetivo ?? '' })),
     }
@@ -51,8 +57,8 @@ export class ServicoRegistoPessoal {
 
   async #dadosConta(dados = {}) {
     const d = typeof dados === 'object' && dados && !Array.isArray(dados) ? dados : {}
-    // o que vem do Pessoal para a ficha académica (sem BI, morada, família nem vencimentos)
-    return Object.fromEntries(['posto', 'ramo', 'telefone', 'nip', 'departamento', 'postoEquivalente', 'origem', 'pais', 'genero', 'dataNascimento', 'naturalidade', 'provincia', 'nacionalidade', 'habilitacao', 'areaFormacao', 'funcaoActual', 'especialidade', 'tipoDocente', 'categoriaDocente']
+    // só a identificação (decisão da Escola: os dados pessoais ficam só no Sistema de Pessoal; a ficha consulta-os lá)
+    return Object.fromEntries(CAMPOS_IDENTIFICACAO
       .filter((k) => d[k] !== undefined && d[k] !== '')
       .map((k) => [k, limparTexto(d[k]).slice(0, 120)])
       // a posição da unidade na orgânica (do Pessoal): para ordenar as listas pelo posto e pela unidade
