@@ -288,6 +288,7 @@ model ContaPortal {
   participacoesInstitucionais ParticipacaoInstitucional[]
   emprestimos                 Emprestimo[]
   reservas                    Reserva[]
+  sugestoesBiblioteca         SugestaoBiblioteca[]
 
   @@index([tipo])
   @@map("contas_portal")
@@ -1420,15 +1421,18 @@ model Obra {
 }
 
 model Exemplar {
-  id          Int      @id @default(autoincrement())
-  obraId      Int      @map("obra_id")
-  codigo      String   @unique // n.º de tombo
-  estado      String   @default("bom") // bom | danificado | perdido | abatido
-  localizacao String   @default("")
-  criadoEm    DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  id           Int       @id @default(autoincrement())
+  obraId       Int       @map("obra_id")
+  codigo       String    @unique // n.º de tombo
+  estado       String    @default("bom") // bom | danificado | perdido | abatido
+  localizacao  String    @default("")
+  criadoEm     DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  // a última vez que se viu na estante (inventário)
+  verificadoEm DateTime? @map("verificado_em") @db.Timestamptz(3)
 
-  obra        Obra         @relation(fields: [obraId], references: [id], onDelete: Cascade)
+  obra        Obra            @relation(fields: [obraId], references: [id], onDelete: Cascade)
   emprestimos Emprestimo[]
+  consultas   ConsultaLocal[]
 
   @@index([obraId])
   @@map("biblioteca_exemplares")
@@ -1437,7 +1441,9 @@ model Exemplar {
 model Emprestimo {
   id            Int       @id @default(autoincrement())
   exemplarId    Int       @map("exemplar_id")
-  contaId       Int       @map("conta_id")
+  // o leitor: uma conta do portal (estudante, docente) ou um leitor da biblioteca (pessoal da Escola, externo)
+  contaId       Int?      @map("conta_id")
+  leitorId      Int?      @map("leitor_id")
   emprestadoEm  DateTime  @map("emprestado_em") @db.Timestamptz(3)
   prazo         DateTime  @db.Timestamptz(3)
   renovacoes    Int       @default(0)
@@ -1446,10 +1452,12 @@ model Emprestimo {
   exemplarAtivo Int?      @unique @map("exemplar_ativo")
   registadoPor  String    @default("") @map("registado_por")
 
-  exemplar Exemplar    @relation(fields: [exemplarId], references: [id], onDelete: Cascade)
-  conta    ContaPortal @relation(fields: [contaId], references: [id], onDelete: Cascade)
+  exemplar  Exemplar          @relation(fields: [exemplarId], references: [id], onDelete: Cascade)
+  conta     ContaPortal?      @relation(fields: [contaId], references: [id], onDelete: Cascade)
+  leitorExt LeitorBiblioteca? @relation(fields: [leitorId], references: [id], onDelete: Cascade)
 
   @@index([contaId, devolvidoEm])
+  @@index([leitorId, devolvidoEm])
   @@index([exemplarId])
   @@map("biblioteca_emprestimos")
 }
@@ -1473,6 +1481,118 @@ model Reserva {
   @@index([estado])
   @@index([contaId])
   @@map("biblioteca_reservas")
+}
+
+// leitores da biblioteca sem conta no portal: o pessoal da Escola (militares, civis), externos e visitantes
+model LeitorBiblioteca {
+  id          Int       @id @default(autoincrement())
+  numero      String    @unique // n.º do cartão de leitor (L-000001)
+  tipo        String // efectivo | externo | visitante
+  nome        String
+  documento   String    @default("") // BI, passaporte…
+  nip         String    @default("")
+  instituicao String    @default("") // unidade, ramo ou instituição de origem
+  contacto    String    @default("")
+  email       String    @default("")
+  validoAte   DateTime? @map("valido_ate") @db.Timestamptz(3)
+  ativo       Boolean   @default(true)
+  observacoes String    @default("")
+  criadoEm    DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  emprestimos Emprestimo[]
+  visitas     VisitaBiblioteca[]
+
+  @@index([nome])
+  @@map("biblioteca_leitores")
+}
+
+// salas de leitura (com o número de lugares)
+model SalaLeitura {
+  id        Int      @id @default(autoincrement())
+  nome      String
+  lugares   Int      @default(20)
+  descricao String   @default("")
+  ativa     Boolean  @default(true)
+  ordem     Int      @default(0)
+  criadaEm  DateTime @default(now()) @map("criada_em") @db.Timestamptz(3)
+
+  visitas VisitaBiblioteca[]
+
+  @@map("biblioteca_salas")
+}
+
+// quem está (ou esteve) a ler numa sala: entrada e saída; o leitor é uma conta do portal, um leitor da biblioteca
+// ou um visitante só com o nome e o documento
+model VisitaBiblioteca {
+  id           Int       @id @default(autoincrement())
+  salaId       Int       @map("sala_id")
+  contaId      Int?      @map("conta_id")
+  leitorId     Int?      @map("leitor_id")
+  nome         String
+  documento    String    @default("")
+  tipo         String // estudante | docente | efectivo | externo | visitante
+  motivo       String    @default("") // leitura, estudo, pesquisa, trabalho de grupo…
+  lugar        String    @default("")
+  entrada      DateTime  @db.Timestamptz(3)
+  saida        DateTime? @db.Timestamptz(3)
+  registadoPor String    @default("") @map("registado_por")
+
+  sala      SalaLeitura       @relation(fields: [salaId], references: [id], onDelete: Cascade)
+  leitorExt LeitorBiblioteca? @relation(fields: [leitorId], references: [id], onDelete: SetNull)
+  consultas ConsultaLocal[]
+
+  @@index([saida])
+  @@index([entrada])
+  @@map("biblioteca_visitas")
+}
+
+// um livro lido dentro da biblioteca (não sai): enquanto está em consulta não se empresta
+model ConsultaLocal {
+  id            Int       @id @default(autoincrement())
+  exemplarId    Int       @map("exemplar_id")
+  visitaId      Int       @map("visita_id")
+  inicio        DateTime  @db.Timestamptz(3)
+  fim           DateTime? @db.Timestamptz(3)
+  // = exemplarId enquanto está em consulta: um exemplar só está numa consulta de cada vez
+  exemplarAtivo Int?      @unique @map("exemplar_ativo")
+
+  exemplar Exemplar         @relation(fields: [exemplarId], references: [id], onDelete: Cascade)
+  visita   VisitaBiblioteca @relation(fields: [visitaId], references: [id], onDelete: Cascade)
+
+  @@index([visitaId])
+  @@index([exemplarId])
+  @@map("biblioteca_consultas")
+}
+
+// sugestões de compra dos leitores (do portal) e a resposta da biblioteca
+model SugestaoBiblioteca {
+  id           Int       @id @default(autoincrement())
+  contaId      Int?      @map("conta_id")
+  nome         String    @default("")
+  titulo       String
+  autores      String    @default("")
+  isbn         String    @default("")
+  motivo       String    @default("")
+  estado       String    @default("pendente") // pendente | aceite | adquirida | recusada
+  resposta     String    @default("")
+  criadaEm     DateTime  @default(now()) @map("criada_em") @db.Timestamptz(3)
+  respondidaEm DateTime? @map("respondida_em") @db.Timestamptz(3)
+
+  conta ContaPortal? @relation(fields: [contaId], references: [id], onDelete: SetNull)
+
+  @@index([estado])
+  @@map("biblioteca_sugestoes")
+}
+
+// inventário: começa numa data; cada exemplar visto na estante fica verificado; no fim, os que faltam
+model InventarioBiblioteca {
+  id     Int       @id @default(autoincrement())
+  inicio DateTime  @db.Timestamptz(3)
+  fim    DateTime? @db.Timestamptz(3)
+  por    String    @default("")
+  notas  String    @default("")
+
+  @@map("biblioteca_inventarios")
 }
 
 // ---------- Integridade académica (anti-plágio) ----------

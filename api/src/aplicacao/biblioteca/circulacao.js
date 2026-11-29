@@ -7,11 +7,25 @@ const dia = (d) => new Date(d).toLocaleDateString('pt-PT', { timeZone: 'Africa/L
 
 /*
   Circulação: empréstimos ao balcão (código do exemplar + leitor), devoluções, renovações
-  (no balcão ou pelo próprio leitor no portal) e aviso a quem está em atraso.
+  (no balcão ou pelo próprio leitor no portal) e aviso a quem está em atraso. O leitor é uma conta do portal
+  (estudante, docente) ou um leitor da biblioteca (pessoal da Escola, externo; os visitantes só lêem nas salas).
+  Todos os dias: lembrete 2 dias antes do prazo e aviso a quem está em atraso (no portal e por e-mail).
 */
 export class ServicoCirculacao {
-  constructor({ biblioteca, contas, notificacoes, auditoria, relogio }) {
-    Object.assign(this, { biblioteca, contas, notificacoes, auditoria, relogio })
+  constructor({ biblioteca, leitura, contas, notificacoes, correio, auditoria, relogio }) {
+    Object.assign(this, { biblioteca, leitura, contas, notificacoes, correio, auditoria, relogio })
+  }
+
+  // o leitor de um empréstimo: { externo: true } é um leitor da biblioteca
+  async #leitorPara({ contaId, leitorId }) {
+    if (leitorId) {
+      const l = await this.leitura?.leitor(leitorId)
+      if (!l) throw new NaoEncontrado('Leitor não encontrado.')
+      return { ...l, externo: true }
+    }
+    const c = contaId && (await this.contas.porId(contaId))
+    if (!c) throw new NaoEncontrado('Leitor não encontrado.')
+    return c
   }
 
   #comEstado(e, agora = this.relogio.agora(), tipoLeitor = e.leitor?.tipo) {
@@ -39,39 +53,42 @@ export class ServicoCirculacao {
   async leitores(ctx, { q = '' } = {}) {
     ctx.actor.exigir('biblioteca.gerir')
     if (q.trim().length < 2) return []
-    const l = (await this.contas.listar({ q: q.trim() })).slice(0, 15)
+    const termo = q.trim()
+    // o cartão de leitor lido (L-000123) vai direito ao leitor da biblioteca
+    const [contas, externos] = await Promise.all([this.contas.listar({ q: termo }), this.leitura ? this.leitura.listarLeitores({ q: termo, limite: 15 }) : []])
     const agora = this.relogio.agora()
-    return Promise.all(l.map(async (c) => {
-      const ativos = await this.biblioteca.ativosDoLeitor(c.id)
-      return { id: c.id, nome: c.nome, numero: c.numero, tipo: c.tipo, ativo: c.ativo, emprestados: ativos.length, atrasados: ativos.filter((e) => e.emAtraso(agora)).length, maximo: REGRAS_EMPRESTIMO[c.tipo]?.maximo }
-    }))
+    const linha = async (c, externo) => {
+      const ativos = await this.biblioteca.ativosDoLeitor(c.id, { externo })
+      return { id: c.id, externo, nome: c.nome, numero: c.numero, tipo: c.tipo, ativo: c.ativo, instituicao: c.instituicao ?? '', emprestados: ativos.length, atrasados: ativos.filter((e) => e.emAtraso(agora)).length, maximo: REGRAS_EMPRESTIMO[c.tipo]?.maximo }
+    }
+    return Promise.all([...contas.slice(0, 15).map((c) => linha(c, false)), ...externos.map((c) => linha(c, true))])
   }
 
-  async leitor(ctx, contaId) {
+  async leitor(ctx, id, { externo = false } = {}) {
     ctx.actor.exigir('biblioteca.ver')
-    const c = await this.contas.porId(contaId)
-    if (!c) throw new NaoEncontrado('Leitor não encontrado.')
+    const c = await this.#leitorPara(externo ? { leitorId: id } : { contaId: id })
     const agora = this.relogio.agora()
-    return { id: c.id, nome: c.nome, numero: c.numero, tipo: c.tipo, email: c.email, emprestimos: (await this.biblioteca.doLeitor(c.id)).map((e) => this.#comEstado(e, agora, c.tipo)) }
+    return { id: c.id, externo, nome: c.nome, numero: c.numero, tipo: c.tipo, email: c.email, contacto: c.contacto ?? '', instituicao: c.instituicao ?? '', emprestimos: (await this.biblioteca.doLeitor(c.id, { externo })).map((e) => this.#comEstado(e, agora, c.tipo)) }
   }
 
-  async emprestar(ctx, { codigo, contaId }) {
+  async emprestar(ctx, { codigo, contaId, leitorId }) {
     ctx.actor.exigir('biblioteca.gerir')
     if (!String(codigo || '').trim()) throw new ErroValidacao('Indique o código do exemplar.', { campo: 'codigo' })
     const x = await this.biblioteca.exemplarPorCodigo(codigo)
     if (!x) throw new NaoEncontrado(`Não há nenhum exemplar com o código ${String(codigo).trim().toUpperCase()}.`)
     if (!exemplarEmprestavel(x)) throw new Conflito(`O exemplar ${x.codigo} está marcado como ${x.estado}: não se empresta.`)
     if (x.emprestimos.length) throw new Conflito(`O exemplar ${x.codigo} já está emprestado.`)
-    const conta = await this.contas.porId(contaId)
-    if (!conta) throw new NaoEncontrado('Leitor não encontrado.')
+    if (x.consultas?.length) throw new Conflito(`O exemplar ${x.codigo} está a ser lido numa sala de leitura: registe primeiro que voltou à estante.`)
+    const conta = await this.#leitorPara({ contaId, leitorId })
+    const externo = Boolean(conta.externo)
     const agora = this.relogio.agora()
-    verificarLeitor(conta, await this.biblioteca.ativosDoLeitor(conta.id), agora)
-    const e = await this.biblioteca.emprestar({ exemplarId: x.id, contaId: conta.id, emprestadoEm: agora, prazo: prazoPara(conta.tipo, agora), registadoPor: ctx.actor.nome || '' })
+    verificarLeitor(conta, await this.biblioteca.ativosDoLeitor(conta.id, { externo }), agora)
+    const e = await this.biblioteca.emprestar({ exemplarId: x.id, ...(externo ? { leitorId: conta.id } : { contaId: conta.id }), emprestadoEm: agora, prazo: prazoPara(conta.tipo, agora), registadoPor: ctx.actor.nome || '' })
     // se o leitor tinha reservado esta obra, a reserva fica atendida
-    const reserva = await this.biblioteca.reservaAbertaDe(conta.id, x.obraId)
+    const reserva = !externo && (await this.biblioteca.reservaAbertaDe(conta.id, x.obraId))
     if (reserva) await this.biblioteca.mudarReserva(reserva, reserva.fechar('atendida', agora))
     await this.auditoria.registar(ctx, { acao: 'emprestar_livro', colecao: 'biblioteca', alvoId: e.id, alvoTitulo: `${x.obra.titulo} → ${conta.nome}` })
-    await this.notificacoes?.notificar([conta.id], { tipo: 'biblioteca', titulo: `Empréstimo: ${x.obra.titulo}`, texto: `Devolva até ${dia(e.prazo)}. Pode renovar no portal.`, ligacao: '/biblioteca/emprestimos' })
+    if (!externo) await this.notificacoes?.notificar([conta.id], { tipo: 'biblioteca', titulo: `Empréstimo: ${x.obra.titulo}`, texto: `Devolva até ${dia(e.prazo)}. Pode renovar no portal.`, ligacao: '/biblioteca/emprestimos' })
     return this.#comEstado(e, agora)
   }
 
@@ -105,7 +122,8 @@ export class ServicoCirculacao {
     ctx.actor.exigir('biblioteca.gerir')
     const agora = this.relogio.agora()
     const l = await this.biblioteca.listarEmprestimos({ ativos: true, ate: agora })
-    const porLeitor = Map.groupBy(l, (e) => e.contaId)
+    // os leitores da biblioteca (sem portal) vêem-se na lista dos atrasados, com o contacto
+    const porLeitor = Map.groupBy(l.filter((e) => e.contaId), (e) => e.contaId)
     for (const [contaId, es] of porLeitor) {
       await this.notificacoes?.notificar([contaId], {
         tipo: 'biblioteca', titulo: `Biblioteca: ${es.length} livro(s) fora do prazo`,
@@ -113,7 +131,26 @@ export class ServicoCirculacao {
       })
     }
     await this.auditoria.registar(ctx, { acao: 'avisar_atrasos_biblioteca', colecao: 'biblioteca', alvoTitulo: `${porLeitor.size} leitor(es)` })
-    return { leitores: porLeitor.size, emprestimos: l.length }
+    return { leitores: porLeitor.size, emprestimos: l.length, semPortal: new Set(l.filter((e) => !e.contaId).map((e) => e.leitorId)).size }
+  }
+
+  /*
+    Todos os dias (tarefa do servidor): lembra quem tem de devolver daqui a 2 dias e avisa quem está em atraso — no
+    portal e por e-mail (se a conta o quiser). Os leitores da biblioteca sem portal ficam na lista dos atrasados.
+  */
+  async lembrarDevolucoes() {
+    const agora = this.relogio.agora()
+    const daqui2 = new Date(agora.getTime() + 2 * 86_400_000)
+    const ativos = (await this.biblioteca.listarEmprestimos({ ativos: true })).filter((e) => e.contaId)
+    const atrasados = ativos.filter((e) => e.emAtraso(agora))
+    const perto = ativos.filter((e) => !e.emAtraso(agora) && new Date(e.prazo) <= daqui2)
+    for (const [contaId, es] of Map.groupBy(perto, (e) => e.contaId)) {
+      await this.notificacoes?.notificar([contaId], { tipo: 'biblioteca', titulo: `Biblioteca: devolver até ${dia(es[0].prazo)}`, texto: `${es.map((e) => e.exemplar.obra.titulo).join('; ')}. Pode renovar no portal.`, ligacao: '/biblioteca/emprestimos' })
+    }
+    for (const [contaId, es] of Map.groupBy(atrasados, (e) => e.contaId)) {
+      await this.notificacoes?.notificar([contaId], { tipo: 'biblioteca', titulo: `Biblioteca: ${es.length} livro(s) fora do prazo`, texto: `${es.map((e) => e.exemplar.obra.titulo).join('; ')}. Devolva na biblioteca o mais depressa possível.`, ligacao: '/biblioteca/emprestimos' })
+    }
+    return { lembretes: perto.length, atrasados: atrasados.length }
   }
 
   // reservas por atender (as prontas primeiro), com o que há na estante

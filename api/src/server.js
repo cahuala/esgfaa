@@ -64,6 +64,9 @@ const tarefa = (nome, f) => () => f().catch((e) => console.error(JSON.stringify(
 const lembretes = setInterval(tarefa('lembretes', () => comunicacao.lembrarPrazos()), 15 * 60_000)
 const limpeza = setInterval(tarefa('limpeza', () => contentor.repositorios.comunicacao.limparAntigas(new Date(Date.now() - 90 * 86_400_000))), 24 * 3_600_000)
 // prazos de conservação dos dados pessoais (Lei n.º 22/11): uma vez por dia, e logo no arranque
+// biblioteca: lembrete 2 dias antes do prazo e aviso dos atrasos, uma vez por dia
+const biblioteca = setInterval(tarefa('biblioteca', () => contentor.servicos.biblioteca.circulacao.lembrarDevolucoes()), 24 * 3_600_000)
+biblioteca.unref()
 const conservacao = setInterval(tarefa('conservacao', () => contentor.servicos.privacidade.aplicarConservacao()), 24 * 3_600_000)
 tarefa('conservacao', () => contentor.servicos.privacidade.aplicarConservacao())()
 conservacao.unref()

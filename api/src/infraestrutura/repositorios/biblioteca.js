@@ -4,12 +4,14 @@ import { Conflito } from '../../dominio/comum/erros.js'
 import { eDuplicado } from '../bd/prisma.js'
 
 const iso = (d) => (d ? d.toISOString() : null)
-const leitor = (c) => c && { id: c.id, nome: c.nome, numero: c.numero, tipo: c.tipo, email: c.email }
+// o leitor de um empréstimo: a conta do portal ou o leitor da biblioteca (pessoal da Escola, externo)
+const leitor = (c) => c && { id: c.id, nome: c.nome, numero: c.numero, tipo: c.tipo, email: c.email, origem: 'portal' }
+const leitorExt = (l) => l && { id: l.id, nome: l.nome, numero: l.numero, tipo: l.tipo, email: l.email, contacto: l.contacto, origem: 'biblioteca' }
 
 const paraEmprestimo = (e) => e && new Emprestimo({
-  id: e.id, exemplarId: e.exemplarId, contaId: e.contaId, emprestadoEm: iso(e.emprestadoEm), prazo: iso(e.prazo), renovacoes: e.renovacoes,
+  id: e.id, exemplarId: e.exemplarId, contaId: e.contaId, leitorId: e.leitorId ?? null, emprestadoEm: iso(e.emprestadoEm), prazo: iso(e.prazo), renovacoes: e.renovacoes,
   devolvidoEm: iso(e.devolvidoEm), registadoPor: e.registadoPor,
-  ...(e.conta ? { leitor: leitor(e.conta) } : {}),
+  ...(e.conta ? { leitor: leitor(e.conta) } : e.leitorExt ? { leitor: leitorExt(e.leitorExt) } : {}),
   ...(e.exemplar ? { exemplar: { id: e.exemplar.id, codigo: e.exemplar.codigo, obra: e.exemplar.obra && { id: e.exemplar.obra.id, titulo: e.exemplar.obra.titulo, autores: e.exemplar.obra.autores, cota: e.exemplar.obra.cota } } } : {}),
 })
 
@@ -22,6 +24,7 @@ const paraObra = (o) => o && {
     exemplares: o.exemplares.map((x) => ({
       id: x.id, codigo: x.codigo, estado: x.estado, localizacao: x.localizacao,
       emprestimo: x.emprestimos?.[0] ? paraEmprestimo(x.emprestimos[0]) : null,
+      emConsulta: Boolean(x.consultas?.length), verificadoEm: iso(x.verificadoEm),
     })),
   } : {}),
 }
@@ -32,7 +35,8 @@ const paraReserva = (r) => r && new Reserva({
   ...(r.obra ? { obra: { id: r.obra.id, titulo: r.obra.titulo, autores: r.obra.autores, cota: r.obra.cota, capa: r.obra.capa, tipo: r.obra.tipo } } : {}),
 })
 
-const ativoCom = { where: { devolvidoEm: null }, include: { conta: true }, take: 1 }
+const ativoCom = { where: { devolvidoEm: null }, include: { conta: true, leitorExt: true }, take: 1 }
+const emConsulta = { where: { fim: null }, take: 1 }
 const sem = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 // catálogo (obras e exemplares) e circulação (empréstimos)
@@ -52,7 +56,7 @@ export class RepositorioBiblioteca {
   async listarObras({ tipo = '', soDigital = false } = {}) {
     const l = await this.prisma.obra.findMany({
       where: { ...(tipo ? { tipo } : {}), ...(soDigital ? { ficheiroId: { not: null } } : {}) }, orderBy: [{ titulo: 'asc' }], take: 20_000,
-      include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom } } },
+      include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom, consultas: emConsulta } } },
     })
     return l.map(paraObra)
   }
@@ -72,7 +76,7 @@ export class RepositorioBiblioteca {
     const n = Number(id)
     if (!Number.isSafeInteger(n) || n < 1) return null
     return paraObra(await this.prisma.obra.findUnique({
-      where: { id: n }, include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom } } },
+      where: { id: n }, include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom, consultas: emConsulta } } },
     }))
   }
 
@@ -108,7 +112,7 @@ export class RepositorioBiblioteca {
   }
 
   exemplarPorCodigo(codigo) {
-    return this.prisma.exemplar.findUnique({ where: { codigo: String(codigo).trim().toUpperCase() }, include: { obra: true, emprestimos: { where: { devolvidoEm: null }, take: 1 } } })
+    return this.prisma.exemplar.findUnique({ where: { codigo: String(codigo).trim().toUpperCase() }, include: { obra: true, emprestimos: { where: { devolvidoEm: null }, take: 1 }, consultas: emConsulta } })
   }
 
   async criarExemplar(obraId, dados) {
@@ -143,16 +147,17 @@ export class RepositorioBiblioteca {
   async emprestimo(id) {
     const n = Number(id)
     if (!Number.isSafeInteger(n) || n < 1) return null
-    return paraEmprestimo(await this.prisma.emprestimo.findUnique({ where: { id: n }, include: { conta: true, exemplar: { include: { obra: true } } } }))
+    return paraEmprestimo(await this.prisma.emprestimo.findUnique({ where: { id: n }, include: { conta: true, leitorExt: true, exemplar: { include: { obra: true } } } }))
   }
 
-  async ativosDoLeitor(contaId) {
-    const l = await this.prisma.emprestimo.findMany({ where: { contaId, devolvidoEm: null }, orderBy: { prazo: 'asc' }, include: { exemplar: { include: { obra: true } } } })
+  // os empréstimos de um leitor: a conta do portal (contaId) ou, com { externo: true }, o leitor da biblioteca
+  async ativosDoLeitor(id, { externo = false } = {}) {
+    const l = await this.prisma.emprestimo.findMany({ where: { ...(externo ? { leitorId: id } : { contaId: id }), devolvidoEm: null }, orderBy: { prazo: 'asc' }, include: { exemplar: { include: { obra: true } } } })
     return l.map(paraEmprestimo)
   }
 
-  async doLeitor(contaId, { limite = 100 } = {}) {
-    const l = await this.prisma.emprestimo.findMany({ where: { contaId }, orderBy: [{ devolvidoEm: { sort: 'desc', nulls: 'first' } }, { emprestadoEm: 'desc' }], take: limite, include: { exemplar: { include: { obra: true } } } })
+  async doLeitor(id, { limite = 100, externo = false } = {}) {
+    const l = await this.prisma.emprestimo.findMany({ where: externo ? { leitorId: id } : { contaId: id }, orderBy: [{ devolvidoEm: { sort: 'desc', nulls: 'first' } }, { emprestadoEm: 'desc' }], take: limite, include: { exemplar: { include: { obra: true } } } })
     return l.map(paraEmprestimo)
   }
 
@@ -160,14 +165,14 @@ export class RepositorioBiblioteca {
     const l = await this.prisma.emprestimo.findMany({
       where: { ...(ativos ? { devolvidoEm: null } : {}), ...(ate ? { prazo: { lt: ate } } : {}) },
       orderBy: ativos ? { prazo: 'asc' } : { emprestadoEm: 'desc' }, take: limite,
-      include: { conta: true, exemplar: { include: { obra: true } } },
+      include: { conta: true, leitorExt: true, exemplar: { include: { obra: true } } },
     })
     return l.map(paraEmprestimo)
   }
 
-  async emprestar({ exemplarId, contaId, emprestadoEm, prazo, registadoPor }) {
+  async emprestar({ exemplarId, contaId = null, leitorId = null, emprestadoEm, prazo, registadoPor }) {
     try {
-      const e = await this.prisma.emprestimo.create({ data: { exemplarId, contaId, emprestadoEm, prazo, registadoPor, exemplarAtivo: exemplarId } })
+      const e = await this.prisma.emprestimo.create({ data: { exemplarId, contaId, leitorId, emprestadoEm, prazo, registadoPor, exemplarAtivo: exemplarId } })
       return this.emprestimo(e.id)
     } catch (e) {
       if (eDuplicado(e)) throw new Conflito('Este exemplar já está emprestado.')

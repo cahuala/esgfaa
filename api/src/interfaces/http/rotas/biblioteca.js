@@ -9,7 +9,7 @@ const pId = z.object({ id: E.idNumerico })
 // Biblioteca no painel: /api/admin/biblioteca/… (já autenticado)
 export function rotasBiblioteca({ servicos, config, privados }) {
   const r = Router()
-  const { catalogo, circulacao } = servicos.biblioteca
+  const { catalogo, circulacao, leitura } = servicos.biblioteca
   const ctx = (req) => req.contexto
   const ficheiro = privados ? receberFicheiro({ privados, config }) : (req, res, next) => next()
 
@@ -37,6 +37,38 @@ export function rotasBiblioteca({ servicos, config, privados }) {
   r.post('/reservas/:id/preparar', validar({ params: pId }), async (req, res) => res.json(await circulacao.prepararReserva(ctx(req), req.dados.params.id)))
   r.post('/reservas/:id/cancelar', validar({ params: pId }), async (req, res) => res.json(await circulacao.cancelarReserva(ctx(req), req.dados.params.id)))
   r.get('/leitores', validar({ query: E.procurarLeitor }), async (req, res) => res.json(await circulacao.leitores(ctx(req), req.dados.query)))
-  r.get('/leitores/:id', validar({ params: pId }), async (req, res) => res.json(await circulacao.leitor(ctx(req), req.dados.params.id)))
+  r.get('/leitores/:id', validar({ params: pId, query: z.object({ externo: z.enum(['0', '1']).optional() }) }), async (req, res) => res.json(await circulacao.leitor(ctx(req), req.dados.params.id, { externo: req.dados.query.externo === '1' })))
+
+  // catálogo: importar do Excel e os dados de um livro pelo ISBN
+  const linhas = z.array(z.record(z.string().max(60), z.union([z.string().max(5000), z.number(), z.null()]))).max(20_000)
+  r.post('/importar', validar({ body: z.object({ linhas, simular: z.boolean().default(true) }) }), async (req, res) => res.json(await catalogo.importar(ctx(req), req.dados.body)))
+  r.get('/isbn/:isbn', validar({ params: z.object({ isbn: z.string().max(20) }) }), async (req, res) => res.json(await catalogo.porIsbn(ctx(req), req.dados.params.isbn)))
+
+  // leitores da biblioteca (pessoal da Escola, externos, visitantes)
+  const leitorB = z.object({ tipo: z.string().max(20).optional(), nome: z.string().max(200).optional(), documento: z.string().max(60).optional(), nip: z.string().max(30).optional(), instituicao: z.string().max(200).optional(), contacto: z.string().max(60).optional(), email: z.string().max(200).optional(), validoAte: z.string().max(30).nullable().optional(), ativo: z.boolean().optional(), observacoes: z.string().max(600).optional() })
+  r.get('/leitores-biblioteca', validar({ query: z.object({ q: z.string().max(100).default(''), tipo: z.string().max(20).default('') }) }), async (req, res) => res.json(await leitura.leitores(ctx(req), req.dados.query)))
+  r.post('/leitores-biblioteca', validar({ body: leitorB }), async (req, res) => res.status(201).json(await leitura.criarLeitor(ctx(req), req.dados.body)))
+  r.put('/leitores-biblioteca/:id', validar({ params: pId, body: leitorB }), async (req, res) => res.json(await leitura.editarLeitor(ctx(req), req.dados.params.id, req.dados.body)))
+  r.post('/leitores-biblioteca/importar', validar({ body: z.object({ linhas: linhas.max(5000), tipo: z.string().max(20).default('efectivo'), simular: z.boolean().default(true) }) }), async (req, res) => res.json(await leitura.importarLeitores(ctx(req), req.dados.body)))
+
+  // salas de leitura: as salas, quem lá está, entradas, saídas e os livros lidos lá dentro
+  const sala = z.object({ nome: z.string().max(100).optional(), lugares: z.coerce.number().int().optional(), descricao: z.string().max(400).optional(), ativa: z.boolean().optional(), ordem: z.coerce.number().int().optional() })
+  r.get('/salas', async (req, res) => res.json(await leitura.salas(ctx(req))))
+  r.post('/salas', validar({ body: sala }), async (req, res) => res.status(201).json(await leitura.criarSala(ctx(req), req.dados.body)))
+  r.put('/salas/:id', validar({ params: pId, body: sala }), async (req, res) => res.json(await leitura.editarSala(ctx(req), req.dados.params.id, req.dados.body)))
+  r.post('/entradas', validar({ body: z.object({ salaId: E.idNumerico, contaId: E.idNumerico.nullable().optional(), leitorId: E.idNumerico.nullable().optional(), nome: z.string().max(200).optional(), documento: z.string().max(60).optional(), motivo: z.string().max(200).optional(), lugar: z.string().max(30).optional() }) }), async (req, res) => res.status(201).json(await leitura.entrar(ctx(req), req.dados.body)))
+  r.post('/entradas/:id/saida', validar({ params: pId }), async (req, res) => res.json(await leitura.sair(ctx(req), req.dados.params.id)))
+  r.post('/entradas/:id/consultas', validar({ params: pId, body: z.object({ codigo: z.string().max(60) }) }), async (req, res) => res.status(201).json(await leitura.consultar(ctx(req), req.dados.params.id, req.dados.body)))
+  r.post('/consultas/devolver', validar({ body: z.object({ consultaId: E.idNumerico.optional(), codigo: z.string().max(60).optional() }) }), async (req, res) => res.json(await leitura.devolverConsulta(ctx(req), req.dados.body)))
+  r.get('/visitas', validar({ query: z.object({ de: z.string().max(30).optional(), ate: z.string().max(30).optional() }) }), async (req, res) => res.json(await leitura.visitas(ctx(req), req.dados.query)))
+
+  // sugestões de compra, inventário e relatórios
+  r.get('/sugestoes', validar({ query: z.object({ estado: z.string().max(20).default('') }) }), async (req, res) => res.json(await leitura.sugestoes(ctx(req), req.dados.query)))
+  r.put('/sugestoes/:id', validar({ params: pId, body: z.object({ estado: z.string().max(20), resposta: z.string().max(1200).optional() }) }), async (req, res) => res.json(await leitura.responderSugestao(ctx(req), req.dados.params.id, req.dados.body)))
+  r.get('/inventario', async (req, res) => res.json(await leitura.inventario(ctx(req))))
+  r.post('/inventario', validar({ body: z.object({ notas: z.string().max(400).optional() }) }), async (req, res) => res.json(await leitura.iniciarInventario(ctx(req), req.dados.body)))
+  r.post('/inventario/verificar', validar({ body: z.object({ codigo: z.string().max(60) }) }), async (req, res) => res.json(await leitura.verificar(ctx(req), req.dados.body)))
+  r.post('/inventario/terminar', validar({ body: z.object({ marcarPerdidos: z.boolean().default(false) }) }), async (req, res) => res.json(await leitura.terminarInventario(ctx(req), req.dados.body)))
+  r.get('/relatorio', validar({ query: z.object({ de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }) }), async (req, res) => res.json(await leitura.relatorio(ctx(req), req.dados.query)))
   return r
 }

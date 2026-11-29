@@ -1,7 +1,15 @@
 import { Conflito, ErroValidacao, NaoEncontrado } from '../../dominio/comum/erros.js'
 import {
-  ACESSOS_DIGITAL, ESTADOS_EXEMPLAR, IDIOMAS, TIPOS_OBRA, dublinCore, exemplarEmprestavel, podeLerDigital, validarExemplar, validarObra,
+  ACESSOS_DIGITAL, ESTADOS_EXEMPLAR, IDIOMAS, TIPOS_OBRA, dublinCore, exemplarEmprestavel, normalizarIsbn, podeLerDigital, validarExemplar, validarObra,
 } from '../../dominio/biblioteca/obra.js'
+
+const semAcentos = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+// o tipo e o idioma escritos no Excel por extenso («Livro», «Tese», «Inglês»…) ou pela chave
+const pelaChaveOuNome = (v, tabela, omissao) => {
+  const t = semAcentos(v)
+  if (!t) return omissao
+  return Object.keys(tabela).find((k) => k === t || semAcentos(tabela[k]).startsWith(t) || t.startsWith(semAcentos(tabela[k]).split(' ')[0])) ?? omissao
+}
 import { REGRAS_EMPRESTIMO } from '../../dominio/biblioteca/emprestimo.js'
 
 /*
@@ -121,6 +129,71 @@ export class ServicoCatalogo {
     await this.biblioteca.apagarExemplar(x.id)
     await this.auditoria.registar(ctx, { acao: 'apagar_exemplar', colecao: 'biblioteca', alvoId: x.obraId, alvoTitulo: `${x.codigo} — ${x.obra.titulo}` })
     return this.#obra(x.obraId)
+  }
+
+  /*
+    Importar o catálogo (do Excel): uma linha por obra — título, subtítulo, autores (separados por «;»), ano,
+    editora, edição, ISBN, cota, assuntos, idioma, tipo, quantos exemplares e onde estão (ou os números de tombo,
+    separados por «;»). A obra que já existe (o mesmo ISBN, ou o mesmo título, ano e primeiro autor) não se repete.
+    simular: só diz o que faria.
+  */
+  async importar(ctx, { linhas = [], simular = true } = {}) {
+    ctx.actor.exigir('biblioteca.gerir')
+    if (!Array.isArray(linhas) || linhas.length > 20_000) throw new ErroValidacao('Envie até 20 000 linhas.', { campo: 'linhas' })
+    const existentes = await this.biblioteca.listarObras()
+    const chave = (o) => `${semAcentos(o.titulo)}|${o.ano ?? ''}|${semAcentos((o.autores ?? [])[0] ?? '')}`
+    const porIsbn = new Set(existentes.map((o) => o.isbn).filter(Boolean))
+    const porChave = new Set(existentes.map(chave))
+    const r = { novas: 0, exemplares: 0, existentes: 0, erros: [] }
+    for (const [i, x] of linhas.entries()) {
+      try {
+        const dados = validarObra({
+          tipo: pelaChaveOuNome(x.tipo, TIPOS_OBRA, 'livro'), titulo: x.titulo, subtitulo: x.subtitulo ?? '', autores: x.autores ?? '', ano: x.ano || null,
+          editora: x.editora ?? '', edicao: String(x.edicao ?? ''), isbn: x.isbn ? String(x.isbn) : null, cota: x.cota ?? '', assuntos: x.assuntos ?? '',
+          idioma: pelaChaveOuNome(x.idioma, IDIOMAS, 'pt'), resumo: x.resumo ?? '',
+        })
+        if ((dados.isbn && porIsbn.has(dados.isbn)) || porChave.has(chave(dados))) { r.existentes++; continue }
+        const codigos = String(x.codigos ?? '').split(/[;,\n]/).map((c) => c.trim().toUpperCase()).filter(Boolean)
+        const n = codigos.length || Math.min(50, Math.max(0, Number(x.exemplares ?? 1) || 0))
+        for (const c of codigos) validarExemplar({ codigo: c })
+        if (!simular) {
+          const o = await this.biblioteca.criarObra(dados)
+          for (let k = 0; k < n; k++) await this.biblioteca.criarExemplar(o.id, validarExemplar({ codigo: codigos[k] || (await this.biblioteca.proximoCodigo()), localizacao: x.localizacao ?? '' }))
+        }
+        if (dados.isbn) porIsbn.add(dados.isbn)
+        porChave.add(chave(dados))
+        r.novas++
+        r.exemplares += n
+      } catch (e) {
+        r.erros.push(`Linha ${i + 2}: ${e.message}`)
+      }
+    }
+    if (!simular) await this.auditoria.registar(ctx, { acao: 'importar_catalogo', colecao: 'biblioteca', alvoTitulo: `${r.novas} obra(s), ${r.exemplares} exemplar(es)`, detalhes: { existentes: r.existentes, erros: r.erros.length } })
+    return { ...r, simular }
+  }
+
+  /*
+    Os dados de um livro pelo ISBN (Open Library): só se envia o ISBN. Sem internet no servidor, diz que não foi
+    possível e preenche-se à mão.
+  */
+  async porIsbn(ctx, isbn) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const n = normalizarIsbn(isbn)
+    if (!n) throw new ErroValidacao('Indique o ISBN.', { campo: 'isbn' })
+    let d
+    try {
+      const r = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${n}&format=json&jscmd=data`, { signal: AbortSignal.timeout(8000), headers: { Accept: 'application/json' } })
+      d = r.ok ? (await r.json())[`ISBN:${n}`] : null
+    } catch {
+      throw new Conflito('Não foi possível consultar o ISBN (o servidor não tem acesso à internet?). Preencha os dados à mão.')
+    }
+    if (!d) throw new NaoEncontrado('Não se encontrou este ISBN. Preencha os dados à mão.')
+    const ano = Number(String(d.publish_date ?? '').match(/\d{4}/)?.[0]) || null
+    return {
+      isbn: n, titulo: d.title ?? '', subtitulo: d.subtitle ?? '', autores: (d.authors ?? []).map((a) => a.name).filter(Boolean),
+      editora: (d.publishers ?? []).map((p) => p.name).filter(Boolean).join(', '), ano, assuntos: (d.subjects ?? []).slice(0, 8).map((x) => x.name ?? x).filter(Boolean),
+      paginas: d.number_of_pages ?? null,
+    }
   }
 
   async #ficheiro(o) {

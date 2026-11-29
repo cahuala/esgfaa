@@ -115,6 +115,8 @@ import { RepositorioConclusao } from './infraestrutura/repositorios/conclusao.js
 import { RepositorioBiblioteca } from './infraestrutura/repositorios/biblioteca.js'
 import { ServicoCatalogo } from './aplicacao/biblioteca/catalogo.js'
 import { ServicoCirculacao } from './aplicacao/biblioteca/circulacao.js'
+import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
+import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibliotecaLeitura.js'
 import { RepositorioIntegridade } from './infraestrutura/repositorios/integridade.js'
 import { ServicoOriginalidade } from './aplicacao/integridade/originalidade.js'
 import { extrairTexto } from './infraestrutura/texto/extrair.js'
@@ -173,6 +175,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
     conclusao: new RepositorioConclusao({ prisma }),
     qualidade: new RepositorioQualidade({ prisma }),
     biblioteca: new RepositorioBiblioteca({ prisma }),
+    bibliotecaLeitura: new RepositorioBibliotecaLeitura({ prisma }),
     integridade: new RepositorioIntegridade({ prisma }),
     traducoes: new RepositorioTraducoes({ prisma }),
   }
@@ -342,7 +345,9 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
     // biblioteca: catálogo e circulação
     biblioteca: {
       catalogo: new ServicoCatalogo({ biblioteca: r.biblioteca, academico: r.academico, privados, auditoria, relogio, originalidade }),
-      circulacao: new ServicoCirculacao({ biblioteca: r.biblioteca, contas: r.contasPortal, notificacoes, auditoria, relogio }),
+      circulacao: new ServicoCirculacao({ biblioteca: r.biblioteca, leitura: r.bibliotecaLeitura, contas: r.contasPortal, notificacoes, auditoria, relogio }),
+      // leitores da biblioteca, salas de leitura, sugestões, inventário e relatórios
+      leitura: new ServicoBibliotecaLeitura({ leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, contas: r.contasPortal, notificacoes, auditoria, relogio }),
     },
     // Repartição de Pessoal e Quadros: registo de estudantes e docentes
     pessoal: {

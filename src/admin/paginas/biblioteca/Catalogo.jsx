@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, obterFicheiro } from '../../api'
 import { useSessao } from '../../sessaoContexto'
-import { Aviso, CabecalhoPagina, Carregando, Erro, Painel } from '../../componentes/Ui'
+import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
+import { imprimirEtiquetas, lerTabela } from './comum'
 import Capa from '../../../portal/biblioteca/Capa'
 import Exportar from '../../componentes/Exportar'
 import { t as tx } from '../../../i18n/linguas'
@@ -17,6 +18,7 @@ function Catalogo() {
   const [f, setF] = useState({ q: '', tipo: '' })
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState(null)
+  const [importar, setImportar] = useState(false)
   useEffect(() => { api('/biblioteca').then(setResumo).catch((e) => setErro(e.message)) }, [])
   const procurar = useCallback((filtros) => api(`/biblioteca/obras?${new URLSearchParams(filtros)}`).then(setObras).catch((e) => setErro(e.message)), [])
   // pesquisa enquanto escreve, com uma pequena pausa
@@ -29,6 +31,8 @@ function Catalogo() {
       <CabecalhoPagina titulo={tx('Biblioteca')} subtitulo={tx('catálogo de obras, exemplares e versões digitais')} migalhas={[{ rotulo: tx('Biblioteca') }, { rotulo: tx('Catálogo') }]}>
         <div className="d-flex gap-2">
           <button type="button" className="btn btn-white" onClick={() => obterFicheiro('/biblioteca/exportar', 'catalogo-dublin-core.xml').catch((e) => setAviso({ tipo: 'erro', texto: e.message }))} title={tx('Registos Dublin Core (OAI-DC) para repositórios e catálogos colectivos')}><i className="fa fa-file-code me-1" />{tx('Exportar Dublin Core')}</button>
+          {obras?.length > 0 && <button type="button" className="btn btn-white" onClick={() => imprimirEtiquetas(obras.flatMap((o) => o.exemplares.map((x) => ({ codigo: x.codigo, cota: o.cota, titulo: o.titulo }))), { titulo: 'etiquetas-dos-exemplares' }).catch((e) => setAviso({ tipo: 'erro', texto: e.message }))} title={tx('As etiquetas (com QR) dos exemplares das obras da lista')}><i className="fa fa-qrcode me-1" />{tx('Etiquetas')}</button>}
+          {gere && <button type="button" className="btn btn-white" onClick={() => setImportar(true)}><i className="fa fa-file-excel me-1 text-success" />{tx('Importar do Excel')}</button>}
           {gere && <Link to="/biblioteca/obras/nova" className="btn btn-theme"><i className="fa fa-plus me-1" />{tx('Nova obra')}</Link>}
         </div>
       </CabecalhoPagina>
@@ -105,7 +109,51 @@ function Catalogo() {
         )}
       </Painel>
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
+      {importar && <ImportarCatalogo fechar={() => setImportar(false)} feito={(t) => { setImportar(false); setAviso({ texto: t }); procurar(f); api('/biblioteca').then(setResumo).catch(() => {}) }} falhou={(e) => setAviso({ tipo: 'erro', texto: e.message })} />}
     </>
+  )
+}
+
+const COLUNAS = {
+  titulo: /^titulo|^title/, subtitulo: /subtitulo/, autores: /autor/, ano: /^ano|data de publica/, editora: /editora|editor$/, edicao: /edicao/,
+  isbn: /isbn/, cota: /cota|cdu|classifica/, assuntos: /assunto|tema|palavras/, idioma: /idioma|lingua/, tipo: /^tipo/, exemplares: /exemplares|quantidade|qtd|n\.? de exemplares/,
+  codigos: /tombo|codigo/, localizacao: /localiza|estante|prateleira/, resumo: /resumo|sinopse/,
+}
+
+// importar o catálogo do Excel: primeiro simula (quantas obras novas, as que já existem, os erros), depois importa
+function ImportarCatalogo({ fechar, feito, falhou }) {
+  const [tabela, setTabela] = useState(null)
+  const [simulado, setSimulado] = useState(null)
+  const [aEnviar, setAEnviar] = useState(false)
+  async function escolher(ficheiro) {
+    if (!ficheiro) return
+    try {
+      const t = await lerTabela(ficheiro, COLUNAS)
+      if (!t.colunas.includes('titulo')) throw new Error(tx('A folha tem de ter a coluna «Título».'))
+      setTabela(t)
+      setSimulado(await api('/biblioteca/importar', { metodo: 'POST', corpo: { linhas: t.linhas, simular: true } }))
+    } catch (e) { falhou(e) }
+  }
+  async function importar() {
+    setAEnviar(true)
+    try {
+      const r = await api('/biblioteca/importar', { metodo: 'POST', corpo: { linhas: tabela.linhas, simular: false } })
+      feito(tx('{0} obra(s) e {1} exemplar(es) importados; {2} já estavam no catálogo.', { 0: r.novas, 1: r.exemplares, 2: r.existentes }))
+    } catch (e) { falhou(e) } finally { setAEnviar(false) }
+  }
+  return (
+    <Janela larga titulo={<><i className="fa fa-file-excel me-2 text-success" />{tx('Importar o catálogo do Excel')}</>} onFechar={fechar}
+      rodape={<><button type="button" className="btn btn-white" onClick={fechar}>{tx('Cancelar')}</button><button type="button" className="btn btn-theme" disabled={!simulado?.novas || aEnviar} onClick={importar}>{aEnviar ? tx('A importar…') : tx('Importar {0} obra(s)', { 0: simulado?.novas ?? 0 })}</button></>}>
+      <p className="small text-muted">{tx('Uma linha por obra, com o cabeçalho por cima. Colunas reconhecidas: Título (obrigatória), Subtítulo, Autores (separados por «;»), Ano, Editora, Edição, ISBN, Cota/CDU, Assuntos, Idioma, Tipo, Exemplares (quantos), Tombo (os números, separados por «;»), Localização, Resumo. Obras que já estão no catálogo (o mesmo ISBN, ou o mesmo título, ano e autor) não se repetem.')}</p>
+      <input type="file" accept=".xlsx,.csv" className="form-control mb-2" onChange={(e) => escolher(e.target.files?.[0])} aria-label={tx('Folha (.xlsx ou .csv)')} />
+      {simulado && (
+        <div className="alert alert-info mb-0">
+          {tx('{0} linha(s) lida(s): {1} obra(s) nova(s) com {2} exemplar(es); {3} já no catálogo.', { 0: tabela.linhas.length, 1: simulado.novas, 2: simulado.exemplares, 3: simulado.existentes })}
+          {simulado.erros.length > 0 && <ul className="mb-0 mt-2 small text-danger">{simulado.erros.slice(0, 10).map((e) => <li key={e}>{e}</li>)}{simulado.erros.length > 10 && <li>… {simulado.erros.length - 10}</li>}</ul>}
+          <div className="small mt-1 text-muted">{tx('Colunas encontradas')}: {tabela.colunas.join(', ')}</div>
+        </div>
+      )}
+    </Janela>
   )
 }
 

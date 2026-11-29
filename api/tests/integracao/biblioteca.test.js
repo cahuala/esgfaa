@@ -137,7 +137,7 @@ describe('biblioteca: catálogo e circulação', () => {
     const bloqueada = await bib.post('/api/admin/biblioteca/emprestimos').send({ codigo: codigos[3], contaId: ana })
     assert.match(bloqueada.body.erro, /em atraso/)
     const aviso = (await bib.post('/api/admin/biblioteca/avisar-atrasos')).body
-    assert.deepEqual(aviso, { leitores: 1, emprestimos: 1 })
+    assert.deepEqual(aviso, { leitores: 1, emprestimos: 1, semPortal: 0 })
     const n = (await portal('ana').get('/api/portal/notificacoes')).body
     assert.ok((n.lista || n).some((x) => x.tipo === 'biblioteca' && /fora do prazo/.test(x.titulo)))
 

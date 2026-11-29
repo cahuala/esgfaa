@@ -8,6 +8,7 @@ import Capa from '../biblioteca/Capa'
 import LeitorPdf from '../../leitor/LeitorPdf'
 import { useSessao } from '../sessaoContexto'
 import { t as tx } from '../../i18n/linguas'
+import JanelaFormulario from '../JanelaFormulario'
 
 const MIGALHA = { rotulo: tx('Biblioteca'), para: '/biblioteca' }
 const ACADEMICOS = ['tese', 'tfc', 'monografia']
@@ -18,6 +19,47 @@ function Biblioteca() {
   if (!id) return <Sala />
   // um endereço que não é o número de uma obra volta à biblioteca
   return /^\d+$/.test(id) ? <FichaObra key={id} id={Number(id)} /> : <Navigate to="/biblioteca" replace />
+}
+
+// sugerir à biblioteca a compra de um livro (e ver a resposta às sugestões anteriores)
+const ESTADOS_SUGESTAO = { pendente: tx('Por analisar'), aceite: tx('A comprar'), adquirida: tx('Adquirida'), recusada: tx('Recusada') }
+function SugerirLivro({ titulo, fechar }) {
+  const [f, setF] = useState({ titulo, autores: '', isbn: '', motivo: '' })
+  const [minhas, setMinhas] = useState(null)
+  const [estado, setEstado] = useState(null)
+  useEffect(() => { api('/biblioteca/sugestoes').then(setMinhas).catch(() => setMinhas([])) }, [])
+  async function enviar(e) {
+    e.preventDefault()
+    try {
+      await api('/biblioteca/sugestoes', { metodo: 'POST', corpo: f })
+      setEstado({ ok: true })
+    } catch (falha) { setEstado({ erro: falha.message }) }
+  }
+  const campo = (k) => ({ id: `sg-${k}`, value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) })
+  return (
+    <JanelaFormulario titulo={tx('Sugerir um livro à biblioteca')} aoFechar={fechar}>
+      {estado?.ok ? (
+        <div className="text-center py-2"><i className="fa fa-check-circle fa-3x text-success mb-2" /><p className="fw-bold">{tx('Sugestão enviada. A biblioteca responde nas suas notificações.')}</p><button type="button" className="btn btn-theme" onClick={fechar}>{tx('Fechar')}</button></div>
+      ) : (
+        <form className="p-formulario" onSubmit={enviar}>
+          {estado?.erro && <p className="p-erro" role="alert">{estado.erro}</p>}
+          <label htmlFor="sg-titulo" className="form-label">{tx('Título')}</label><input className="form-control mb-2" {...campo('titulo')} required minLength={2} maxLength={300} />
+          <div className="row g-2">
+            <div className="col-md-8"><label htmlFor="sg-autores" className="form-label">{tx('Autor(es)')}</label><input className="form-control" {...campo('autores')} maxLength={300} /></div>
+            <div className="col-md-4"><label htmlFor="sg-isbn" className="form-label">{tx('ISBN (se souber)')}</label><input className="form-control" {...campo('isbn')} maxLength={20} /></div>
+          </div>
+          <label htmlFor="sg-motivo" className="form-label mt-2">{tx('Porquê (para que cadeira, trabalho…)')}</label><textarea className="form-control" rows={3} {...campo('motivo')} maxLength={1000} />
+          <div className="d-flex justify-content-end gap-2 mt-3"><button type="button" className="btn btn-white" onClick={fechar}>{tx('Cancelar')}</button><button type="submit" className="btn btn-theme"><i className="fa fa-paper-plane me-1" />{tx('Enviar sugestão')}</button></div>
+        </form>
+      )}
+      {minhas?.length > 0 && (
+        <div className="mt-3 border-top pt-2">
+          <div className="small fw-bold mb-1">{tx('As minhas sugestões')}</div>
+          <ul className="list-unstyled small mb-0">{minhas.map((s) => <li key={s.id} className="mb-1"><b>{s.titulo}</b> — <span className="badge bg-light text-dark border">{ESTADOS_SUGESTAO[s.estado] ?? s.estado}</span>{s.resposta && <span className="text-muted"> · {s.resposta}</span>}</li>)}</ul>
+        </div>
+      )}
+    </JanelaFormulario>
+  )
 }
 
 // largura de um elemento (para saber quantos livros cabem em cada prateleira)
@@ -97,6 +139,7 @@ function Sala() {
   const [todas, setTodas] = useState(null)
   const [resultados, setResultados] = useState(null)
   const [erro, setErro] = useState('')
+  const [sugerir, setSugerir] = useState(null) // o título por onde começar
   useEffect(() => { api('/biblioteca').then(setTodas).catch((e) => setErro(e.message)) }, [])
   const procura = q.trim() || tipo || assunto
   useEffect(() => {
@@ -150,7 +193,8 @@ function Sala() {
           <div><b>{obras.length}</b>{tx('obras')}</div>
           <div><b>{obras.reduce((t, o) => t + o.disponiveis, 0)}</b>{tx('exemplares na estante')}</div>
           <div><b>{obras.filter((o) => o.digital?.podeLer).length}</b>{tx('para ler no portal')}</div>
-          <Link to="/biblioteca/emprestimos" className="ms-auto align-self-end btn btn-sm" style={{ background: '#e0b354', color: '#20160b', fontWeight: 600 }}><i className="fa fa-bookmark me-1" />{tx('Os meus empréstimos e reservas')}</Link>
+          <button type="button" className="ms-auto align-self-end btn btn-sm btn-outline-light" onClick={() => setSugerir('')}><i className="fa fa-lightbulb me-1" />{tx('Sugerir um livro')}</button>
+          <Link to="/biblioteca/emprestimos" className="align-self-end btn btn-sm" style={{ background: '#e0b354', color: '#20160b', fontWeight: 600 }}><i className="fa fa-bookmark me-1" />{tx('Os meus empréstimos e reservas')}</Link>
         </div>
         {assuntos.length > 0 && (
           <div className="b-assuntos">
@@ -161,11 +205,12 @@ function Sala() {
 
       {procura ? (
         !resultados ? <Carregando /> : resultados.obras.length === 0
-          ? <section className="b-estante"><div className="b-vazio-estante"><i className="fa fa-book-open me-2" />{tx('Nenhuma obra encontrada. Experimente outras palavras ou')} <button type="button" className="btn btn-link p-0 align-baseline" onClick={() => { setQ(''); setParams({}) }}>{tx('volte às estantes')}</button>.</div></section>
+          ? <section className="b-estante"><div className="b-vazio-estante"><i className="fa fa-book-open me-2" />{tx('Nenhuma obra encontrada. Experimente outras palavras ou')} <button type="button" className="btn btn-link p-0 align-baseline" onClick={() => { setQ(''); setParams({}) }}>{tx('volte às estantes')}</button>. <button type="button" className="btn btn-link p-0 align-baseline" onClick={() => setSugerir(q.trim())}>{tx('Sugerir a compra')}</button></div></section>
           : <Estante grelha titulo={assunto || (q.trim() ? `«${q.trim()}»` : todas.tipos[tipo])} nota={tx('{0} obra(s)', { 0: resultados.obras.length })} obras={resultados.obras} />
       ) : obras.length === 0 ? <Vazio>{tx('A biblioteca ainda não tem obras no catálogo.')}</Vazio> : (
         estantes.map(([t, n, l]) => <Estante key={t} titulo={t} nota={n} obras={l} />)
       )}
+      {sugerir !== null && <SugerirLivro titulo={sugerir} fechar={() => setSugerir(null)} />}
       {todas.regras && <p className="small text-muted">{tx('Pode ter até')} {todas.regras.maximo} {tx('livros de cada vez, por')} {todas.regras.prazoDias} {tx('dias. Levanta-se e devolve-se no balcão da biblioteca.')}</p>}
     </div>
   )

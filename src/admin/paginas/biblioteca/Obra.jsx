@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, obterFicheiro } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Painel } from '../../componentes/Ui'
+import { imprimirEtiquetas } from './comum'
 import { confirmar } from '../../../portal/dialogos'
 import Capa from '../../../portal/biblioteca/Capa'
 import { CampoFicheiro } from '../../componentes/Campo'
@@ -87,7 +88,12 @@ function Formulario({ o, meta, nova, feito, falhou }) {
           <div className="col-md-2"><label className="form-label" htmlFor="o-ano">{tx('Ano')}</label><input className="form-control" inputMode="numeric" {...campo('ano')} /></div>
           <div className="col-md-2"><label className="form-label" htmlFor="o-edicao">{tx('Edição')}</label><input className="form-control" {...campo('edicao')} placeholder={tx('2.ª')} /></div>
           <div className="col-md-3"><label className="form-label" htmlFor="o-idioma">{tx('Idioma')}</label><select className="form-select" {...campo('idioma')}>{Object.entries(meta.idiomas).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-          <div className="col-md-6"><label className="form-label" htmlFor="o-isbn">{tx('ISBN')}</label><input className="form-control" {...campo('isbn')} placeholder="978-…" /></div>
+          <div className="col-md-6"><label className="form-label" htmlFor="o-isbn">{tx('ISBN')}</label>
+            <div className="input-group">
+              <input className="form-control" {...campo('isbn')} placeholder="978-…" />
+              <button type="button" className="btn btn-white" disabled={!String(f.isbn ?? '').trim()} onClick={() => api(`/biblioteca/isbn/${encodeURIComponent(String(f.isbn).trim())}`).then((d) => setF((x) => ({ ...x, isbn: d.isbn, titulo: x.titulo || d.titulo, subtitulo: x.subtitulo || d.subtitulo, autores: x.autores || d.autores.join('\n'), editora: x.editora || d.editora, ano: x.ano || d.ano || '', assuntos: x.assuntos || d.assuntos.join('; ') }))).catch(falhou)} title={tx('Preencher o título, os autores, a editora e o ano a partir do ISBN')}><i className="fa fa-magic me-1" />{tx('Preencher')}</button>
+            </div>
+          </div>
           <div className="col-md-6"><label className="form-label" htmlFor="o-cota">{tx('Cota')} <span className="text-muted small">{tx('(CDU e lugar na estante)')}</span></label><input className="form-control" {...campo('cota')} placeholder={tx('355.01 CLA')} /></div>
           <div className="col-12"><label className="form-label" htmlFor="o-resumo">{tx('Resumo')}</label><textarea className="form-control" rows={4} {...campo('resumo')} /></div>
         </div>
@@ -147,7 +153,7 @@ function Exemplares({ o, meta, setO, falhou }) {
     await api(`/biblioteca/exemplares/${x.id}`, { metodo: 'DELETE' }).then(setO).catch(falhou)
   }
   return (
-    <Painel titulo={tx('Exemplares ({0})', { 0: o.exemplares.length })} corpo={false}>
+    <Painel titulo={tx('Exemplares ({0})', { 0: o.exemplares.length })} corpo={false} acoes={o.exemplares.length > 0 && <button type="button" className="btn btn-xs btn-white" onClick={() => imprimirEtiquetas(o.exemplares.map((x) => ({ codigo: x.codigo, cota: o.cota, titulo: o.titulo })), { titulo: `etiquetas-${o.id}` }).catch(falhou)}><i className="fa fa-qrcode me-1" />{tx('Etiquetas')}</button>}>
       <div className="list-group list-group-flush">
         {o.exemplares.length === 0 && <div className="list-group-item text-muted small">{tx('Sem exemplares físicos')}{o.ficheiro ? tx(' (só digital)') : ''}.</div>}
         {o.exemplares.map((x) => (
@@ -158,7 +164,7 @@ function Exemplares({ o, meta, setO, falhou }) {
               <span className="ms-auto">
                 {x.emprestimo
                   ? <span className={`badge ${new Date(x.emprestimo.prazo) < new Date() ? 'bg-danger' : 'bg-info'}`}>{tx('Emprestado até')} {dia(x.emprestimo.prazo)}</span>
-                  : <span className="badge bg-success">{tx('Na estante')}</span>}
+                  : x.emConsulta ? <span className="badge bg-purple">{tx('Numa sala de leitura')}</span> : <span className="badge bg-success">{tx('Na estante')}</span>}
               </span>
               <button type="button" className="btn btn-xs btn-white text-danger" onClick={() => apagar(x)} aria-label={tx('Apagar {0}', { 0: x.codigo })}><i className="fa fa-trash-alt" /></button>
             </div>

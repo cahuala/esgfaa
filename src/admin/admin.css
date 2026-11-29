@@ -990,3 +990,4 @@ fieldset:disabled .bloco-topo .btn-group {
 .form-select, .form-control { max-width: 100%; }
 .form-select { text-overflow: ellipsis; }
 @media (max-width: 575px) { .btn-group:not(.btn-group-vertical) { flex-wrap: wrap; } }
+.esg-cartao-link, .esg-cartao-link:hover, .esg-cartao-link * { text-decoration: none !important; }

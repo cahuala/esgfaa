@@ -306,7 +306,7 @@ export const obra = z.object({
 export const exemplares = z.object({ quantidade: z.coerce.number().int().optional(), codigo: texto(60).optional(), estado: texto(20).optional(), localizacao: texto(200).optional() })
 export const exemplar = z.object({ codigo: texto(60).optional(), estado: texto(20).optional(), localizacao: texto(200).optional() })
 export const filtrosObras = z.object({ q: texto(200).default(''), tipo: texto(20).default(''), soDigital: z.enum(['1', '0', '']).default('').transform((v) => v === '1') })
-export const emprestar = z.object({ codigo: texto(60).default(''), contaId: idNumerico })
+export const emprestar = z.object({ codigo: texto(60).default(''), contaId: idNumerico.optional(), leitorId: idNumerico.optional() })
 export const devolver = z.object({ codigo: texto(60).optional(), id: idNumerico.optional() })
 export const filtrosEmprestimos = z.object({ estado: z.enum(['ativos', 'atrasados', 'historico']).default('ativos').catch('ativos') })
 export const procurarLeitor = z.object({ q: texto(200).default('') })

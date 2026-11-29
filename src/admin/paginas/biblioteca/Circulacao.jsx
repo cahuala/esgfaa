@@ -6,6 +6,8 @@ import { Aviso, CabecalhoPagina, Carregando, Painel } from '../../componentes/Ui
 import { confirmar } from '../../../portal/dialogos'
 import { descarregarCsv } from '../academico/documentos/csv'
 import Capa from '../../../portal/biblioteca/Capa'
+import { nomeTipo } from './comum'
+import ProcurarLeitor from './ProcurarLeitor'
 import { t as tx, localAtual } from '../../../i18n/linguas'
 
 const dia = (iso) => (iso ? new Date(iso).toLocaleDateString(localAtual()) : '—')
@@ -68,7 +70,7 @@ function Circulacao() {
                 {lista.map((e) => (
                   <tr key={e.id} className={e.emAtraso ? 'table-danger' : ''}>
                     <td><Link to={`/biblioteca/obras/${e.exemplar.obra.id}`} className="fw-bold text-body" translate="no">{e.exemplar.obra.titulo}</Link><div className="small text-muted font-monospace">{e.exemplar.codigo}</div></td>
-                    <td>{e.leitor.nome}<div className="small text-muted">{e.leitor.numero} · {tx(e.leitor.tipo)}</div></td>
+                    <td>{e.leitor.nome}<div className="small text-muted">{e.leitor.numero} · {nomeTipo(e.leitor.tipo)}{e.leitor.contacto ? ` · ${e.leitor.contacto}` : ''}</div></td>
                     <td className="small">{dia(e.emprestadoEm)}</td>
                     <td className="small">
                       {estado === 'historico' ? (e.devolvidoEm ? dia(e.devolvidoEm) : <span className="badge bg-info">{tx('Emprestado')}</span>) : <>{dia(e.prazo)}{e.renovacoes > 0 && <span className="text-muted"> {tx('· renovado')} {e.renovacoes}×</span>}</>}
@@ -144,26 +146,17 @@ function Reservas({ l, recarregar, avisar, falhou }) {
 // emprestar: código do exemplar (lido com o leitor de código de barras ou escrito) e o leitor
 function Emprestar({ feito, falhou }) {
   const [codigo, setCodigo] = useState('')
-  const [q, setQ] = useState('')
-  const [leitores, setLeitores] = useState([])
   const [leitor, setLeitor] = useState(null)
   const [aEnviar, setAEnviar] = useState(false)
-  useEffect(() => {
-    if (leitor || q.trim().length < 2) return undefined
-    const t = setTimeout(() => api(`/biblioteca/leitores?q=${encodeURIComponent(q)}`).then(setLeitores).catch(falhou), 250)
-    return () => clearTimeout(t)
-  }, [q, leitor, falhou])
   async function enviar(e) {
     e.preventDefault()
     if (!leitor) return falhou(new Error(tx('Escolha o leitor.')))
     setAEnviar(true)
     try {
-      const r = await api('/biblioteca/emprestimos', { metodo: 'POST', corpo: { codigo, contaId: leitor.id } })
+      const r = await api('/biblioteca/emprestimos', { metodo: 'POST', corpo: { codigo, ...(leitor.externo ? { leitorId: leitor.id } : { contaId: leitor.id }) } })
       feito(tx('"{0}" emprestado a {1} até {2}.', { 0: r.exemplar.obra.titulo, 1: r.leitor.nome, 2: dia(r.prazo) }))
       setCodigo('')
       setLeitor(null)
-      setQ('')
-      setLeitores([])
     } catch (falha) {
       falhou(falha)
     } finally {
@@ -175,26 +168,12 @@ function Emprestar({ feito, falhou }) {
       <form onSubmit={enviar}>
         <div className="row g-2">
           <div className="col-md-5"><label className="form-label" htmlFor="emp-codigo">{tx('Código do exemplar')}</label><input id="emp-codigo" className="form-control font-monospace" value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder={tx('BIB-000001')} required /></div>
-          <div className="col-md-7 position-relative">
+          <div className="col-md-7">
             <label className="form-label" htmlFor="emp-leitor">{tx('Leitor')}</label>
-            {leitor ? (
-              <div className="form-control d-flex align-items-center gap-2">
-                <span className="flex-grow-1 text-truncate"><b>{leitor.nome}</b> <span className="text-muted small">{leitor.numero}</span></span>
-                <button type="button" className="btn-close btn-sm" onClick={() => setLeitor(null)} aria-label={tx('Escolher outro leitor')} />
-              </div>
-            ) : <input id="emp-leitor" className="form-control" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('Nome, n.º ou e-mail')} autoComplete="off" />}
-            {!leitor && q.trim().length >= 2 && leitores.length > 0 && (
-              <div className="list-group position-absolute w-100 shadow" style={{ zIndex: 10 }}>
-                {leitores.map((l) => (
-                  <button key={l.id} type="button" className="list-group-item list-group-item-action d-flex align-items-center gap-2" disabled={!l.ativo} onClick={() => setLeitor(l)}>
-                    <span className="flex-grow-1">{l.nome}<span className="d-block small text-muted">{l.numero} · {tx(l.tipo)}</span></span>
-                    <span className={`badge ${l.atrasados ? 'bg-danger' : l.emprestados >= l.maximo ? 'bg-warning text-dark' : 'bg-light text-dark border'}`}>{l.atrasados ? tx('{0} em atraso', { 0: l.atrasados }) : `${l.emprestados}/${l.maximo}`}</span>
-                  </button>
-                ))}
-              </div>
-            )}
+            <ProcurarLeitor id="emp-leitor" leitor={leitor} escolher={setLeitor} falhou={falhou} semVisitantes />
           </div>
         </div>
+        <div className="small text-muted mt-2">{tx('Estudantes e docentes (portal), pessoal da Escola e leitores externos. Os visitantes só lêem nas salas de leitura.')}</div>
         <button type="submit" className="btn btn-theme mt-3" disabled={aEnviar}>{aEnviar ? tx('A registar…') : tx('Registar empréstimo')}</button>
       </form>
     </Painel>

@@ -3,12 +3,18 @@ import { Conflito } from '../comum/erros.js'
 /*
   Regras de circulação: prazo conforme o leitor, limite de empréstimos em simultâneo,
   renovações (só antes de o prazo acabar) e bloqueio enquanto houver atrasos. Sem multas.
+  Leitores: estudantes e docentes (contas do portal), o pessoal da Escola (efectivo), leitores externos (de outras
+  instituições, com cartão) e visitantes — estes só lêem nas salas de leitura (não levam livros para casa).
 */
 export const REGRAS_EMPRESTIMO = {
   estudante: { prazoDias: 14, maximo: 3 },
   docente: { prazoDias: 30, maximo: 5 },
+  efectivo: { prazoDias: 21, maximo: 3 },
+  externo: { prazoDias: 14, maximo: 2 },
+  visitante: { prazoDias: 0, maximo: 0 },
   renovacoes: 2,
 }
+export const TIPOS_LEITOR = { estudante: 'Estudante', docente: 'Docente', efectivo: 'Pessoal da Escola', externo: 'Leitor externo', visitante: 'Visitante' }
 
 const DIA = 86_400_000
 // o prazo acaba no fim do dia (23:59 de Luanda, UTC+1)
@@ -58,6 +64,8 @@ export class Emprestimo {
 // o leitor pode levar mais um livro? (lista dos empréstimos ativos dele)
 export function verificarLeitor(conta, ativos, agora) {
   if (!conta?.ativo) throw new Conflito('Esta conta está desactivada.')
+  if (conta.tipo === 'visitante') throw new Conflito(`${conta.nome} é visitante: lê nas salas de leitura, não leva livros para casa.`)
+  if (conta.validoAte && new Date(conta.validoAte) < new Date(agora)) throw new Conflito(`O cartão de leitor de ${conta.nome} já não é válido: renove-o em Leitores.`)
   const atrasados = ativos.filter((e) => e.emAtraso(agora))
   if (atrasados.length) throw new Conflito(`${conta.nome} tem ${atrasados.length} empréstimo(s) em atraso: só pode levar mais depois de devolver.`)
   const maximo = REGRAS_EMPRESTIMO[conta.tipo]?.maximo ?? REGRAS_EMPRESTIMO.estudante.maximo
