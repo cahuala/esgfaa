@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { api } from '../../../api'
 import { Carregando, Erro } from '../../../componentes/Ui'
 import Documento from './Documento'
-import { dataPt } from './csv'
+import { dataPt, docenteDaCadeira } from './csv'
 
 const PROVAS = { p1: '1.ª Prova', p2: '2.ª Prova', exame: 'Exame', recurso: 'Recurso' }
 
@@ -38,7 +38,7 @@ function ListaProva() {
           {Object.entries(PROVAS).filter(([k]) => !d.provas.some((p) => p.tipo === k)).map(([k, v]) => <option key={k} value={`${k}|`}>{v} (sem data marcada)</option>)}
         </select>
       )}
-      assinaturas={['O Vigilante', 'O Docente']}
+      assinaturas={['O Vigilante', docenteDaCadeira(d.cadeira)]}
     >
       <div className="of-campos">
         <div><b>Data:</b> {prova.data ? dataPt(prova.data) : '____/____/________'}</div>

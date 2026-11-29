@@ -25,12 +25,13 @@ function ListaCurso() {
   if (erro) return <Erro texto={erro} />
   if (!d) return <Carregando />
   const titulo = `Relação nominal do ${d.curso.nome}${d.curso.sigla ? ` (${d.curso.sigla})` : ''}`
+  const assinaturas = [...(d.director ? [{ cargo: 'O Director do Curso', nome: d.director.nome, posto: d.director.posto ?? '' }] : ['O Director do Curso']), 'O Chefe da Repartição de Administração Escolar', 'O Director de Ensino']
   function exportar() {
     descarregarCsv(`lista-${d.curso.sigla || d.curso.id}-${ano || 'todos'}`, [
       [`${titulo}${ano ? ` — ano lectivo ${ano}` : ''}`], [],
       ['N.º', 'Posto', 'Nome completo', 'N.º de estudante', 'Turma'],
       ...d.estudantes.map((e, i) => [i + 1, e.posto, e.nome, e.numero, e.turma]),
-    ])
+    ], { assinaturas })
   }
   return (
     <Documento
@@ -46,7 +47,7 @@ function ListaCurso() {
           <button type="button" className="btn btn-white" onClick={exportar}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>
         </>
       )}
-      assinaturas={[...(d.director ? [{ cargo: 'O Director do Curso', nome: d.director.nome }] : []), 'O Chefe da Repartição de Administração Escolar', 'O Director de Ensino']}
+      assinaturas={assinaturas}
     >
       <table>
         <thead><tr><th className="of-num">N.º</th><th>Posto</th><th>Nome completo</th><th>N.º de estudante</th><th>Turma</th></tr></thead>

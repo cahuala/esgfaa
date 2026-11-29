@@ -5,7 +5,7 @@ import { Carregando, Erro } from '../../../componentes/Ui'
 import { NOMES_COMPONENTES, SITUACOES } from '../../../../portal/regraAvaliacao'
 import { exportarPautaExcel } from '../../../../portal/exportarPauta'
 import Documento from './Documento'
-import { decimal, descarregarCsv, valor } from './csv'
+import { decimal, descarregarCsv, docenteDaCadeira, valor } from './csv'
 
 const PERIODOS = { 1: '1.º semestre', 2: '2.º semestre', anual: 'Anual' }
 
@@ -25,7 +25,7 @@ function PautaCadeira() {
   if (erro) return <Erro texto={erro} />
   if (!p) return <Carregando />
   const c = p.cadeira
-  const regente = c.docentes?.find((d) => d.papel === 'regente')?.nome
+  const assinaturas = [docenteDaCadeira(c), 'O Chefe da Repartição de Administração Escolar']
   const notas = p.linhas.map((l) => (l.situacao === 'recurso' ? null : l.final)).filter((v) => v !== null && v !== undefined && v !== '').map(Number)
   const media = notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null
   const horas = Number(c.horasContacto || 0) + Number(c.horasNaoContacto || 0) || Number(c.horas || 0)
@@ -63,7 +63,7 @@ function PautaCadeira() {
   function excelMini() {
     descarregarCsv(`mini-pauta-${c.codigo}`, [['ESCOLA SUPERIOR DE GUERRA'], ['DIRECÇÃO DE ENSINO'], [`MINI PAUTA DE ${(c.nome || c.codigo).toUpperCase()}`], [(c.turma?.nome || '').toUpperCase()], [],
       ['N/O', 'NIP', 'POSTO', 'NOME', 'RAMO', ...provas.map((a) => tituloProva(a).toUpperCase()), 'MÉDIA'],
-      ...p.linhas.map((l, i) => [String(i + 1).padStart(2, '0'), l.estudante.nip || '', l.estudante.posto || '', l.estudante.nome, RAMOS[l.estudante.ramo] ?? l.estudante.ramo ?? '', ...provas.map((a) => decimal(notaProva(l, a))), decimal(linhaNota(l))])])
+      ...p.linhas.map((l, i) => [String(i + 1).padStart(2, '0'), l.estudante.nip || '', l.estudante.posto || '', l.estudante.nome, RAMOS[l.estudante.ramo] ?? l.estudante.ramo ?? '', ...provas.map((a) => decimal(notaProva(l, a))), decimal(linhaNota(l))])], { assinaturas })
   }
   const acoes = <>
     <button type="button" className="btn btn-white" onClick={() => setDetalhada(!detalhada)}><i className="fa fa-columns me-1" />{detalhada ? 'Modelo do arquivo' : esg ? 'Mini-pauta (as provas)' : 'Pauta detalhada (provas e exame)'}</button>
@@ -76,7 +76,7 @@ function PautaCadeira() {
         titulo={tituloArquivo} voltar={`/academico/cadeiras/${c.id}?separador=pauta`}
         subtitulo={<>{(c.turma?.nome || '').toUpperCase()}<br />Ano de curso {c.turma?.anoLetivo || ''} · {c.codigo}{horas ? ` · carga horária ${horas} h` : ''}{PERIODOS[c.periodo] ? ` · ${PERIODOS[c.periodo]}` : ''}</>}
         acoes={acoes}
-        assinaturas={[`O Docente${regente ? ` — ${regente}` : ''}`, 'O Chefe da Repartição de Administração Escolar']}
+        assinaturas={assinaturas}
       >
         <table className="of-pauta-cadeira">
           <thead><tr><th>Nº</th><th>NIP</th><th>POSTO</th><th>NOME COMPLETO</th><th>RAMOS</th><th>DISCIPLINA</th><th>NOTAS</th></tr></thead>
@@ -108,7 +108,7 @@ function PautaCadeira() {
         titulo={`MINI PAUTA DE ${(c.nome || c.codigo).toUpperCase()}`} voltar={`/academico/cadeiras/${c.id}?separador=pauta`}
         subtitulo={<>DIRECÇÃO DE ENSINO<br />{(c.turma?.nome || '').toUpperCase()} · {c.codigo}{horas ? ` · carga horária ${horas} h` : ''}</>}
         acoes={acoes}
-        assinaturas={[`O Docente${regente ? ` — ${regente}` : ''}`, 'O Chefe da Repartição de Administração Escolar']}
+        assinaturas={assinaturas}
       >
         <table className="of-pauta-cadeira">
           <thead><tr><th>N/O</th><th>NIP</th><th>POSTO</th><th>NOME</th><th>RAMO</th>{provas.map((a) => <th key={a.id}>{tituloProva(a).toUpperCase()}</th>)}<th>MÉDIA</th></tr></thead>
@@ -133,7 +133,7 @@ function PautaCadeira() {
       titulo="Pauta" paisagem voltar={`/academico/cadeiras/${c.id}?separador=pauta`}
       subtitulo={`${c.codigo} — ${c.nome} · ${c.turma?.nome || ''} · ${PERIODOS[c.periodo] || ''} · ano lectivo ${c.turma?.anoLetivo || ''}${horas ? ` · carga horária ${horas} h` : ''}`}
       acoes={acoes}
-      assinaturas={[`O Docente${regente ? ` — ${regente}` : ''}`, 'O Chefe da Repartição de Administração Escolar']}
+      assinaturas={assinaturas}
     >
       <table>
         <thead>

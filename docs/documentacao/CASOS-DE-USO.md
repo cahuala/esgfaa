@@ -47,6 +47,18 @@ computador → restaurar (com confirmação). **Regras**: cópias cifradas; as a
 ### UC-C4 Pedir acesso ou correcção dos dados pessoais
 **Actor**: qualquer titular. Pede no perfil; o responsável responde em «Pedidos sobre dados pessoais» (Lei n.º 22/11).
 
+### UC-C5 Procurar em todo o sistema
+**Actor**: qualquer utilizador do painel. Escreve na caixa do cabeçalho (ou carrega em «/») um nome, NIP, número,
+turma, sigla do curso, cadeira, título de uma obra, notícia ou o nome de um ecrã → resultados agrupados por área → um
+clique (ou Enter) abre. **Regras**: só aparecem as áreas que a conta pode ver; sem acentos; perdoa uma letra errada.
+
+### UC-C6 Trabalhar sem ligação ao servidor
+**Actor**: utilizador do painel ou do Pessoal. **Fluxo**: a rede ou o servidor falham → aviso «Sem ligação ao
+servidor» → a pessoa continua a ver o que já tinha aberto e a gravar (fichas, presenças, empréstimos, notas…) → as
+gravações ficam em fila → o servidor volta → a fila envia-se sozinha pela ordem em que se fez. **Regras**: entrar,
+palavras-passe, cópias e ficheiros precisam de ligação; uma gravação recusada pelo servidor fica com o motivo para
+descartar; nada se grava duas vezes.
+
 ---
 
 ## 3. Site e Sistema de Gestão do Site

@@ -1,4 +1,6 @@
 // endereço da API interna: em desenvolvimento a porta 3002; no servidor da Escola a aplicação é servida pela própria API
+import { criarFila } from '../utils/filaOffline'
+
 export const API = import.meta.env.VITE_PESSOAL_API ?? (import.meta.env.DEV ? 'http://localhost:3002' : '')
 /*
   A sessão fica num cookie HttpOnly posto pelo servidor: o JavaScript da página não lhe toca (nem um script
@@ -9,7 +11,11 @@ const CHAVE = 'esg-pessoal-sessao'
 export function temSessao() {
   try { return localStorage.getItem(CHAVE) } catch { return null }
 }
+// sem ligação ao servidor: as últimas leituras e as gravações em fila (ver utils/filaOffline.js)
+export const fila = criarFila('pessoal')
+
 export function marcarSessao(aberta) {
+  if (!aberta) fila.esquecerLeituras()
   try { if (aberta) localStorage.setItem(CHAVE, '1'); else localStorage.removeItem(CHAVE) } catch { /* sem armazenamento */ }
 }
 // cada pedido leva o cookie e o cabeçalho que o servidor exige para o aceitar (protecção contra CSRF)
@@ -31,8 +37,18 @@ export async function api(caminho, { metodo = 'GET', corpo, formulario, consulta
   try {
     r = await fetch(`${API}/api${caminho}${q}`, { method: metodo, headers: cab, body, credentials: 'include' })
   } catch {
+    fila.ligacao(false)
+    // sem ligação: a última leitura guardada neste computador, ou a gravação fica em fila
+    if (metodo === 'GET') {
+      const guardado = await fila.recordar(caminho + q)
+      if (guardado !== undefined) return guardado
+    } else if (fila.podeFicarEmFila(caminho, metodo, corpo !== undefined && !formulario)) {
+      await fila.juntar({ caminho: caminho + q, metodo, corpo })
+      return { ...(corpo && typeof corpo === 'object' && !Array.isArray(corpo) ? corpo : {}), emFila: true }
+    }
     throw new Error('Não foi possível contactar o servidor do pessoal. Verifique a ligação à rede interna.')
   }
+  fila.ligacao(true)
   if (r.status === 204) return null
   const d = await r.json().catch(() => ({}))
   if (r.status === 401 && caminho !== '/entrar') aoExpirar(d.erro)
@@ -43,8 +59,23 @@ export async function api(caminho, { metodo = 'GET', corpo, formulario, consulta
     e.campo = d.campo
     throw e
   }
+  if (metodo === 'GET') {
+    if (caminho === '/eu' && d?.id) fila.definirConta(d.id)
+    fila.lembrar(caminho + q, d)
+  }
   return d
 }
+
+// envia um pedido da fila (com o identificador único, para o servidor não o repetir)
+fila.iniciar(async (item) => {
+  const r = await fetch(`${API}/api${item.caminho}`, {
+    method: item.metodo, credentials: 'include',
+    headers: { 'X-Sessao': 'cookie', 'Content-Type': 'application/json', 'X-Id-Pedido': item.id },
+    body: item.corpo === undefined ? undefined : JSON.stringify(item.corpo),
+  })
+  const d = r.ok || r.status === 204 ? null : await r.json().catch(() => ({}))
+  return { ok: r.ok, status: r.status, erro: d?.erro }
+})
 
 // fotografia (pedida com a sessão) como endereço local para <img>
 export async function urlFoto(pessoaId) {

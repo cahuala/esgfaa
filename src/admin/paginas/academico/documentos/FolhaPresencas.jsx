@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { api } from '../../../api'
 import { Carregando, Erro } from '../../../componentes/Ui'
 import Documento from './Documento'
-import { dataPt, descarregarCsv } from './csv'
+import { dataPt, descarregarCsv, docenteDaCadeira } from './csv'
 
 const MARCA = { presente: 'P', falta: 'F', justificada: 'J' }
 
@@ -26,12 +26,13 @@ function FolhaPresencas() {
   const estado = (a, e) => MARCA[a.presencas?.[e.id]] || ''
   const faltas = (e) => d.aulas.filter((a) => estado(a, e) === 'F').length
 
+  const assinaturas = [docenteDaCadeira(d.cadeira), 'O Chefe da Repartição de Administração Escolar']
   function exportar() {
     descarregarCsv(`presencas-${d.cadeira.codigo}`, [
       [`Presenças — ${d.cadeira.codigo} ${d.cadeira.nome} — ${d.turma.nome}`], [],
       ['N.º', 'Estudante', 'Número', ...d.aulas.map((a) => dataPt(a.data)), 'Faltas'],
       ...d.estudantes.map((e, i) => [i + 1, e.nome, e.numero, ...d.aulas.map((a) => estado(a, e)), faltas(e)]),
-    ])
+    ], { assinaturas })
   }
 
   return (
@@ -46,7 +47,7 @@ function FolhaPresencas() {
           <button type="button" className="btn btn-white" onClick={exportar}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>
         </>
       )}
-      assinaturas={['O Docente', 'O Chefe da Repartição de Administração Escolar']}
+      assinaturas={assinaturas}
     >
       <table>
         <thead>

@@ -100,6 +100,8 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   // ---------- painel e estatísticas ----------
 
   r.get('/painel', async (req, res) => res.json(await servicos.estatisticas.painel(ctx(req))))
+  // a pesquisa em todo o sistema: cada área só entra se a conta a puder ver
+  r.get('/procurar', validar({ query: z.object({ q: z.string().max(100), anoLetivo: z.string().regex(/^\d{4}\/\d{4}$/).optional() }) }), async (req, res) => res.json(await servicos.procuraGeral.procurar(ctx(req), req.dados.query.q, req.dados.query.anoLetivo)))
 
   // ---------- à espera do Comandante: o site, os avisos e inquéritos do portal, as contas do painel ----------
   const avisosGerais = servicos.administracaoEscolar.avisos

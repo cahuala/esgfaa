@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Brasao from '../../../../assets/emblema-faa.png'
-import { api } from '../../../api'
+import { assinantesDaEscola, completarAssinante } from './csv'
 import { t as tx } from '../../../../i18n/linguas'
 import { useAnoTrabalho } from '../../../anoTrabalho'
 
@@ -13,20 +13,6 @@ import { useAnoTrabalho } from '../../../anoTrabalho'
   aprovado: { cargo, nome, posto } — «APROVADO» no canto superior esquerdo, para o Comandante assinar (como nos mapas
   do Pessoal). assinaturas: textos ou { cargo, nome, posto } (o nome e o posto vão por baixo da linha).
 */
-/*
-  Quem assina, como no Pessoal: quem ocupa hoje o cargo (vem do Sistema de Pessoal — o Comandante, o Director de
-  Ensino, o Chefe da Repartição de Administração Escolar). Uma assinatura escrita só com o cargo («O Director de
-  Ensino») fica com o nome e o posto de quem o ocupa; sem isso, só o cargo e a linha.
-*/
-let pedidoAssinantes = null
-const assinantesDaEscola = () => (pedidoAssinantes ??= api('/academico/documentos-academicos').catch(() => { pedidoAssinantes = null; return {} }))
-const CARGOS = [[/comandante/i, 'comandante'], [/director\s+de\s+ensino/i, 'directorEnsino'], [/administra[çc][ãa]o\s+escolar/i, 'chefeRae']]
-function completar(a, quem) {
-  if (typeof a !== 'string') return a
-  const k = CARGOS.find(([re]) => re.test(a))?.[1]
-  const p = k && quem?.[k]
-  return p?.nome ? { cargo: a, nome: p.nome, posto: p.posto } : { cargo: a }
-}
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 const dataPorExtenso = (d = new Date()) => `Luanda, aos ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`
 const Assinante = ({ a }) => (
@@ -43,8 +29,8 @@ function Documento({ titulo, subtitulo, voltar, acoes, paisagem = false, aprovad
   const [quem, setQuem] = useState(null)
   useEffect(() => { let vivo = true; assinantesDaEscola().then((q) => { if (vivo) setQuem(q) }); return () => { vivo = false } }, [])
   // «APROVADO» do Comandante: aprovado = true (ou o cargo) fica com quem o ocupa hoje
-  const visto = aprovado === true ? completar('O COMANDANTE DA ESG', quem) : typeof aprovado === 'string' ? completar(aprovado, quem) : aprovado
-  const quemAssina = assinaturas.map((a) => completar(a, quem))
+  const visto = aprovado === true ? completarAssinante('O COMANDANTE DA ESG', quem) : typeof aprovado === 'string' ? completarAssinante(aprovado, quem) : aprovado
+  const quemAssina = assinaturas.map((a) => completarAssinante(a, quem))
   const fechado = Boolean(anoLetivo) && Boolean(anos.find((a) => a.id === anoLetivo)?.fechado)
   // folha na horizontal só enquanto este documento está aberto
   useEffect(() => {

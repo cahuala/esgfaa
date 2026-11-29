@@ -9,6 +9,8 @@ import { dataPt, decimal, descarregarCsv, valor } from './csv'
 const PERIODOS = { 1: '1.º sem.', 2: '2.º sem.', anual: 'Anual' }
 
 // histórico académico do estudante: todos os anos, as cadeiras e notas, as inscrições avulsas e o TFC
+const ASSINATURAS = ['O Chefe da Repartição de Administração Escolar', 'O Comandante da ESG']
+
 function Historico() {
   const { id } = useParams()
   const [h, setH] = useState(null)
@@ -35,14 +37,14 @@ function Historico() {
   function exportar() {
     const linhas = [...h.anos.flatMap((a) => a.disciplinas.map((d) => [a.turma.anoLetivo, a.turma.nome, d.cadeira.codigo, d.cadeira.nome, d.cadeira.horas, decimal(d.final), SITUACOES[d.situacao]?.texto])),
       ...h.inscricoes.map((d) => [d.cadeira.anoLetivo, `${d.cadeira.turma} (inscrição)`, d.cadeira.codigo, d.cadeira.nome, d.cadeira.horas, decimal(d.final), SITUACOES[d.situacao]?.texto])]
-    descarregarCsv(`historico-${e.numero}`, [[`Histórico académico — ${e.nome} (${e.numero})`], [], ['Ano lectivo', 'Turma', 'Código', 'Unidade curricular', 'Horas', 'Nota final', 'Situação'], ...linhas])
+    descarregarCsv(`historico-${e.numero}`, [[`Histórico académico — ${e.nome} (${e.numero})`], [], ['Ano lectivo', 'Turma', 'Código', 'Unidade curricular', 'Horas', 'Nota final', 'Situação'], ...linhas], { assinaturas: ASSINATURAS })
   }
 
   return (
     <Documento
       titulo="Histórico académico" voltar={h.anos.length ? `/academico/turmas/${h.anos[h.anos.length - 1].turma.id}` : '/pessoal/registo'}
       acoes={<button type="button" className="btn btn-white" onClick={exportar}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>}
-      assinaturas={['O Chefe da Repartição de Administração Escolar', 'O Director da Escola']}
+      assinaturas={ASSINATURAS}
     >
       <div className="of-campos">
         <div><b>Nome:</b> {e.nome}</div>

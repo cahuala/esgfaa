@@ -311,12 +311,13 @@ function DocumentosAno() {
     })
   }
 
+  const assinaturas = ['ramos', 'resumo', 'estatistica', 'finais'].includes(tipo) ? [director] : tipo === 'orientadores' ? [quem.chefeRae ? { cargo: 'O Chefe de Rep. Adm. Escolar', nome: quem.chefeRae.nome, posto: quem.chefeRae.posto } : 'O Chefe de Rep. Adm. Escolar'] : []
   return (
     <Documento
       anoLetivo={ano}
       titulo={titulo.toUpperCase()} voltar="/academico/turmas"
       subtitulo={`Ano lectivo ${ano} · ${cursos.length} curso(s) · ${cursos.reduce((s, c) => s + c.linhas.length, 0)} discente(s)`}
-      assinaturas={['ramos', 'resumo', 'estatistica', 'finais'].includes(tipo) ? [director] : tipo === 'orientadores' ? [quem.chefeRae ? { cargo: 'O Chefe de Rep. Adm. Escolar', nome: quem.chefeRae.nome, posto: quem.chefeRae.posto } : 'O Chefe de Rep. Adm. Escolar'] : []}
+      assinaturas={assinaturas}
       paisagem={tipo === 'estatistica' || tipo === 'ramos' || tipo === 'relacao'}
       acoes={(
         <>
@@ -327,7 +328,7 @@ function DocumentosAno() {
             {anos.map((a) => <option key={a.id} value={a.id}>{a.id}{a.atual ? ' (actual)' : ''}</option>)}
           </select>
           {tipo === 'entrega' && <label className="d-flex align-items-center gap-1 small">Por grupo <input type="number" min={1} max={100} className="form-control form-control-sm" style={{ width: 70 }} value={grupo} onChange={(e) => setGrupo(Math.max(1, Number(e.target.value) || 1))} /></label>}
-          <button type="button" className="btn btn-white" onClick={() => descarregarCsv(ficheiro, excel.some((x) => x && !Array.isArray(x) && x.folha) ? excel : [['ESCOLA SUPERIOR DE GUERRA'], [`${titulo} — ano lectivo ${ano}`.toUpperCase()], [], ...excel])}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>
+          <button type="button" className="btn btn-white" onClick={() => descarregarCsv(ficheiro, excel.some((x) => x && !Array.isArray(x) && x.folha) ? excel : [['ESCOLA SUPERIOR DE GUERRA'], [`${titulo} — ano lectivo ${ano}`.toUpperCase()], [], ...excel], { assinaturas })}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>
         </>
       )}
     >

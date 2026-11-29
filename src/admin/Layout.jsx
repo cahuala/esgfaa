@@ -6,7 +6,8 @@ import Brasao from '../assets/Logo-ecra.webp'
 import Sede from '../assets/Escola De Guerra-ecra.webp'
 import { t as tx } from '../i18n/linguas'
 import SeletorLinguaPainel from '../i18n/SeletorLinguaPainel'
-import { api, comSessao } from './api'
+import { api, comSessao, fila } from './api'
+import EstadoLigacao from '../components/EstadoLigacao/EstadoLigacao'
 import { API_URL } from '../conteudo/api'
 import { ouvirTempoReal } from '../utils/tempoReal'
 import AvatarConta from './componentes/AvatarConta'
@@ -207,7 +208,7 @@ function Layout({ children }) {
         </div>
 
         <div className="navbar-nav">
-          {pode('academico.ver') && <PesquisaGlobal />}
+          <PesquisaGlobal />
           <div className="navbar-item">
             <a href={SITE} target="_blank" rel="noreferrer" className="navbar-link icon" title={tx('Ver o site')}>
               <i className="fa fa-external-link-alt" />
@@ -364,6 +365,7 @@ function Layout({ children }) {
       {/* Conteúdo */}
       <div id="content" className="app-content">
         <AvisoPrivacidade obter={obterPrivacidade} aceitar={aceitarPrivacidade} area="painel" />
+        <EstadoLigacao fila={fila} tx={tx} />
         {utilizador.deveAtivar2fa && (
           <div className="alert alert-danger d-flex align-items-center mb-3" role="alert">
             <i className="fa fa-mobile-alt fa-lg me-3" />

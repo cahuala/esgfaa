@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { API, api, comSessao } from './api'
+import { API, api, comSessao, fila } from './api'
+import EstadoLigacao from '../components/EstadoLigacao/EstadoLigacao'
 import { ouvirTempoReal } from '../utils/tempoReal'
 import AvisoPrivacidade from '../components/AvisoPrivacidade'
 import PesquisaGeral from './componentes/PesquisaGeral'
@@ -161,7 +162,7 @@ export default function Layout({ children }) {
       <div className="app-sidebar-bg" data-bs-theme="dark" />
       <div className="app-sidebar-mobile-backdrop"><button type="button" className="stretched-link border-0 bg-transparent" onClick={() => setMenuEm(null)} aria-label="Fechar menu" /></div>
 
-      <div id="content" className="app-content">{children}<AvisoPrivacidade obter={obterPrivacidade} aceitar={aceitarPrivacidade} area="painel" ligacao="#/privacidade" /></div>
+      <div id="content" className="app-content"><EstadoLigacao fila={fila} />{children}<AvisoPrivacidade obter={obterPrivacidade} aceitar={aceitarPrivacidade} area="painel" ligacao="#/privacidade" /></div>
     </div>
   )
 }

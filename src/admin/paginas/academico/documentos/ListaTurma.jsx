@@ -55,7 +55,7 @@ function ListaTurma() {
       [`${titulo} — ${t.nome} — ano lectivo ${t.anoLetivo}`], [],
       ['N.º', ...def.colunas.map(([c]) => c)],
       ...linhas.map((e, i) => [i + 1, ...def.colunas.map(([, f]) => f(e))]),
-    ])
+    ], { assinaturas: ['O Chefe da Repartição de Administração Escolar'] })
   }
   return (
     <Documento

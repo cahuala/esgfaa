@@ -13,6 +13,7 @@ import { rotasReplicacao } from './rotas/replicacao.js'
 import { pedidoDeMonitorValido } from '../../aplicacao/monitorizacao.js'
 import { criarCacheConteudo } from './cacheConteudo.js'
 import { soRedeInterna } from './middlewares/redeInterna.js'
+import { pedidoUnico } from './middlewares/pedidoUnico.js'
 
 // Aplicação Express (sem arrancar o servidor: os testes usam-na diretamente)
 export function criarApp(contentor, { registarErro } = {}) {
@@ -49,7 +50,7 @@ export function criarApp(contentor, { registarErro } = {}) {
   app.use(cors({
     origin: (origem, cb) => cb(null, !origem || config.origens.includes(origem)),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-Sessao'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-Request-Id', 'X-Sessao', 'X-Id-Pedido'],
     credentials: true, // o cookie da sessão (HttpOnly) vai nos pedidos das páginas da Escola
     exposedHeaders: ['X-Request-Id', 'Retry-After'],
     maxAge: 600,
@@ -69,6 +70,8 @@ export function criarApp(contentor, { registarErro } = {}) {
   if (sistema === 'online') app.use('/api/replicacao', semCache, rotasReplicacao({ contentor }))
   if (tem('escolar')) app.use('/api/integracao', semCache, rotasIntegracao({ servicos, config }))
   app.use(express.json({ limit: '2mb', strict: true }))
+  // as gravações da fila sem ligação não se repetem (X-Id-Pedido)
+  app.use(pedidoUnico())
   // ataques no conteúdo dos pedidos: ferramentas de ataque, robôs de IA, injecções no corpo, phishing
   app.use((req, res, next) => {
     const recusa = seguranca.inspecionar({ metodo: req.method, caminho: req.path, ip: req.ip, agente: req.get('user-agent'), corpo: req.body, consulta: req.query })

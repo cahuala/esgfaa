@@ -11,6 +11,9 @@ como está construído e porquê, e o que cada utilizador faz em cada sistema.
 | [API-GESTAO.md](API-GESTAO.md) | Referência de todas as rotas da API da Gestão Escolar, Site, Biblioteca e Portal (`api/`), gerada a partir do código |
 | [API-PESSOAL.md](API-PESSOAL.md) | Referência de todas as rotas da API do Sistema de Gestão de Pessoal (`api-pessoal/`), gerada a partir do código |
 
+**Em Word** (para a entrega, com capa, índice e o emblema da ESG): a pasta [word/](word/) tem os seis documentos;
+no Word, ao abrir, aceite «actualizar os campos» para o índice ficar com as páginas.
+
 Documentos que já existiam e continuam válidos:
 
 - [README.md](../../README.md) — como correr no computador, testes e descrição funcional detalhada;

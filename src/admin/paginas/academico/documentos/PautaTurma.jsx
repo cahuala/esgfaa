@@ -6,6 +6,7 @@ import Documento from './Documento'
 import { decimal, descarregarCsv, valor } from './csv'
 
 const SITUACAO_ANO = { transita: 'Transita', com_cadeiras_em_atraso: 'Com cadeiras em atraso', em_curso: 'Em curso' }
+const ASSINATURAS = ['O Chefe da Repartição de Administração Escolar', 'O Director de Ensino']
 const ABREV = { aprovado: 'Apr.', dispensado: 'Disp.', reprovado: 'Rep.', exame: 'Exame', recurso: 'Rec.', em_curso: '—' }
 
 // pauta da turma: estudantes × cadeiras (nota final e situação), média e situação no ano
@@ -22,7 +23,7 @@ function PautaTurma() {
       [`Pauta da turma ${d.turma.nome} — ${d.turma.curso} — ${d.turma.anoLetivo}`], [],
       ['N.º', 'Estudante', 'Número', ...d.cadeiras.map((c) => c.codigo), 'Média', 'Aprovadas', 'Situação'],
       ...d.linhas.map((l, i) => [i + 1, [l.estudante.posto, l.estudante.nome].filter(Boolean).join(' '), l.estudante.numero, ...d.cadeiras.map((c) => decimal(l.notas[c.id]?.final)), decimal(l.media), `${l.aprovadas}/${l.total}`, SITUACAO_ANO[l.situacaoAno]]),
-    ])
+    ], { assinaturas: ASSINATURAS })
   }
 
   return (
@@ -31,7 +32,7 @@ function PautaTurma() {
       titulo="Pauta da turma" paisagem voltar={`/academico/turmas/${d.turma.id}`}
       subtitulo={`${d.turma.curso} · ${d.turma.nome} · ${d.turma.anoFinal && d.turma.anoCurricular === 1 ? '' : `${d.turma.anoCurricular}.º ano · `}ano lectivo ${d.turma.anoLetivo}`}
       acoes={<button type="button" className="btn btn-white" onClick={exportar}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>}
-      assinaturas={['O Chefe da Repartição de Administração Escolar', 'O Director Pedagógico']}
+      assinaturas={ASSINATURAS}
     >
       <table>
         <thead>

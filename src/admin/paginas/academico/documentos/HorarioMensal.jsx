@@ -52,7 +52,7 @@ function HorarioMensal() {
       ...d.blocos.map((b) => [tempo(b), ...d.dias.map((x) => textoDe(cel(x.data, b)))]),
       [], cabecalho(['Legenda', 'Cadeira']), ...usadas.map((c) => [c.codigo, c.nome]), [],
       cabecalho(['N.º', 'Docente']), ...[...new Set(usadas.flatMap((c) => c.docentes))].map((n, i) => [String(i + 1), n]),
-    ])
+    ], { assinaturas: ['O Chefe da Repartição de Administração Escolar'] })
   }
 
   return (

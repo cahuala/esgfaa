@@ -8,6 +8,7 @@ import { idPedido, semCache, tratarErros } from './middlewares.js'
 import { rotas } from './rotas.js'
 import { rotasAparelhos } from './aparelhosPonto.js'
 import { rotasCertificado } from './certificado.js'
+import { pedidoUnico } from './pedidoUnico.js'
 
 /*
   Aplicação do Sistema de Gestão de Pessoal (rede interna). Antes de tudo, recusa quem não vem das redes
@@ -34,10 +35,12 @@ export function criarApp(contentor, { registarErro } = {}) {
     contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], imgSrc: ["'self'", 'data:', 'blob:'], styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'], fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'], scriptSrc: ["'self'", "'wasm-unsafe-eval'"], workerSrc: ["'self'", 'blob:'], connectSrc: ["'self'"], frameAncestors: ["'none'"], objectSrc: ["'none'"] } },
     strictTransportSecurity: false,
   }))
-  app.use(cors({ origin: (o, cb) => cb(null, !o || config.origens.includes(o)), methods: ['GET', 'POST', 'PUT', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization', 'X-Sessao'], credentials: true, maxAge: 600 }))
+  app.use(cors({ origin: (o, cb) => cb(null, !o || config.origens.includes(o)), methods: ['GET', 'POST', 'PUT', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization', 'X-Sessao', 'X-Id-Pedido'], credentials: true, maxAge: 600 }))
   // os aparelhos de ponto (impressão digital) falam em texto simples, sem sessão: só contam os aprovados
   app.use('/iclock', express.text({ type: () => true, limit: '2mb' }), rotasAparelhos(servicos.ponto))
   app.use(express.json({ limit: '2mb', strict: true }))
+  // as gravações da fila sem ligação não se repetem (X-Id-Pedido)
+  app.use(pedidoUnico())
 
   app.get('/api/saude', (req, res) => res.json({ ok: true }))
   app.use('/api', semCache, rotas({ servicos, config }))

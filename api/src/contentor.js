@@ -118,6 +118,7 @@ import { ServicoCirculacao } from './aplicacao/biblioteca/circulacao.js'
 import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
 import { ServicoAgendamentos } from './aplicacao/biblioteca/agendamentos.js'
 import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibliotecaLeitura.js'
+import { ServicoProcuraGeral } from './aplicacao/procuraGeral.js'
 import { RepositorioIntegridade } from './infraestrutura/repositorios/integridade.js'
 import { ServicoOriginalidade } from './aplicacao/integridade/originalidade.js'
 import { extrairTexto } from './infraestrutura/texto/extrair.js'
@@ -360,6 +361,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   originalidade.aoInstrucoesIA = (x) => servicos.seguranca.registarInstrucoesIA(x)
   // o que fica à espera do Comandante chega-lhe também por e-mail
   servicos.tempoReal = tempoReal
+  // a pesquisa em todo o sistema (o campo do cabeçalho do painel), conforme as permissões de cada conta
+  servicos.procuraGeral = new ServicoProcuraGeral({ turmas: servicos.administracaoEscolar.turmas, biblioteca: r.biblioteca, leituraBiblioteca: r.bibliotecaLeitura, conteudos: r.conteudos, utilizadores: r.utilizadores })
   // visitas à biblioteca marcadas no site
   servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico })
   servicos.avisosComandante = new ServicoAvisosComandante({ utilizadores: r.utilizadores, papeis: r.papeis, correio, registar: (x) => console.error(JSON.stringify(x)) })

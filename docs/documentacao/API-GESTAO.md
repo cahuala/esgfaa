@@ -39,7 +39,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/publico.js`](../../api/src/interfaces/
 
 Sessão do painel em cookie HttpOnly (`/api/admin/entrar`), só a partir das redes internas configuradas (`PAINEL_REDES`). Cada serviço confirma a permissão do papel (`actor.exigir("recurso.acao")`): as regras estão no servidor, não no menu. Os papéis que a exigem só passam do perfil depois de ligar a verificação em dois passos.
 
-Ficheiro: [`api/src/interfaces/http/rotas/admin.js`](../../api/src/interfaces/http/rotas/admin.js) · 69 rotas.
+Ficheiro: [`api/src/interfaces/http/rotas/admin.js`](../../api/src/interfaces/http/rotas/admin.js) · 70 rotas.
 
 #### Sessão
 
@@ -67,6 +67,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/admin.js`](../../api/src/interfaces/ht
 | Método | Endereço | Validação | Serviço | Notas |
 |---|---|---|---|---|
 | `GET` | `/api/admin/painel` |  | `estatisticas.painel` |  |
+| `GET` | `/api/admin/procurar` | query: esquema na rota | `procuraGeral.procurar` | a pesquisa em todo o sistema: cada área só entra se a conta a puder ver |
 
 #### À espera do Comandante: o site, os avisos e inquéritos do portal, as contas do painel
 
@@ -179,7 +180,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/admin.js`](../../api/src/interfaces/ht
 
 Dentro do painel. Anos lectivos, cursos, planos, turmas, cadeiras, matrículas, notas e pautas, homologação, documentos académicos, diplomas, horários, salas.
 
-Ficheiro: [`api/src/interfaces/http/rotas/secretaria.js`](../../api/src/interfaces/http/rotas/secretaria.js) · 133 rotas.
+Ficheiro: [`api/src/interfaces/http/rotas/secretaria.js`](../../api/src/interfaces/http/rotas/secretaria.js) · 132 rotas.
 
 #### Geral
 
@@ -252,8 +253,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/secretaria.js`](../../api/src/interfac
 | `POST` | `/api/admin/academico/turmas/:id/certificados` | params: pId, body: esquema na rota | `a.conclusao.pedirCertificados` |  |
 | `POST` | `/api/admin/academico/turmas/:id/certificados/:estudanteId` | params: esquema na rota, body: esquema na rota | `a.conclusao.emitirCertificado` |  |
 | `GET` | `/api/admin/academico/estudantes/:id/historico` | params: pId | `a.conclusao.historico` |  |
-| `GET` | `/api/admin/academico/procurar` | query: esquema na rota | `a.turmas.procurar` | documentos do ano lectivo: dados estatísticos, dados por ramos, resumo, entrega dos diplomas, lista para os diplomas estrutura do ensino: os cursos com o Director e os departamentos com as suas cadeiras (e quem lá trabalha) |
-| `GET` | `/api/admin/academico/estrutura` | query: esquema na rota | `a.turmas.estruturaDoEnsino` |  |
+| `GET` | `/api/admin/academico/estrutura` | query: esquema na rota | `a.turmas.estruturaDoEnsino` | documentos do ano lectivo: dados estatísticos, dados por ramos, resumo, entrega dos diplomas, lista para os diplomas estrutura do ensino: os cursos com o Director e os departamentos com as suas cadeiras (e quem lá trabalha) |
 | `PUT` | `/api/admin/academico/cadeiras/:id/departamento` | params: pId, body: esquema na rota | `a.turmas.departamentoDaCadeira` |  |
 | `GET` | `/api/admin/academico/documentos-do-ano` | query: esquema na rota | `a.documentos.documentosDoAno` |  |
 | `POST` | `/api/admin/academico/arquivo/arrancar` | body: esquema na rota | `a.arquivo.arrancar` | pauta final do curso: UC por bloco, médias, média final e classificação (PDF e Excel com as fórmulas) o arquivo da Administração Escolar: as pautas assinadas dos anos anteriores (simular primeiro) |

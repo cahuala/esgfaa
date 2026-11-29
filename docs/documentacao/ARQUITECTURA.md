@@ -90,6 +90,33 @@ Escolar só sugere a turma; a Repartição matricula.
 
 Contas do painel, papéis, registo de actividades, eventos de segurança e sessões ficam só no sistema onde estão.
 
+## 5A. Trabalhar sem ligação ao servidor (fila no navegador)
+
+Se a rede interna ou o servidor falharem, o painel e o Sistema de Pessoal continuam a funcionar em cada computador:
+
+- **A página abre** a partir da cópia guardada pelo service worker (`public/admin/sw.js`, `public/pessoal/sw.js`), que
+  guarda só a aplicação (scripts, estilos, imagens), nunca dados.
+- **Leituras**: cada resposta da API fica guardada no navegador (IndexedDB, `src/utils/filaOffline.js`); sem servidor,
+  mostra-se a última leitura, com o aviso «Sem ligação ao servidor» no topo (`src/components/EstadoLigacao`).
+- **Gravações** (dados em JSON) ficam numa **fila**, pela ordem em que se fizeram. Quando o servidor volta, enviam-se
+  sozinhas (de 20 em 20 s, ou logo que a rede volta), uma de cada vez também entre separadores (Web Locks).
+- **Sem repetições**: cada pedido da fila leva `X-Id-Pedido`; o servidor (`middlewares/pedidoUnico.js`, e o mesmo no
+  Pessoal) devolve a mesma resposta se o pedido já tiver sido gravado e responde 425 se ainda estiver a gravar.
+- **Recusas**: o que o servidor recusar (ex.: alguém mudou entretanto o mesmo registo) fica na fila com o motivo, para
+  a pessoa ver e descartar.
+- **Fica sempre de fora** (precisa de ligação): entrar, palavras-passe, verificação em dois passos, cópias de segurança
+  e envio de ficheiros.
+- **Privacidade**: as leituras guardadas são da conta que entrou e apagam-se ao sair; a fila só se envia com a mesma conta.
+- Limite: um computador só mostra o que já tinha aberto antes de a ligação cair.
+
+## 5B. Pesquisa em todo o sistema
+
+A caixa do cabeçalho do painel (`GET /api/admin/procurar`, `api/src/aplicacao/procuraGeral.js`) procura, numa só vez,
+os ecrãs do menu, estudantes e docentes, turmas, cadeiras, obras e leitores da biblioteca, conteúdos do site e contas —
+cada área só se a conta tiver a permissão de a ver. Sem acentos, cada palavra tem de aparecer e perdoa-se uma letra
+errada (`api/src/dominio/comum/procura.js`). O Sistema de Pessoal tem a sua pesquisa geral (nome, NIP, n.º de agente,
+BI, posto, cargo, unidade, telefone…); o portal procura no fórum e no catálogo; o site, no catálogo da biblioteca.
+
 ## 6. Segurança
 
 | Ameaça | Defesa |
@@ -103,6 +130,7 @@ Contas do painel, papéis, registo de actividades, eventos de segurança e sess�
 | Ficheiros maliciosos | tipos permitidos, confirmação pelos primeiros bytes, nomes aleatórios, `nosniff`; pacotes .zip com limite depois de descomprimir |
 | Pedidos forjados entre servidores | HMAC com hora na integração e na replicação |
 | Negação de serviço | limites de pedidos por IP e por conta; corpo JSON limitado a 2 MB |
+| Desempenho | PostgreSQL com índices e caches em memória no próprio servidor (conteúdo do site, sessões); para centenas de utilizadores na rede da Escola não é preciso Redis (seria mais um serviço a instalar e manter em cada sistema) |
 | Intrusão não detectada | Sistema de Cibersegurança: eventos de segurança de todos os sistemas, entradas falhadas, bloqueios, estado das cópias e da replicação |
 | Fuga de dados | dados sensíveis cifrados na base; cópias cifradas; exportações para Excel/PDF registadas (quem levou que dados) |
 

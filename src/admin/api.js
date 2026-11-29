@@ -1,6 +1,10 @@
 import { API_URL } from '../conteudo/api'
 import { t as tx } from '../i18n/linguas'
 import { traduzirRotulos } from '../i18n/rotulos'
+import { criarFila } from '../utils/filaOffline'
+
+// sem ligação ao servidor: as últimas leituras e as gravações em fila (ver utils/filaOffline.js)
+export const fila = criarFila('painel')
 
 /*
   A sessão fica num cookie HttpOnly posto pelo servidor: o JavaScript da página não lhe toca (nem um script
@@ -21,6 +25,7 @@ let reserva = null
 try { reserva = sessionStorage.getItem(RESERVA) } catch { /* sem armazenamento */ }
 
 export function marcarSessao(aberta, tokenReserva = null) {
+  if (!aberta) fila.esquecerLeituras()
   try { if (aberta) localStorage.setItem(CHAVE, '1'); else localStorage.removeItem(CHAVE) } catch { /* sem armazenamento */ }
   reserva = aberta ? tokenReserva : null
   try { if (reserva) sessionStorage.setItem(RESERVA, reserva); else sessionStorage.removeItem(RESERVA) } catch { /* sem armazenamento */ }
@@ -63,14 +68,39 @@ export async function api(caminho, { metodo = 'GET', corpo, ficheiros, formulari
   try {
     resposta = await fetch(`${API_URL}/api/admin${caminho}`, { method: metodo, headers: cabecalhos, body, credentials: 'include' })
   } catch {
+    fila.ligacao(false)
+    // sem ligação: a última leitura guardada neste computador, ou a gravação fica em fila
+    if (metodo === 'GET') {
+      const guardado = await fila.recordar(caminho)
+      if (guardado !== undefined) return traduzirRotulos(guardado)
+    } else if (fila.podeFicarEmFila(caminho, metodo, corpo !== undefined && !ficheiros && !formulario)) {
+      await fila.juntar({ caminho, metodo, corpo })
+      return { ...(corpo && typeof corpo === 'object' && !Array.isArray(corpo) ? corpo : {}), emFila: true }
+    }
     throw new Error(tx('Não foi possível contactar o servidor. Verifique a ligação.'))
   }
+  fila.ligacao(true)
   if (resposta.status === 204) return null
   const dados = await resposta.json().catch(() => ({}))
   if (resposta.status === 401 && caminho !== '/entrar') aoExpirar()
   if (!resposta.ok) throw Object.assign(new Error((dados.erro && tx(dados.erro)) || tx('Erro {0}', { 0: resposta.status })), { codigo: dados.codigo, estado: resposta.status })
+  if (metodo === 'GET') {
+    if (caminho === '/eu' && dados?.id) fila.definirConta(dados.id)
+    fila.lembrar(caminho, dados)
+  }
   return traduzirRotulos(dados)
 }
+
+// envia um pedido da fila (com o identificador único, para o servidor não o repetir)
+fila.iniciar(async (item) => {
+  const r = await fetch(`${API_URL}/api/admin${item.caminho}`, {
+    method: item.metodo, credentials: 'include',
+    headers: { ...cabecalhosSessao(), 'Content-Type': 'application/json', 'X-Id-Pedido': item.id },
+    body: item.corpo === undefined ? undefined : JSON.stringify(item.corpo),
+  })
+  const d = r.ok || r.status === 204 ? null : await r.json().catch(() => ({}))
+  return { ok: r.ok, status: r.status, erro: d?.erro && tx(d.erro) }
+})
 
 // ficheiros pedidos com a sessão: descarregam-se (ou abrem-se num separador, com abrir) a partir da memória
 export async function obterFicheiro(caminho, nome = 'documento', { abrir = false } = {}) {

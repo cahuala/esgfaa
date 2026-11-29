@@ -17,9 +17,26 @@ export async function emblemaExcel({ row = 1, column = 1, altura = 72, offsetX =
   const content = await conteudoEmblema()
   return content ? { content, contentType: 'image/png', width: Math.round((altura * 251) / 279), height: altura, dpi: 96, anchor: { row, column }, offsetX, offsetY, title: 'Escola Superior de Guerra' } : null
 }
-// quem ocupa hoje o cargo de Comandante (vem do Sistema de Pessoal)
+/*
+  Quem assina, como no Pessoal: quem ocupa hoje o cargo (vem do Sistema de Pessoal — o Comandante, o Director de
+  Ensino, o Chefe da Repartição de Administração Escolar). Uma assinatura escrita só com o cargo («O Director de
+  Ensino») fica com o nome e o posto de quem o ocupa; sem isso, só o cargo e a linha. Serve o ecrã e o Excel.
+*/
 let pedidoQuem = null
-export const comandanteDaEscola = () => (pedidoQuem ??= api('/academico/documentos-academicos').then((q) => q?.comandante ?? null).catch(() => { pedidoQuem = null; return null }))
+export const assinantesDaEscola = () => (pedidoQuem ??= api('/academico/documentos-academicos').catch(() => { pedidoQuem = null; return {} }))
+export const comandanteDaEscola = () => assinantesDaEscola().then((q) => q?.comandante ?? null)
+const CARGOS = [[/comandante|director da escola/i, 'comandante'], [/director\s+de\s+ensino/i, 'directorEnsino'], [/administra[çc][ãa]o\s+escolar/i, 'chefeRae']]
+export function completarAssinante(a, quem) {
+  if (typeof a !== 'string') return a
+  const k = CARGOS.find(([re]) => re.test(a))?.[1]
+  const p = k && quem?.[k]
+  return p?.nome ? { cargo: a, nome: p.nome, posto: p.posto } : { cargo: a }
+}
+// o docente da cadeira (o regente; sem regente, o primeiro docente), para assinar a pauta, as presenças, a lista da prova
+export function docenteDaCadeira(c, cargo = 'O Docente') {
+  const d = c?.docentes?.find((x) => x.papel === 'regente') ?? c?.docentes?.[0]
+  return d?.nome ? { cargo, nome: d.nome, posto: d.posto ?? '' } : cargo
+}
 // as linhas do «APROVADO» (cargo, linha para assinar, nome, posto), em maiúsculas como no arquivo
 export const linhasAprovado = (c) => ['APROVADO', (c?.cargo || 'O Comandante da ESG').toUpperCase(), '______________________________', (c?.nome || '').toUpperCase(), c?.posto ? `***${c.posto.toUpperCase()}***` : '']
 // marca uma linha como cabeçalho da tabela
@@ -49,6 +66,7 @@ function estilizar(f) {
   let naTabela = false
   const dados = f.linhas.map((l) => {
     if (!l.length || l.every((c) => c === '' || c === null || c === undefined)) { naTabela = false; return [] }
+    if (l.assinatura) return l.map((c) => ({ value: String(c ?? ''), fontFamily: 'Arial', fontSize: 11, align: 'center', ...(l.assinatura === 'cargo' ? { fontWeight: 'bold' } : {}) }))
     if (ehCabecalho(l)) {
       naTabela = true
       return l.map((c) => ({ value: String(c ?? ''), fontFamily: 'Century Gothic', fontSize: 12, fontWeight: 'bold', align: 'center', alignVertical: 'center', wrap: true, backgroundColor: '#C0C0C0', ...borda('medium') }))
@@ -83,7 +101,21 @@ function topo(largura, aprovado) {
   return linhas
 }
 
+// as assinaturas no fim da folha, como no documento impresso: o cargo, a linha, o nome e o posto de quem o ocupa hoje
+function linhasAssinaturas(assinaturas, linhas, quem) {
+  const largura = Math.max(1, ...linhas.filter(Array.isArray).map((l) => l.length))
+  const lista = assinaturas.map((a) => (a.nome ? a : completarAssinante(a.cargo, quem)))
+  const passo = Math.max(1, Math.floor(largura / lista.length))
+  const linha = (tipo, f) => Object.assign(Array.from({ length: largura }, (_, k) => {
+    const i = Math.floor(k / passo)
+    return k % passo === Math.floor((passo - 1) / 2) && i < lista.length ? f(lista[i]) : ''
+  }), { assinatura: tipo })
+  return [[], [], linha('cargo', (a) => (a.cargo || '').toUpperCase()), [], linha('nome', () => '______________________________'),
+    linha('cargo', (a) => (a.nome || '').toUpperCase()), linha('nome', (a) => (a.posto ? a.posto.toUpperCase() : ''))]
+}
+
 /*
+  opcoes.assinaturas: as mesmas do documento no ecrã (textos com o cargo ou { cargo, nome, posto }).
   opcoes.aprovado: true (o Comandante de hoje, do Sistema de Pessoal) ou { cargo, nome, posto } — os documentos que
   ele aprova (a pauta final, a distribuição do serviço docente).
 */
@@ -91,7 +123,8 @@ export async function descarregarExcel(nome, linhas, opcoes = {}) {
   const { default: escrever } = await import('write-excel-file/browser')
   const aprovado = opcoes.aprovado === true ? ((await comandanteDaEscola()) ?? {}) : opcoes.aprovado || null
   const imagem = await emblemaExcel()
-  const fs = folhas(linhas).map((f) => {
+  const comAssinaturas = opcoes.assinaturas?.length ? [...linhas, ...linhasAssinaturas(opcoes.assinaturas.map((a) => completarAssinante(a, null)), linhas, await assinantesDaEscola())] : linhas
+  const fs = folhas(comAssinaturas).map((f) => {
     const e = estilizar(f)
     return { ...f, dados: [...topo(e.larguras.length, aprovado), ...e.dados], larguras: e.larguras }
   })

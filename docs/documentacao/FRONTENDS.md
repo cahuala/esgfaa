@@ -44,6 +44,16 @@ Um só projecto React (`src/`, Vite) compila **quatro aplicações** independent
   no navegador) e, nos papéis que a exigem, o código da verificação em dois passos.
 - **Tempo real**: `src/utils/tempoReal.js` abre o canal SSE; contadores e listas actualizam-se sem recarregar.
 
+## 3A. Sem ligação e pesquisa
+
+- **Sem ligação ao servidor** (painel e Pessoal): a página abre da cópia do service worker, mostra as últimas leituras
+  e põe as gravações numa fila que se envia quando o servidor volta; aviso no topo com as alterações em fila e as
+  recusadas (`src/utils/filaOffline.js`, `src/components/EstadoLigacao`). Ver [ARQUITECTURA.md §5A](ARQUITECTURA.md).
+- **Pesquisa no cabeçalho** (`src/admin/componentes/PesquisaGlobal.jsx`): ecrãs, pessoas, turmas, cadeiras, obras,
+  leitores, conteúdos do site e contas, conforme as permissões; atalho «/», Enter abre o primeiro.
+- **Províncias**: a lista das 21 províncias (divisão de 2024) está no próprio sistema (`api-pessoal/src/dominio/pessoal/ficha.js`);
+  não depende de nenhuma API externa nem de internet. O município escreve-se à mão.
+
 ## 4. Site público (`src/pages`)
 
 Rotas: `/`, `/Institucional`, `/Noticias` e `/Noticias/:slug`, `/Eventos` e `/Eventos/:id`, `/Artigos`, `/Revista`,
