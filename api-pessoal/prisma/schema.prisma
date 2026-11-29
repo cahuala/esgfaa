@@ -158,8 +158,10 @@ model Pessoa {
   email                String?   @unique
   telefone             String    @default("") // cifrado
   morada               String    @default("") // cifrado
-  // morada em partes (ficha individual): município, bairro, rua, casa n.º, caixa postal
+  // morada em partes (ficha individual): província, município, comuna, bairro, rua, casa n.º, caixa postal
+  provinciaMorada      String    @default("") @map("provincia_morada")
   municipio            String    @default("")
+  comuna               String    @default("")
   bairro               String    @default("") // cifrado
   rua                  String    @default("") // cifrado
   casa                 String    @default("") // cifrado

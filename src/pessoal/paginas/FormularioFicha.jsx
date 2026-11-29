@@ -11,6 +11,7 @@ import { EscolhaSituacao } from '../componentes/Situacao'
 import { BANCOS } from '../bancos'
 import { textoDespacho } from '../despacho'
 import NadaConsta from '../componentes/NadaConsta'
+import { useDados } from '../useDados'
 
 const VAZIA = {
   tipo: 'militar', vinculo: 'funcionario', nome: '', nomeGuerra: '', nip: '', numeroAgente: '', bi: '', dataNascimento: '', genero: '', estadoCivil: '', naturalidade: '', provincia: '', nacionalidade: 'Angolana', pai: '', mae: '',
@@ -18,7 +19,7 @@ const VAZIA = {
   ramo: 'EXE', posto: '', fps: 'QP', quadroEspecial: '', especialidade: '', situacao: 'activo', efectividade: 'comissao_normal', estado: '', dataIngresso: '', dataIngressoQP: '', dataAntiguidadePosto: '', dataSituacao: '',
   avaliacaoFavoravel: true, aptidaoFisica: true, processoPendente: false,
   carreiraCivil: '', categoriaCivil: '', vinculoCivil: '', dataAdmissao: '', dataCategoria: '', ativo: true, observacoes: '', militarAlocadoId: '',
-  municipio: '', bairro: '', rua: '', casa: '', caixaPostal: '', telefoneAlternativo: '', emailPessoal: '', biEmitidoEm: '', biValidade: '', biLocalEmissao: '', grupoSanguineo: '',
+  provinciaMorada: '', municipio: '', comuna: '', bairro: '', rua: '', casa: '', caixaPostal: '', telefoneAlternativo: '', emailPessoal: '', biEmitidoEm: '', biValidade: '', biLocalEmissao: '', grupoSanguineo: '',
   conjuge: '', conjugeLocalServico: '', agregado: [], vencimento: '', inss: '', banco: '', iban: '', numeroConta: '', localIncorporacao: '', voluntario: '', tipoDocente: '', categoriaDocente: '', funcaoActual: '', unidadeOrigem: '', paisNascimento: 'Angola',
   outrosVinculos: [], dataEntradaEscola: '', dataSaidaEscola: '', motivoSaida: '', destinoSaida: '',
 }
@@ -40,6 +41,9 @@ const Seccao = ({ titulo, icone, children }) => (
 export default function FormularioFicha() {
   const { id } = useParams()
   const { ref, avisar } = useSessao()
+  // as províncias, os municípios e as comunas de Angola (vêm com o sistema: funcionam sem internet)
+  const { dados: divisao } = useDados('/divisao-administrativa')
+  const municipiosDe = (provincia) => divisao?.provincias?.find((p) => p.nome === provincia)?.municipios ?? []
   const navegar = useNavigate()
   const [params] = useSearchParams()
   // vindo de «Registar empregada(o) domiciliar» (perfil do oficial ou lista de domiciliares)
@@ -304,8 +308,8 @@ export default function FormularioFicha() {
             <Campo rotulo="Grupo sanguíneo" col="col-md-3"><Escolha valor={d.grupoSanguineo} aoMudar={set('grupoSanguineo')} opcoes={['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']} /></Campo>
             <Campo rotulo="Nacionalidade" col="col-md-3">{txt('nacionalidade')}</Campo>
             <Campo rotulo="País de nascimento" col="col-md-3">{txt('paisNascimento')}</Campo>
-            <Campo rotulo="Naturalidade (município)" col="col-md-3">{txt('naturalidade')}</Campo>
-            <Campo rotulo="Província" col="col-md-3"><Escolha valor={d.provincia} aoMudar={set('provincia')} opcoes={ref.provincias} /></Campo>
+            <Campo rotulo="Província (naturalidade)" col="col-md-3"><Escolha valor={d.provincia} aoMudar={set('provincia')} opcoes={ref.provincias} /></Campo>
+            <Campo rotulo="Naturalidade (município)" col="col-md-3">{txt('naturalidade', { list: 'lista-naturalidade', placeholder: d.provincia ? 'Escolha ou escreva' : '' })}<datalist id="lista-naturalidade">{municipiosDe(d.provincia).map((m) => <option key={m.nome} value={m.nome} />)}</datalist></Campo>
             <Campo rotulo="Habilitações literárias" col="col-md-3"><Escolha valor={d.habilitacao} aoMudar={set('habilitacao')} opcoes={ref.habilitacoes} /></Campo>
             <Campo rotulo="Nome do pai" col="col-md-6">{txt('pai')}</Campo>
             <Campo rotulo="Nome da mãe" col="col-md-6">{txt('mae')}</Campo>
@@ -325,7 +329,9 @@ export default function FormularioFicha() {
             <Campo rotulo="Telefone alternativo" col="col-md-3">{txt('telefoneAlternativo')}</Campo>
             <Campo rotulo="E-mail pessoal" col="col-md-6">{txt('emailPessoal', { type: 'email' })}</Campo>
             <Campo rotulo="Morada (localidade)" col="col-md-3">{txt('morada')}</Campo>
-            <Campo rotulo="Município" col="col-md-3">{txt('municipio')}</Campo>
+            <Campo rotulo="Província" col="col-md-3"><Escolha valor={d.provinciaMorada} aoMudar={set('provinciaMorada')} opcoes={ref.provincias} /></Campo>
+            <Campo rotulo="Município" col="col-md-3">{txt('municipio', { list: 'lista-municipio', placeholder: d.provinciaMorada ? 'Escolha ou escreva' : '' })}<datalist id="lista-municipio">{municipiosDe(d.provinciaMorada).map((m) => <option key={m.nome} value={m.nome} />)}</datalist></Campo>
+            <Campo rotulo="Comuna" col="col-md-3">{txt('comuna', { list: 'lista-comuna' })}<datalist id="lista-comuna">{(municipiosDe(d.provinciaMorada).find((m) => m.nome === d.municipio)?.comunas ?? []).map((c) => <option key={c} value={c} />)}</datalist></Campo>
             <Campo rotulo="Bairro" col="col-md-3">{txt('bairro')}</Campo>
             <Campo rotulo="Rua" col="col-md-4">{txt('rua')}</Campo>
             <Campo rotulo="Casa n.º" col="col-md-2">{txt('casa')}</Campo>

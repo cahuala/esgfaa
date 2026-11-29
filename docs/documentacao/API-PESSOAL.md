@@ -1,6 +1,6 @@
 # Referência da API do Sistema de Gestão de Pessoal (`api-pessoal/`)
 
-> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 213 rotas.
+> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 215 rotas.
 
 Servidor próprio, só na rede interna, com base de dados própria. Respostas em JSON; erros como `{ "erro": "mensagem", "codigo": "..." }`. Validação com zod (`api-pessoal/src/http/esquemas.js`).
 
@@ -8,7 +8,7 @@ Servidor próprio, só na rede interna, com base de dados própria. Respostas em
 
 Só na rede interna. Sessão em cookie HttpOnly; depois de autenticar, `podeNaRota(papel, método, caminho)` decide antes de chegar ao serviço (por área: ver nas leituras, alterar nas escritas), e os serviços voltam a confirmar o que é sensível. Todas as alterações ficam na auditoria.
 
-Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 205 rotas.
+Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 207 rotas.
 
 #### Desafio
 
@@ -405,6 +405,13 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 | `PUT` | `/api/definicoes/numeracao-declaracoes` | body: esquema na rota | `documentosEmitidos.definirNumeracao` |  |
 | `GET` | `/api/definicoes/salarios-docentes` |  | `documentosEmitidos.salariosDocentes` |  |
 | `PUT` | `/api/definicoes/salarios-docentes` | body: esquema na rota | `documentosEmitidos.guardarSalarioDocente` |  |
+
+#### Divisao-administrativa
+
+| Método | Endereço | Validação | Serviço | Notas |
+|---|---|---|---|---|
+| `GET` | `/api/divisao-administrativa` |  | `divisao.lista` | as províncias, os municípios e as comunas de Angola (para a naturalidade e a morada das fichas) |
+| `POST` | `/api/divisao-administrativa/actualizar` |  | `divisao.actualizar` |  |
 
 #### Auditoria
 

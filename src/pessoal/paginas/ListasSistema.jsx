@@ -16,6 +16,14 @@ const codigoDe = (t) => String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 */
 export default function ListasSistema() {
   const { pode, avisar, recarregar: recarregarSessao } = useSessao()
+  const [aActualizar, setAActualizar] = useState(false)
+  async function actualizarDivisao() {
+    setAActualizar(true)
+    try {
+      const r = await api('/divisao-administrativa/actualizar', { metodo: 'POST' })
+      avisar(`Actualizada da API: ${r.provincias.length} províncias e ${r.provincias.reduce((s, p) => s + p.municipios.length, 0)} municípios.`)
+    } catch (e) { avisar(e.message, 'erro') } finally { setAActualizar(false) }
+  }
   const { dados, erro, recarregar } = useDados('/listas')
   const [escolhida, setEscolhida] = useState(null)
   const [edicao, setEdicao] = useState(null)
@@ -76,7 +84,10 @@ export default function ListasSistema() {
 
   return (
     <>
-      <Cabecalho titulo="Listas do sistema" subtitulo="todas as listas de escolha do sistema" migalhas={[['Administração'], ['Listas do sistema']]} />
+      <Cabecalho titulo="Listas do sistema" subtitulo="todas as listas de escolha do sistema" migalhas={[['Administração'], ['Listas do sistema']]}>
+        {/* as províncias, os municípios e as comunas: vêm com o sistema; com internet, vai-se buscar a versão nova */}
+        {pode('administrar') && <button type="button" className="btn btn-white" disabled={aActualizar} onClick={actualizarDivisao}><i className={`fa ${aActualizar ? 'fa-spinner fa-spin' : 'fa-map-marked-alt'} me-1`} />Actualizar províncias, municípios e comunas</button>}
+      </Cabecalho>
       <div className="row g-3">
         <div className="col-lg-4">
           <Painel titulo="Listas" icone="fa-folder-open">

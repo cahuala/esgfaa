@@ -18,6 +18,7 @@ import { TempoReal } from './aplicacao/tempoReal.js'
 import { ServicoSincronizacao } from './aplicacao/sincronizacao.js'
 import { ServicoConsultaFichas } from './aplicacao/consultaFichas.js'
 import { ServicoReunioes } from './aplicacao/reunioes.js'
+import { ServicoDivisao } from './aplicacao/divisao.js'
 import { viaCiberseguranca } from './http/ciberseguranca.js'
 import { ServicoImportacao } from './aplicacao/importacao.js'
 import { ServicoProcessos } from './aplicacao/processos.js'
@@ -82,6 +83,8 @@ export function criarContentor(config, { esquema = null, agora, enviar, enviarBi
     sincronizacao: new ServicoSincronizacao({ bd, auditoria, config, cifra: new CifraSenhas(), enviar: rede, ...relogio }),
     // só o Pessoal guarda os dados pessoais: os outros sistemas consultam a ficha; o efectivo vai para a Biblioteca
     // reuniões do Comandante com os chefes das repartições (convocatória, presenças, documentos, acta)
+    // as províncias, os municípios e as comunas de Angola (vem com o sistema; actualiza-se da API com internet)
+    divisao: new ServicoDivisao({ bd, auditoria, ...relogio }),
     reunioes: new ServicoReunioes({ bd, auditoria, ficheiros, tempoReal, ...relogio }),
     consultaFichas: new ServicoConsultaFichas({ bd, auditoria, config, pessoas, enviar: rede, ...relogio }),
   }

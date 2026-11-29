@@ -58,7 +58,7 @@ Documentos que já existiam e continuam válidos:
 | Rotas HTTP | 509 | 213 |
 | Modelos de dados (Prisma) | 107 | 37 |
 | Migrações | 79 | 39 |
-| Testes automáticos | 545 (API) + 190 do cliente (Vitest) | 182 |
+| Testes automáticos | 545 (API) + 190 do cliente (Vitest) | 184 |
 
 ## Entrega e manutenção
 

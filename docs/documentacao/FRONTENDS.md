@@ -51,8 +51,11 @@ Um só projecto React (`src/`, Vite) compila **quatro aplicações** independent
   recusadas (`src/utils/filaOffline.js`, `src/components/EstadoLigacao`). Ver [ARQUITECTURA.md §5A](ARQUITECTURA.md).
 - **Pesquisa no cabeçalho** (`src/admin/componentes/PesquisaGlobal.jsx`): ecrãs, pessoas, turmas, cadeiras, obras,
   leitores, conteúdos do site e contas, conforme as permissões; atalho «/», Enter abre o primeiro.
-- **Províncias**: a lista das 21 províncias (divisão de 2024) está no próprio sistema (`api-pessoal/src/dominio/pessoal/ficha.js`);
-  não depende de nenhuma API externa nem de internet. O município escreve-se à mão.
+- **Províncias, municípios e comunas**: a lista oficial de Angola (21 províncias, 326 municípios e as comunas, divisão
+  de 2024) vem com o Sistema de Pessoal (`api-pessoal/src/dominio/pessoal/divisaoAdministrativa.json`, tirada de
+  https://angolaprovinciasapi.ao/api/v2/provinces) e funciona sem internet. Na ficha, a naturalidade e a morada
+  escolhem-se da lista (pode-se escrever outro nome). Com internet, «Listas do sistema › Actualizar províncias,
+  municípios e comunas» vai buscar a versão nova à API.
 
 ## 4. Site público (`src/pages`)
 

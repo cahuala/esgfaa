@@ -94,7 +94,7 @@ export const LIVRES = [/^\/eu(\/|$)/, /^\/mudar-senha$/, /^\/sair$/, /^\/eventos
 export const ROTAS = [
   // leituras partilhadas por vários ecrãs
   R('GET', '/painel', null), R('GET', '/pessoas', null), R('GET', '/pessoas/:id', null), R('GET', '/pessoas/:id/foto', null), R('GET', '/unidades', null), R('GET', '/cargos', null),
-  R('GET', '/organica', null), R('GET', '/organica/:id', null), R('GET', '/listas', null), R('GET', '/definicoes/assinaturas', null), R('GET', '/pedidos-despacho', null),
+  R('GET', '/organica', null), R('GET', '/organica/:id', null), R('GET', '/listas', null), R('GET', '/definicoes/assinaturas', null), R('GET', '/divisao-administrativa', null), R('GET', '/pedidos-despacho', null),
   R('GET', '/domiciliares', null), R('GET', '/domiciliares/todas', null), R('GET', '/pessoas/:id/nada-consta', ['fichas', 'academicos']), R('GET', '/pessoas-incompletas', 'fichas'), R('PUT', '/domiciliares/:id/oficial', 'fichas'), R('GET', '/academicos', ['academicos', 'fichas']), R('GET', '/academicos/resumo', ['academicos', 'fichas']), R('GET', '/propostas/itens', null),
   // pessoal
   R('POST', '/pessoas', ['fichas', 'academicos', 'registarFichas']), R('PUT', '/pessoas/:id', ['fichas', 'academicos']), R('GET', '/bi/:numero', ['fichas', 'academicos']),
@@ -143,7 +143,7 @@ export const ROTAS = [
   R('GET', '/auditoria', 'auditoria'),
   // o registo de cada exportação para Excel/PDF (de qualquer tabela, de qualquer ecrã)
   R('POST', '/auditoria/exportacao', null),
-  R('PUT', '/listas/:id', 'configuracoes'), R('POST', '/listas/:id/repor', 'configuracoes'), R('PUT', '/definicoes/assinaturas', 'configuracoes'),
+  R('PUT', '/listas/:id', 'configuracoes'), R('POST', '/listas/:id/repor', 'configuracoes'), R('PUT', '/definicoes/assinaturas', 'configuracoes'), R('POST', '/divisao-administrativa/actualizar', 'configuracoes'),
   R('GET', '/portal', 'configuracoes'), R('POST', '/portal/enviar', 'configuracoes'), R('POST', '/portal/reenviar-todos', 'configuracoes'), R('POST', '/portal/emails-acesso', ['academicos', 'configuracoes']),
   R('GET', '/privacidade/pedidos', 'privacidade'), R('PUT', '/privacidade/pedidos/:id', 'privacidade'),
 ]

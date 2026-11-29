@@ -260,7 +260,7 @@ export default function Perfil() {
           <Bloco titulo="Contactos e residência" icone="fa-map-marker-alt">
             <Grelha>
               <Dado r="Telefone" v={p.telefone} /><Dado r="Telefone alternativo" v={p.telefoneAlternativo} /><Dado r="E-mail da Escola" v={p.email} /><Dado r="E-mail pessoal" v={p.emailPessoal} />
-              <Dado r="Morada" v={p.morada} /><Dado r="Município" v={p.municipio} /><Dado r="Bairro" v={p.bairro} />
+              <Dado r="Morada" v={p.morada} /><Dado r="Província" v={p.provinciaMorada} /><Dado r="Município" v={p.municipio} /><Dado r="Comuna" v={p.comuna} /><Dado r="Bairro" v={p.bairro} />
               <Dado r="Rua" v={p.rua} /><Dado r="Casa n.º" v={p.casa} /><Dado r="Caixa postal" v={p.caixaPostal} />
             </Grelha>
           </Bloco>
