@@ -35,6 +35,11 @@ export class ServicoCopias {
     return { pasta: this.pasta, disponivel: Boolean(this.script && this.env.COPIAS_CHAVE), aCorrer: Boolean(this.aCorrer), ultimaAutomatica, copias }
   }
 
+  // o resultado da última cópia automática (para a vigilância da Cibersegurança): { ok, quando, erro } ou null
+  estadoAutomatica() {
+    try { return JSON.parse(fs.readFileSync(path.join(this.pasta, 'estado.json'), 'utf8')) } catch { return null }
+  }
+
   async fazer(ctx) {
     ctx.actor.exigir('seguranca.gerir')
     const saida = await this.#umaDeCadaVez(['copiar', '--sistema', 'portal'])

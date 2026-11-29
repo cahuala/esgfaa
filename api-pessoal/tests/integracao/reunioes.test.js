@@ -41,6 +41,14 @@ describe('reuniões do Comandante', () => {
       // a acta e a apreciação do documento
       const fim = (await cmd.c.post(`/api/reunioes/${r.id}/concluir`).send({ acta: 'Aprovado o plano.', apreciacoes: { [comDoc.documentos[0].id]: 'Aprovado' } }).expect(200)).body
       assert.deepEqual([fim.estado, fim.documentos[0].apreciacao], ['realizada', 'Aprovado'])
+      // o lembrete: uma reunião daqui a meia hora aparece nos avisos de quem foi convocado
+      assert.equal((await chefe.c.get('/api/avisos').expect(200)).body.proximaReuniao, null)
+      const breve = (await cmd.c.post('/api/reunioes').send({ titulo: 'Ponto de situação', data: '2026-10-17T10:30:00Z', convocados: [chefe.id] }).expect(201)).body
+      assert.equal((await chefe.c.get('/api/avisos').expect(200)).body.proximaReuniao.id, breve.id)
+      assert.equal((await outro.c.get('/api/avisos').expect(200)).body.proximaReuniao, null)
+      // quem disse que faltava já não recebe o lembrete
+      await chefe.c.post(`/api/reunioes/${breve.id}/responder`).send({ resposta: 'ausente', observacao: 'Em missão' }).expect(200)
+      assert.equal((await chefe.c.get('/api/avisos').expect(200)).body.proximaReuniao, null)
     } finally { await amb.fechar() }
   })
 })

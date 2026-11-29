@@ -39,7 +39,8 @@ A ORDEM (podem ficar todos no mesmo servidor; cada um tem a sua pasta, a sua bas
 4. SISTEMA DE BIBLIOTECA (novo) — ESG-GESTAO\INSTALAR-BIBLIOTECA-WINDOWS.bat            (C:\ESG-Biblioteca, porta 3004)
 5. SISTEMA DE CIBERSEGURANÇA (novo) — ESG-GESTAO\INSTALAR-CIBERSEGURANCA-WINDOWS.bat     (C:\ESG-Ciberseguranca, porta 3005)
    O último, para já encontrar todos os outros. Vigia-os de minuto a minuto: se respondem, o servidor, a
-   segurança, a comunicação entre os sistemas e as actualizações do site e do Portal.
+   segurança, a comunicação entre os sistemas e as actualizações do site e do Portal. A partir daqui, toda a
+   comunicação entre os sistemas deste servidor passa por ela (verifica cada pedido antes de o entregar).
 
 PARA ACTUALIZAR MAIS TARDE (uma versão nova no pendrive)
   Gestão Escolar já instalada: ESG-GESTAO\ACTUALIZAR-GESTAO-ESCOLAR-WINDOWS.bat (só actualiza; se não estiver instalada, não faz nada).
@@ -48,6 +49,28 @@ PARA ACTUALIZAR MAIS TARDE (uma versão nova no pendrive)
   (dados\copias\antes-da-actualizacao-*.dump; ficam as 5 últimas), pára alguns segundos, troca e confirma que
   responde. Enquanto um sistema interno actualiza, o site e o Portal continuam no ar e o que ele tem para enviar
   fica na fila: segue sozinho quando ele volta.
+
+ENSAIO ANTES DE DAR POR TERMINADO (no fim da instalação, com o responsável de informática)
+  Marque cada ponto; se algum falhar, o relatório do instalador (pasta registos) diz porquê.
+  [ ] 1. Cada sistema abre no navegador pelo seu endereço HTTPS e deixa entrar o administrador.
+  [ ] 2. CIBERSEGURANÇA › Monitorização: todos os sistemas a verde. Centro de segurança › «Comunicação entre os
+         sistemas»: aparecem passagens e nenhuma recusada.
+  [ ] 3. PESSOAL: abrir uma ficha › Documentos › Declaração de efectividade › «Número: Automático»; da primeira
+         vez escreva o número em que as declarações do ano começam (o seguinte ao último feito à mão).
+  [ ] 4. PESSOAL: tirar a declaração de um docente: pede o salário do seu posto e categoria (fica guardado).
+         «Salário dos docentes» mostra a grelha e o que falta.
+  [ ] 5. GESTÃO ESCOLAR: abrir a ficha de um estudante: aparecem o telefone e a data de nascimento (vêm do Pessoal,
+         pela Cibersegurança; não ficam guardados na Gestão).
+  [ ] 6. BIBLIOTECA (10 minutos depois do Pessoal ligado): Leitores › o pessoal da Escola aparece sozinho com o
+         selo «Sistema de Pessoal»; «Ficha» abre a ficha igual à do Pessoal.
+  [ ] 7. REUNIÕES (Pessoal): o Comandante marca uma reunião de teste com um chefe; no computador do chefe, com o
+         Pessoal aberto, ouve-se o alerta e o contador «Reuniões» sobe. Cancele-a no fim.
+  [ ] 8. CÓPIAS DE SEGURANÇA: em cada sistema, «Fazer agora»; confirme o ficheiro em C:\ESG-Copias-de-Seguranca.
+         Uma vez por semestre: restaurar uma cópia NUM COMPUTADOR DE ENSAIO (nunca no servidor em produção).
+  [ ] 9. ALERTAS: na Cibersegurança, escreva o e-mail do responsável em SEGURANCA_EMAIL (C:\ESG-Ciberseguranca\config\
+         ciberseguranca.env) e o servidor de correio em SMTP_URL; reinicie o serviço ESG-Ciberseguranca.
+  [ ] 10. SERVIDOR ONLINE: dê à equipa do servidor online o valor de CIBERSEGURANCA_CHAVE (está no mesmo ficheiro)
+          para ele só aceitar o que passou pela Cibersegurança. Entregue-o em mão, nunca por e-mail.
 
 SE DER ERRO
   - Aparece o ficheiro registos\ERRO-INSTALACAO-<SISTEMA>-*.txt (ou ERRO-ACTUALIZACAO-*.txt no Pessoal) com o passo

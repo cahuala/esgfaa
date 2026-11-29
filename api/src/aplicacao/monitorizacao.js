@@ -28,8 +28,9 @@ export function sistemasPorOmissao(config) {
 }
 
 export class ServicoMonitorizacao {
-  constructor({ config, prisma, seguranca, replicacao = null, paginas, auditoria, fetch: buscar = globalThis.fetch, relogio }) {
-    Object.assign(this, { config, prisma, seguranca, replicacao, paginas, auditoria, buscar, relogio })
+  constructor({ config, prisma, seguranca, replicacao = null, paginas, auditoria, fetch: buscar = globalThis.fetch, relogio, estadoCopias = () => null }) {
+    Object.assign(this, { config, prisma, seguranca, replicacao, paginas, auditoria, buscar, relogio, estadoCopias })
+    this.alertasEnviados = new Map()
   }
 
   // o estado deste sistema (o que os outros pedem, e o que o ecrã mostra deste)
@@ -48,6 +49,8 @@ export class ServicoMonitorizacao {
     return {
       sistema: this.config.sistema ?? 'completo', nome: TIPOS[this.config.sistema ?? 'completo'], dominio: this.config.urlPublico ? new URL(this.config.urlPublico).host : '',
       ...seg, baseDados: { ...seg.saude.baseDados, tamanho: bd ? Number(bd.tamanho) : null, ligacoes: bd?.ligacoes ?? null },
+      // a última cópia de segurança automática (a vigilância avisa se falhou ou se está atrasada)
+      copias: this.estadoCopias(),
       replicacao: rep ? { url: rep.url, porEnviar: rep.porEnviar, pares: rep.pares, trocas: rep.trocas ?? [], mudancas24h: rep.mudancas24h ?? [] } : null,
       actualizacoes: itens.map((i) => ({ tipo: COLECOES_SITE[i.colecao] ?? i.colecao, titulo: String(i.dados?.titulo ?? i.dados?.nome ?? i.id).slice(0, 160), estado: i.estado, quando: i.atualizadoEm })),
       actividade: actividade.map((a) => ({ acao: a.acao, colecao: a.colecao, alvo: String(a.alvoTitulo ?? '').slice(0, 160), quem: a.utilizadorNome ?? 'sistema', quando: a.data })),
@@ -109,6 +112,10 @@ export class ServicoMonitorizacao {
       const d = e.saude?.disco
       if (d && d.total && d.livre / d.total < 0.1) alertas.push({ nivel: 'alto', sistema: s.nome, texto: `disco quase cheio (${Math.round((d.livre / d.total) * 100)} % livre)` })
       if (e.saude?.processador?.carga > 90) alertas.push({ nivel: 'medio', sistema: s.nome, texto: `processador a ${e.saude.processador.carga} %` })
+      // as cópias de segurança: a última automática falhou ou tem mais de 36 horas
+      const c = e.copias
+      if (c && c.ok === false) alertas.push({ nivel: 'alto', sistema: s.nome, texto: `a cópia de segurança automática falhou (${String(c.erro ?? '').slice(0, 160)})` })
+      else if (c?.quando && Date.now() - new Date(c.quando).getTime() > 36 * 3_600_000) alertas.push({ nivel: 'alto', sistema: s.nome, texto: `a última cópia de segurança automática tem ${Math.round((Date.now() - new Date(c.quando).getTime()) / 3_600_000)} horas` })
       for (const p of e.replicacao?.pares ?? []) {
         if (p.ultimoErro) alertas.push({ nivel: 'medio', sistema: s.nome, texto: `troca com ${p.par}: ${p.ultimoErro.slice(0, 160)}` })
         else if (p.ultimaTroca && Date.now() - new Date(p.ultimaTroca).getTime() > 10 * 60_000) alertas.push({ nivel: 'medio', sistema: s.nome, texto: `sem trocar com ${p.par} há ${Math.round((Date.now() - new Date(p.ultimaTroca).getTime()) / 60_000)} min` })
@@ -154,10 +161,29 @@ export class ServicoMonitorizacao {
   iniciarVigilancia(intervaloS = 60) {
     if (this.temporizador) return
     const ctx = { actor: { id: null, nome: 'Vigilância', pode: () => true, exigir: () => {} } }
-    const correr = () => this.painel(ctx).catch((e) => console.error(JSON.stringify({ nivel: 'erro', mensagem: 'Vigilância dos sistemas', erro: e.message })))
+    const correr = () => this.painel(ctx).then((p) => this.avisarPorEmail(p.alertas)).catch((e) => console.error(JSON.stringify({ nivel: 'erro', mensagem: 'Vigilância dos sistemas', erro: e.message })))
     this.temporizador = setInterval(correr, intervaloS * 1000)
     this.temporizador.unref?.()
     setTimeout(correr, 3000).unref?.()
+  }
+
+  /*
+    Os alertas sérios (crítico e alto: um sistema que não responde, o disco quase cheio, a cópia de segurança que
+    falhou ou está atrasada) vão por e-mail ao responsável (SEGURANCA_EMAIL), cada um no máximo de 6 em 6 horas;
+    os médios (troca parada, processador alto) ficam só no painel. Também quando a passagem recusa pedidos.
+  */
+  async avisarPorEmail(alertas = [], agora = Date.now()) {
+    const { correio, emailAlerta } = this.seguranca ?? {}
+    if (!emailAlerta || !correio?.real) return 0
+    const serios = alertas.filter((a) => a.nivel === 'critico' || a.nivel === 'alto')
+    const novos = serios.filter((a) => !(this.alertasEnviados.get(`${a.sistema}|${a.texto}`) > agora - 6 * 3_600_000))
+    if (!novos.length) return 0
+    for (const a of novos) this.alertasEnviados.set(`${a.sistema}|${a.texto}`, agora)
+    await correio.enviar({
+      para: emailAlerta, assunto: `[ESGFAA] ${novos.length} alerta(s) nos sistemas da Escola`,
+      texto: `${novos.map((a) => `- ${a.sistema}: ${a.texto}`).join('\n')}\n\nVeja a Monitorização no Sistema de Cibersegurança.`,
+    })
+    return novos.length
   }
 
   pararVigilancia() {

@@ -192,6 +192,10 @@ fora); a correcção oferecida obrigaria a voltar ao Prisma 6, por isso fica par
   pelos instaladores. Recomenda-se copiar também para um disco externo (`COPIAS_EXTRA`).
 - Restaurar pela linha de comandos: `node scripts/copias.mjs restaurar <ficheiro>`.
 
+Alertas: a vigilância da Cibersegurança manda por e-mail (`SEGURANCA_EMAIL`, `SMTP_URL`) os alertas sérios — um
+sistema que não responde, o disco quase cheio, a cópia de segurança automática que falhou ou tem mais de 36 horas —
+cada um no máximo de 6 em 6 horas; e os pedidos recusados pela passagem contam como eventos de segurança.
+
 ## 8. Configuração
 
 Todas as variáveis são validadas no arranque (`api/src/infraestrutura/config.js`, `api-pessoal/src/config.js`): um
@@ -242,10 +246,10 @@ integração, cópias de segurança e biblioteca.
 
 ## 11. Limitações conhecidas
 
-- **Câmara no servidor de teste**: o Caddy do servidor de teste é partilhado com outros sites e o seu bloco comum
-  `(seguro)` impõe `Permissions-Policy` sem câmara, o que impede a leitura do código QR das presenças nesse servidor.
-  A correcção (no bloco comum, trocar a linha por `?Permissions-Policy ...`) é de quem administra esse Caddy. Nas
-  instalações próprias (`deploy/Caddyfile.portal`) a câmara já está permitida.
+- **Câmara no servidor de teste**: resolvido a 30/11/2026 — o site da ESG usa o bloco `(seguro-camera)` do Caddy
+  partilhado (cópia do bloco comum com a câmara e o microfone permitidos); os outros sites não mudaram. Atenção: o
+  contentor `noove-caddy-1` está a usar uma cópia em `/tmp/Caddyfile-novo`; se for recriado, confirme que lê o
+  `Caddyfile` actual (`docker compose up -d caddy` no projecto noove, decisão de quem o administra).
 - **Excel**: a biblioteca usada no navegador (write-excel-file) não escreve a escala de impressão nem as margens; as
   pautas saem em A4 horizontal e ajustam-se ao imprimir.
 - **Dependências externas opcionais**: a verificação do BI (`BI_API_URL`) e a pesquisa de originalidade na web

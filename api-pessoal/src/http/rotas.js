@@ -257,7 +257,7 @@ export function rotas({ servicos: s, config }) {
   r.get('/avisos', async (req, res) => {
     const c = await s.expediente.contadores(u(req))
     // na Secretária digital: os documentos e as propostas à espera do Comandante
-    res.json({ ...c, porDespachar: c.porDespachar + (await s.propostas.contarADespacho(u(req))) + (await s.despachos.contarPendentes(u(req))), mensagens: await s.mensagens.naoLidas(u(req)), reunioes: await s.reunioes.porResponder(u(req)) })
+    res.json({ ...c, porDespachar: c.porDespachar + (await s.propostas.contarADespacho(u(req))) + (await s.despachos.contarPendentes(u(req))), mensagens: await s.mensagens.naoLidas(u(req)), reunioes: await s.reunioes.porResponder(u(req)), proximaReuniao: await s.reunioes.proxima(u(req)) })
   })
 
   // carreiras

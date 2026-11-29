@@ -56,6 +56,15 @@ export default function SalariosDocentes() {
           </table>
         </div>
       </Painel>
+      {t.historico?.length > 0 && (
+        <Painel titulo="Histórico das mudanças" icone="fa-history" corpo={false}>
+          <div className="table-responsive" style={{ maxHeight: 260, overflowY: 'auto' }}>
+            <table className="table table-sm mb-0"><thead><tr><th>Desde</th><th>Docentes</th><th className="text-end">Salário (KZ)</th><th>Por</th></tr></thead>
+              <tbody>{t.historico.slice(0, 100).map((h, i) => <tr key={i}><td>{new Date(`${h.desde}T12:00:00`).toLocaleDateString('pt-PT')}</td><td>{h.tipo === 'militar' ? `${postos.find((p) => p.id === h.posto)?.nome ?? h.posto} · ` : 'Civis · '}{h.categoria}</td><td className="text-end">{h.valor ? kz(h.valor) : 'retirado'}</td><td className="small text-muted">{h.por}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Painel>
+      )}
       <Painel titulo="Civis (categoria de docente)" icone="fa-user" corpo={false}>
         <div className="table-responsive">
           <table className="table table-sm align-middle mb-0">

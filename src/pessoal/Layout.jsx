@@ -32,7 +32,7 @@ const aceitarPrivacidade = () => api('/eu/privacidade', { metodo: 'POST' })
   O alerta de uma reunião nova: três toques (WebAudio, sem ficheiro de som) e, se o navegador deixar, um aviso do
   sistema (aparece mesmo com outro programa à frente). O navegador só toca depois de a pessoa ter clicado na página.
 */
-function alertarReuniao() {
+function alertarReuniao(lembrete = '') {
   try {
     const Ctx = window.AudioContext || window.webkitAudioContext
     const ctx = new Ctx()
@@ -50,7 +50,7 @@ function alertarReuniao() {
     setTimeout(() => ctx.close().catch(() => {}), 1500)
   } catch { /* sem som neste navegador */ }
   try {
-    if ('Notification' in window && Notification.permission === 'granted') new Notification('Nova reunião convocada', { body: 'O Comandante convocou-o para uma reunião. Abra «Reuniões» para responder.', tag: 'esg-reuniao' })
+    if ('Notification' in window && Notification.permission === 'granted') new Notification(lembrete ? 'Reunião daqui a pouco' : 'Nova reunião convocada', { body: lembrete || 'O Comandante convocou-o para uma reunião. Abra «Reuniões» para responder.', tag: lembrete ? 'esg-lembrete' : 'esg-reuniao' })
   } catch { /* sem avisos do sistema */ }
 }
 
@@ -69,6 +69,13 @@ export default function Layout({ children }) {
       const antes = reunioesAntes.current
       reunioesAntes.current = a.reunioes ?? 0
       if (antes !== null && (a.reunioes ?? 0) > antes) alertarReuniao()
+      // o lembrete: a reunião começa dentro de uma hora (toca uma só vez por reunião, neste computador)
+      if (a.proximaReuniao) {
+        const chave = `esg-lembrete-reuniao-${a.proximaReuniao.id}`
+        let ja = false
+        try { ja = localStorage.getItem(chave) === '1'; localStorage.setItem(chave, '1') } catch { /* sem armazenamento */ }
+        if (!ja) alertarReuniao(`A reunião «${a.proximaReuniao.titulo}» começa às ${new Date(a.proximaReuniao.data).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}${a.proximaReuniao.local ? ` (${a.proximaReuniao.local})` : ''}.`)
+      }
       setAvisos(a)
     }).catch(() => {})
     ver()

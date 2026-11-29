@@ -103,7 +103,7 @@ export class ServicoDocumentosEmitidos {
   async salariosDocentes(u) {
     exigir(u, 'ver')
     const d = await this.bd.definicao.findUnique({ where: { chave: 'salarios-docentes' } })
-    return { militar: d?.valor?.militar ?? {}, civil: d?.valor?.civil ?? {} }
+    return { militar: d?.valor?.militar ?? {}, civil: d?.valor?.civil ?? {}, historico: d?.valor?.historico ?? [] }
   }
 
   async guardarSalarioDocente(u, { tipo, categoria, posto = '', valor }) {
@@ -119,6 +119,8 @@ export class ServicoDocumentosEmitidos {
       t.militar[categoria] = { ...(t.militar[categoria] ?? {}) }
       if (v === null) delete t.militar[categoria][posto]; else t.militar[categoria][posto] = v
     } else if (v === null) delete t.civil[categoria]; else t.civil[categoria] = v
+    // cada mudança fica no histórico, com a data (as declarações já emitidas guardam o valor que levaram)
+    t.historico = [{ tipo, categoria, posto: tipo === 'militar' ? posto : '', valor: v, desde: this.agora().toISOString().slice(0, 10), por: u.email ?? u.nome ?? '' }, ...(t.historico ?? [])].slice(0, 500)
     await this.bd.definicao.upsert({ where: { chave: 'salarios-docentes' }, create: { chave: 'salarios-docentes', valor: t }, update: { valor: t } })
     await this.auditoria.registar(u, 'salario_docente', `${categoria}${tipo === 'militar' ? ` · ${posto}` : ' (civis)'}: ${v === null ? 'retirado' : `${v} KZ`}`)
     return t

@@ -179,6 +179,16 @@ export class ServicoReunioes {
     return this.obter(u, r.id)
   }
 
+  // o lembrete: a reunião (marcada) que começa na próxima hora, para quem foi convocado e não disse que faltava
+  async proxima(u) {
+    const agora = this.agora()
+    const r = await this.bd.reuniao.findFirst({
+      where: { estado: 'marcada', data: { gte: agora, lte: new Date(agora.getTime() + 3_600_000) }, OR: [{ convocadaPorId: u.id }, { convocados: { some: { utilizadorId: u.id, resposta: { not: 'ausente' } } } }] },
+      orderBy: { data: 'asc' }, select: { id: true, titulo: true, data: true, local: true },
+    })
+    return r ?? null
+  }
+
   // o contador do cabeçalho: as convocatórias por responder (reuniões que ainda vêm)
   async porResponder(u) {
     return this.bd.reuniaoConvocado.count({ where: { utilizadorId: u.id, resposta: 'pendente', reuniao: { estado: 'marcada', data: { gte: this.agora() } } } })

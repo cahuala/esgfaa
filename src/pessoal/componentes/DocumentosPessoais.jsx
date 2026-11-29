@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { sinteseBiografica } from '../documentos'
-import { CATALOGO, GRUPOS_DOC, documentosPara, gerarDocumentosPessoais, registarEmissao } from '../docPessoal'
+import { CATALOGO, GRUPOS_DOC, documentosPara, gerarDocumentosPessoais, registarEmissao, vencimentoPorDefeito } from '../docPessoal'
 import { Modal } from './Ui'
 import { kwanzas } from '../docPessoal/base'
 
@@ -88,7 +88,10 @@ export default function DocumentosPessoais({ p: ficha, aoFechar, aoEmitir }) {
         const ops = c.opcoes(p)
         const tipoDe = (k) => ops.find((o) => o.campo === k)?.tipo
         const dados = Object.fromEntries(Object.entries(sel[c.tipo]).filter(([k]) => !['aviso', 'calculado'].includes(tipoDe(k))).map(([k, v]) => [k, tipoDe(k) === 'numero' && v !== '' ? Number(v) : v]))
-        return { tipo: c.tipo, dados: c.grupo === 'declaracoes' ? { ...dados, numeracao: modoNum } : dados }
+        if (c.grupo !== 'declaracoes') return { tipo: c.tipo, dados }
+        // o salário que a declaração leva fica no registo da emissão (se os valores mudarem, fica o que se declarou)
+        const valor = c.semVencimento || dados.comVencimento === 'Não' ? null : dados.valor || vencimentoPorDefeito(pp)
+        return { tipo: c.tipo, dados: { ...dados, numeracao: modoNum, ...(valor ? { valor } : {}) } }
       })
       if (escolhas.length) {
         const [emitidos, quem] = await Promise.all([registarEmissao(api, p.id, escolhas), api('/definicoes/assinaturas')])

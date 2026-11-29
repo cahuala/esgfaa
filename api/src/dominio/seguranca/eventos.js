@@ -18,6 +18,8 @@ export const TIPOS_EVENTO = {
   ferramenta_ataque: { nome: 'Ferramenta de ataque (sqlmap, nikto…)', gravidade: 3 },
   robo_ia: { nome: 'Robô de IA a recolher o site', gravidade: 0 },
   injecao_ia: { nome: 'Texto a dar ordens à IA', gravidade: 2 },
+  // a passagem da Cibersegurança recusou um pedido entre os sistemas (ou chegou um sem o selo dela)
+  passagem_bloqueada: { nome: 'Pedido entre sistemas recusado pela Cibersegurança', gravidade: 3 },
 }
 
 // endereços que só um programa de ataque pede (WordPress, painéis de bases de dados, ficheiros de configuração…)
@@ -55,6 +57,7 @@ export const LIMITES_ALERTA = {
   login_falhado: [15, 50], conta_bloqueada: [2, 6], limite: [100, 600], acesso_negado: [30, 150],
   sondagem: [10, 60], injecao: [1, 10], erro_interno: [10, 50],
   injecao_corpo: [1, 5], phishing: [2, 10], ferramenta_ataque: [1, 1], injecao_ia: [1, 5], robo_ia: [300, 3000],
+  passagem_bloqueada: [1, 5],
 }
 
 export function nivelDeAlerta(contagens) {

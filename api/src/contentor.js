@@ -390,7 +390,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   // o centro de cibersegurança e monitorização (todos os sistemas num ecrã)
   // as cópias de segurança (fazer, descarregar, carregar e restaurar)
   servicos.copiasSeguranca = new ServicoCopiasSeguranca({ raiz: RAIZ_API, auditoria })
-  servicos.monitorizacao = new ServicoMonitorizacao({ config, prisma: prismaBase, seguranca: servicos.seguranca, replicacao, paginas: r.paginas, auditoria, relogio })
+  servicos.monitorizacao = new ServicoMonitorizacao({ config, prisma: prismaBase, seguranca: servicos.seguranca, replicacao, paginas: r.paginas, auditoria, relogio, estadoCopias: () => servicos.copiasSeguranca.estadoAutomatica() })
   const fechar = async () => { replicacao?.parar(); await servicos.seguranca.parar(); await prismaBase.$disconnect() }
   // os docentes que chegam do Pessoal entram logo nas cadeiras do ano em que as listas os põem (propostos ao Comandante)
   // os indicadores ao longo dos anos lêem as pautas finais (Administração Escolar)
