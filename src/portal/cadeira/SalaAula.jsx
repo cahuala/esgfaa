@@ -8,6 +8,7 @@ import { dataHora, estadoSessao, faltam, nota, primeiroNome } from '../formatar'
 import { lerContinuar, registarContinuar } from '../recentes'
 import { concluida, listarAtividades, tipoVisual } from './atividades'
 import VerMaterial from './VerMaterial'
+import NovaAtividade from './NovaAtividade'
 import Trabalhos from './Trabalhos'
 import Questionarios from './Questionarios'
 import Inquerito from './Inquerito'
@@ -45,6 +46,9 @@ function SalaAula(props) {
   const feita = (a) => concluida(a, progresso)
   // o docente (fora da pré-visualização) não tem progresso: no índice vê só quantas actividades há
   const comProgresso = !props.eDocente || previsualizar
+  // o docente carrega matéria em cada capítulo a partir daqui: { secaoId }
+  const docente = props.eDocente && !previsualizar
+  const [nova, setNova] = useState(null)
   const feitas = ordem.filter(feita).length
   // "continuar": a última aula aberta nesta cadeira; senão a primeira por fazer dos capítulos (a secção geral fica para o fim)
   const ultima = lerContinuar(conta.id)
@@ -72,13 +76,15 @@ function SalaAula(props) {
   const aberto = (g) => (chaveGrupo(g) in alternados ? alternados[chaveGrupo(g)] : g === grupoAtual)
   function clicarCapitulo(g) {
     const k = chaveGrupo(g)
+    if (docente) { setAlternados((x) => ({ ...x, [k]: !aberto(g) })); return }
     if (aberto(g) && g === grupoAtual) { setAlternados((x) => ({ ...x, [k]: false })); return }
     setAlternados({ [k]: true })
     abrirGrupo(g)
   }
 
   let meio
-  if (atual) meio = <Aula {...props} irPara={ir} abrirComoDocente={(a) => irPara({ atividade: a.chave })} a={atual} grupo={grupoAtual} ordem={ordem} feita={feita} abrirItem={abrirItem} abrirGrupo={abrirGrupo} />
+  if (atual) meio = <Aula {...props} irPara={ir} carregarNoCapitulo={docente ? () => setNova({ secaoId: grupoAtual?.id ?? null }) : null} abrirComoDocente={(a) => irPara({ atividade: a.chave })} a={atual} grupo={grupoAtual} ordem={ordem} feita={feita} abrirItem={abrirItem} abrirGrupo={abrirGrupo} />
+  else if (docente) meio = <EntradaDocente grupos={grupos} abrirCapitulo={(g) => setAlternados({ [chaveGrupo(g)]: true })} carregar={(g) => setNova({ secaoId: g.id })} />
   else if (grupoAtual) meio = <Capitulo g={grupoAtual} feita={feita} abrirItem={abrirItem} />
   else if (capitulo || especie) meio = <Vazio>{tx('Este conteúdo já não está disponível.')}</Vazio>
   else meio = <Entrada c={c} grupos={grupos} feita={feita} feitas={feitas} total={ordem.length} proxima={proxima} abrirItem={abrirItem} abrirGrupo={abrirGrupo} conta={conta} />
@@ -135,7 +141,7 @@ function SalaAula(props) {
                   </button>
                   {estaAberto && (
                     <ul id={`sala-cap-${k}`} className="p-sala-itens">
-                      {g.itens.length === 0 && <li className="p-sala-item vazio">{tx('Sem actividades neste capítulo.')}</li>}
+                      {g.itens.length === 0 && !docente && <li className="p-sala-item vazio">{tx('Sem actividades neste capítulo.')}</li>}
                       {g.itens.map((a) => {
                         const t = tipoVisual(a)
                         return (
@@ -148,6 +154,14 @@ function SalaAula(props) {
                           </li>
                         )
                       })}
+                      {docente && !g.fechado && (
+                        <li>
+                          <button type="button" className="p-sala-item p-sala-adicionar" onClick={() => setNova({ secaoId: g.id })}>
+                            <span className="p-sala-item-icone"><i className="fa fa-plus" /></span>
+                            <span className="p-sala-item-titulo">{tx('Carregar material neste capítulo')}</span>
+                          </button>
+                        </li>
+                      )}
                     </ul>
                   )}
                 </li>
@@ -156,6 +170,8 @@ function SalaAula(props) {
           </ol>
         </div>
       </aside>
+      {nova && <NovaAtividade c={c} secaoId={nova.secaoId} fechar={() => setNova(null)} avisar={props.avisar}
+        criada={(destino) => { setNova(null); props.recarregar(); if (destino) ir(destino) }} />}
     </div>
   )
 }
@@ -289,6 +305,28 @@ function Entrada({ c, grupos, feita, feitas, total, proxima, abrirItem, abrirGru
   )
 }
 
+// a sala do docente sem aula aberta: cada capítulo com o que tem e «Carregar material» (também no índice à direita)
+function EntradaDocente({ grupos, abrirCapitulo, carregar }) {
+  return (
+    <div className="panel panel-inverse">
+      <div className="panel-heading"><h2 className="panel-title"><i className="fa fa-chalkboard-teacher me-2" />{tx('Sala de aula — carregar a matéria')}</h2></div>
+      <div className="panel-body">
+        <p className="text-muted">{tx('Escolha o capítulo e carregue a matéria (PDF, vídeo, página, pasta…). Para ver um item, abra-o no índice à direita.')}</p>
+        {grupos.length === 0 && <p className="mb-0">{tx('Ainda não há capítulos: crie-os na página da cadeira (a partir do programa).')}</p>}
+        <div className="list-group">
+          {grupos.map((g) => (
+            <div key={chaveGrupo(g)} className="list-group-item d-flex flex-wrap align-items-center gap-2">
+              <button type="button" className="btn btn-link p-0 text-start fw-bold flex-grow-1 text-reset" onClick={() => abrirCapitulo(g)}>{g.titulo}</button>
+              <span className="small text-muted">{tx('{0} actividade(s)', { 0: g.itens.length })}</span>
+              <button type="button" className="btn btn-sm btn-white" onClick={() => carregar(g)}><i className="fa fa-upload me-1 text-theme" />{tx('Carregar material')}</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // um capítulo aberto ao meio: o resumo e os itens, por ordem
 function Capitulo({ g, feita, abrirItem }) {
   const n = g.itens.filter(feita).length
@@ -346,6 +384,7 @@ function Aula(props) {
           <span aria-current="page">{a.titulo}</span>
         </nav>
         <div className="p-sala-aula-acoes">
+          {props.carregarNoCapitulo && <button type="button" className="btn btn-sm btn-theme" onClick={props.carregarNoCapitulo}><i className="fa fa-upload me-1" />{tx('Carregar material neste capítulo')}</button>}
           {!props.eDocente && (props.feita(a)
             ? <span className="badge bg-success"><i className="fa fa-check me-1" />{tx('Visto')}</span>
             : <span className="badge bg-light text-dark border"><i className="far fa-circle me-1" />{tx('Por ver')}</span>)}

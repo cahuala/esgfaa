@@ -12,4 +12,11 @@ export default [
   ['A sua pergunta ou comentário', 'Your question or comment', 'Votre question ou commentaire', 'Su pregunta o comentario'],
   ['Ex.: Na página 12 não percebi…', 'E.g.: On page 12 I did not understand…', 'Ex. : À la page 12 je n’ai pas compris…', 'Ej.: En la página 12 no entendí…'],
   ['{0} actividade(s)', '{0} activity(ies)', '{0} activité(s)', '{0} actividad(es)'],
+  ['Carregar material neste capítulo', 'Upload material to this chapter', 'Charger du matériel dans ce chapitre', 'Cargar material en este capítulo'],
+  ['Sala de aula (capítulos à direita)', 'Classroom (chapters on the right)', 'Salle de cours (chapitres à droite)', 'Aula (capítulos a la derecha)'],
+  ['A aula ao meio e os capítulos à direita, para carregar a matéria em cada capítulo', 'The lesson in the middle and the chapters on the right, to upload material to each chapter', 'Le cours au centre et les chapitres à droite, pour charger le matériel dans chaque chapitre', 'La clase en el centro y los capítulos a la derecha, para cargar el material en cada capítulo'],
+  ['Sala de aula — carregar a matéria', 'Classroom — upload material', 'Salle de cours — charger le matériel', 'Aula — cargar el material'],
+  ['Escolha o capítulo e carregue a matéria (PDF, vídeo, página, pasta…). Para ver um item, abra-o no índice à direita.', 'Choose the chapter and upload the material (PDF, video, page, folder…). To view an item, open it in the index on the right.', 'Choisissez le chapitre et chargez le matériel (PDF, vidéo, page, dossier…). Pour voir un élément, ouvrez-le dans l’index à droite.', 'Elija el capítulo y cargue el material (PDF, vídeo, página, carpeta…). Para ver un elemento, ábralo en el índice de la derecha.'],
+  ['Ainda não há capítulos: crie-os na página da cadeira (a partir do programa).', 'There are no chapters yet: create them on the course page (from the syllabus).', 'Pas encore de chapitres : créez-les sur la page du cours (à partir du programme).', 'Aún no hay capítulos: créelos en la página de la asignatura (a partir del programa).'],
+  ['Carregar material', 'Upload material', 'Charger du matériel', 'Cargar material'],
 ]

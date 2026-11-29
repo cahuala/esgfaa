@@ -688,3 +688,7 @@ html { scroll-padding-top: 80px; scroll-behavior: smooth; }
 .p-sala-aula-topo .p-sala-migalhas { margin-bottom: 0; min-width: 0; flex: 1 1 320px; }
 .p-sala-aula-acoes { display: flex; align-items: center; gap: 8px; flex: none; }
 .p-msg-referencia { padding: 8px 10px; border-left: 3px solid #e53917; background: var(--p-fundo); border-radius: 4px; color: var(--p-suave); }
+/* docente: «Carregar material neste capítulo» no fim dos itens de cada capítulo do índice */
+.p-sala-adicionar { color: #e53917; font-weight: 600; }
+.p-sala-adicionar .p-sala-item-icone { background: rgba(229, 57, 23, 0.12); color: #e53917; }
+.p-sala-adicionar:hover { background: rgba(229, 57, 23, 0.06); }

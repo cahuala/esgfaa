@@ -398,6 +398,7 @@ function Curso({ c, eDocente, recarregar, avisar, progresso, setProgresso, irPar
             <div className="ms-auto d-flex flex-wrap gap-2">
               {edicao && <button type="button" className="btn btn-sm btn-white" onClick={novoCapitulo}><i className="fa fa-plus me-1" />{tx('Novo capítulo')}</button>}
               {edicao && <button type="button" className="btn btn-sm btn-white" onClick={() => setImportar(true)}><i className="fa fa-file-import me-1" />{tx('Importar e cópias')}</button>}
+              <button type="button" className="btn btn-sm btn-theme" onClick={() => irPara({ vista: 'sala' })} title={tx('A aula ao meio e os capítulos à direita, para carregar a matéria em cada capítulo')}><i className="fa fa-chalkboard me-1" />{tx('Sala de aula (capítulos à direita)')}</button>
               <button type="button" className="btn btn-sm btn-white" onClick={() => irPara({ ver: 'estudante' })}><i className="fa fa-user-graduate me-1" />{tx('Ver como estudante')}</button>
             </div>
             {edicao && !escolhido && <div className="w-100 small text-muted"><i className="fa fa-grip-vertical me-1" />{tx('Arraste as actividades entre capítulos e os capítulos para mudar a ordem.')}</div>}

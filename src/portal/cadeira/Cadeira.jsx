@@ -83,7 +83,7 @@ function Cadeira() {
   // o docente pode ver a sala como os estudantes a veem (?ver=estudante)
   const previsualizar = eDocente && params.get('ver') === 'estudante'
   // o docente abre os seus materiais (PDF, vídeo, página…) na sala também: a aula ao meio e os capítulos ao lado
-  const naSala = ((!eDocente || previsualizar) && (especie || separador === 'curso')) || (eDocente && especie === 'material')
+  const naSala = ((!eDocente || previsualizar) && (especie || separador === 'curso')) || (eDocente && !previsualizar && (especie === 'material' || (!especie && params.get('vista') === 'sala')))
   const contagem = { avisos: c.avisos.length, forum: c.forum.topicos }
 
   return (
