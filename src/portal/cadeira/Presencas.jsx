@@ -35,6 +35,8 @@ function Aulas({ c, avisar }) {
   const [estados, setEstados] = useState({})
   const [erro, setErro] = useState('')
   const [qr, setQr] = useState(null) // { aulaId, codigo, ate, imagem }
+  const [editar, setEditar] = useState(null) // { id, data, sumario, estados }
+  const [aGuardar, setAGuardar] = useState(false)
 
   const carregar = useCallback(() => api(`/cadeiras/${c.id}/aulas`).then((r) => {
     setD(r)
@@ -64,6 +66,23 @@ function Aulas({ c, avisar }) {
   }
   const aulaQr = qr && d.aulas.find((a) => a.id === qr.aulaId)
 
+  // as presenças de uma aula já registada (também a da presença por QR): o docente corrige cada estudante à mão
+  function abrirEdicao(aula) {
+    setQr(null)
+    setEditar({ id: aula.id, data: aula.data, sumario: aula.sumario ?? '', estados: Object.fromEntries(d.estudantes.map((e) => [e.id, aula.presencas[e.id] ?? 'falta'])) })
+  }
+  async function guardarEdicao(e) {
+    e.preventDefault()
+    setAGuardar(true)
+    try {
+      await api(`/aulas/${editar.id}`, { metodo: 'PUT', corpo: { sumario: editar.sumario, presencas: Object.entries(editar.estados).map(([estudanteId, estado]) => ({ estudanteId: Number(estudanteId), estado })) } })
+      setEditar(null)
+      avisar({ texto: tx('Presenças da aula guardadas.') })
+      carregar()
+    } catch (falha) { avisar({ tipo: 'erro', texto: falha.message }) } finally { setAGuardar(false) }
+  }
+  const todos = (estado) => Object.fromEntries(d.estudantes.map((e) => [e.id, estado]))
+
   async function registar(e) {
     e.preventDefault()
     setErro('')
@@ -87,7 +106,10 @@ function Aulas({ c, avisar }) {
               return (
                 <li key={a.id}>
                   <strong>{data(a.data)}</strong>{a.sumario && <span className="p-texto-suave"> · {a.sumario}</span>}
-                  <button type="button" className="btn btn-xs btn-white float-end" onClick={() => abrirQr(a.id)} title={tx('Presença por QR')}><i className="fa fa-qrcode" /></button>
+                  <span className="float-end d-flex gap-1">
+                    <button type="button" className="btn btn-xs btn-white" onClick={() => abrirEdicao(a)} title={tx('Marcar presenças e faltas à mão')}><i className="fa fa-user-check me-1" />{tx('Presenças')}</button>
+                    <button type="button" className="btn btn-xs btn-white" onClick={() => abrirQr(a.id)} title={tx('Presença por QR')}><i className="fa fa-qrcode" /></button>
+                  </span>
                   <div className="p-linha-meta">{v.filter((x) => x === 'presente').length} {tx('presentes ·')} {v.filter((x) => x === 'falta').length} {tx('faltas ·')} {v.filter((x) => x === 'justificada').length} {tx('justificadas')}</div>
                 </li>
               )
@@ -100,6 +122,12 @@ function Aulas({ c, avisar }) {
           {erro && <p className="p-erro" role="alert">{erro}</p>}
           <Campo id="au-data" rotulo={tx('Data')}><input id="au-data" type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} required /></Campo>
           <Campo id="au-sumario" rotulo={tx('Sumário')}><textarea id="au-sumario" rows={3} value={f.sumario} onChange={(e) => setF({ ...f, sumario: e.target.value })} maxLength={2000} /></Campo>
+          {d.estudantes.length > 0 && (
+            <div className="d-flex gap-2 small">
+              <button type="button" className="btn btn-xs btn-white" onClick={() => setEstados(todos('presente'))}><i className="fa fa-check me-1" />{tx('Todos presentes')}</button>
+              <button type="button" className="btn btn-xs btn-white" onClick={() => setEstados(todos('falta'))}><i className="fa fa-times me-1" />{tx('Todos em falta')}</button>
+            </div>
+          )}
           {d.estudantes.length === 0 ? <Vazio>{tx('A turma não tem estudantes.')}</Vazio> : (
             <ul className="p-lista p-presencas">
               {d.estudantes.map((e) => (
@@ -130,8 +158,43 @@ function Aulas({ c, avisar }) {
                   <div className="small text-muted">{tx('Os estudantes lêem o QR com o telemóvel ou escrevem o código em «Marcar presença». Vale até às {0}.', { 0: new Date(qr.ate).toLocaleTimeString().slice(0, 5) })}</div>
                   {aulaQr && <div className="mt-2 fw-bold">{Object.values(aulaQr.presencas).filter((x) => x === 'presente').length} / {d.estudantes.length} {tx('presentes')}</div>}
                 </div>
-                <div className="modal-footer"><button type="button" className="btn btn-white" onClick={carregar}><i className="fa fa-sync me-1" />{tx('Actualizar')}</button><button type="button" className="btn btn-theme" onClick={() => setQr(null)}>{tx('Fechar')}</button></div>
+                <div className="modal-footer">{aulaQr && <button type="button" className="btn btn-white me-auto" onClick={() => abrirEdicao(aulaQr)} title={tx('Para quem não tem telemóvel, ou para marcar faltas justificadas')}><i className="fa fa-user-check me-1" />{tx('Marcar à mão')}</button>}<button type="button" className="btn btn-white" onClick={carregar}><i className="fa fa-sync me-1" />{tx('Actualizar')}</button><button type="button" className="btn btn-theme" onClick={() => setQr(null)}>{tx('Fechar')}</button></div>
               </div>
+            </div>
+          </div>
+          <div className="modal-backdrop fade show" />
+        </>
+      )}
+      {editar && (
+        <>
+          <div className="modal d-block" tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="ed-titulo" onClick={() => !aGuardar && setEditar(null)}>
+            <div className="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg" onClick={(e) => e.stopPropagation()}>
+              <form className="modal-content" onSubmit={guardarEdicao}>
+                <div className="modal-header"><h4 className="modal-title" id="ed-titulo">{tx('Presenças da aula')} · {data(editar.data)}</h4><button type="button" className="btn-close" onClick={() => setEditar(null)} aria-label={tx('Fechar')} /></div>
+                <div className="modal-body">
+                  <Campo id="ed-sumario" rotulo={tx('Sumário')}><textarea id="ed-sumario" rows={2} value={editar.sumario} onChange={(e) => setEditar({ ...editar, sumario: e.target.value })} maxLength={2000} /></Campo>
+                  <div className="d-flex flex-wrap gap-2 align-items-center my-2">
+                    <button type="button" className="btn btn-xs btn-white" onClick={() => setEditar({ ...editar, estados: todos('presente') })}><i className="fa fa-check me-1" />{tx('Todos presentes')}</button>
+                    <button type="button" className="btn btn-xs btn-white" onClick={() => setEditar({ ...editar, estados: todos('falta') })}><i className="fa fa-times me-1" />{tx('Todos em falta')}</button>
+                    <span className="ms-auto small fw-bold">{Object.values(editar.estados).filter((x) => x === 'presente').length} {tx('presentes ·')} {Object.values(editar.estados).filter((x) => x === 'falta').length} {tx('faltas ·')} {Object.values(editar.estados).filter((x) => x === 'justificada').length} {tx('justificadas')}</span>
+                  </div>
+                  <ul className="p-lista p-presencas">
+                    {d.estudantes.map((e) => (
+                      <li key={e.id} className="p-linha-entre">
+                        <span>{e.nome}</span>
+                        <span className="btn-group btn-group-sm" role="group" aria-label={tx('Presença de {0}', { 0: e.nome })}>
+                          {Object.entries(ESTADOS).map(([k, [cor, t]]) => (
+                            <button key={k} type="button" aria-pressed={editar.estados[e.id] === k}
+                              className={`btn ${editar.estados[e.id] === k ? (cor === 'verde' ? 'btn-success' : cor === 'vermelho' ? 'btn-danger' : 'btn-warning') : 'btn-white'}`}
+                              onClick={() => setEditar({ ...editar, estados: { ...editar.estados, [e.id]: k } })}>{t}</button>
+                          ))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="modal-footer"><button type="button" className="btn btn-white" onClick={() => setEditar(null)} disabled={aGuardar}>{tx('Cancelar')}</button><button type="submit" className="btn btn-theme" disabled={aGuardar}><i className="fa fa-save me-1" />{tx('Guardar')}</button></div>
+              </form>
             </div>
           </div>
           <div className="modal-backdrop fade show" />

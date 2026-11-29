@@ -70,7 +70,8 @@ function Inicio() {
     <>
       <Titulo rotulo={tx('Painel')} titulo={`${saudacao()}, ${primeiroNome(conta.nome)}`} sub={maiusculaInicial(hoje.toLocaleDateString(localAtual(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}>
         <Link to="/calendario" className="btn btn-white"><i className="fa fa-calendar-alt me-1" /> {tx('Calendário')}</Link>
-        {!eDocente && <Link to="/notas" className="btn btn-theme"><i className="fa fa-clipboard-list me-1" /> {tx('As minhas notas')}</Link>}
+        {!eDocente && <Link to="/presenca" className="btn btn-theme"><i className="fa fa-qrcode me-1" /> {tx('Marcar presença')}</Link>}
+        {!eDocente && <Link to="/notas" className="btn btn-white"><i className="fa fa-clipboard-list me-1" /> {tx('As minhas notas')}</Link>}
       </Titulo>
       <CartaoTelemovel />
       <VideosDoInicio />

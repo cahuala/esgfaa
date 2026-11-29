@@ -161,6 +161,7 @@ function Layout({ children }) {
 
             <div className="menu-header">{tx('Geral')}</div>
             {eDocente ? <ItemMenu para="/" fim icone="fa-th-large" texto={tx('Painel')} /> : <ItemMenu para="/" fim icone="fa-users" texto={tx('A minha turma')} />}
+            {!eDocente && <ItemMenu para="/presenca" icone="fa-qrcode" texto={tx('Marcar presença')} />}
             {eDocente && <ItemMenu para="/cadeiras" icone="fa-book" texto={tx('As minhas cadeiras')} />}
             <ItemMenu para="/calendario" icone="fa-calendar-alt" texto={tx('Calendário')} />
             <ItemMenu para="/horario" icone="fa-clock" texto={tx('Horário')} />
