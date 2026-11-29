@@ -179,7 +179,7 @@ export class ServicoDocumentos {
   }
 
   #resumoCadeira(c) {
-    return { id: c.id, codigo: c.codigo, nome: c.nome, periodo: c.periodo, horas: c.horas, docentes: c.docentes.map((d) => ({ nome: d.nome, papel: d.papel })) }
+    return { id: c.id, codigo: c.codigo, nome: c.nome, periodo: c.periodo, horas: c.horas, docentes: c.docentes.map((d) => ({ nome: d.nome, posto: d.posto ?? '', papel: d.papel })) }
   }
 
   async #resumoTurma(id) {

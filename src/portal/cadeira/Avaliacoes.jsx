@@ -177,7 +177,7 @@ function Pauta({ c, avisar }) {
         </div>
         <div className="p-acoes-linha p-sem-impressao">
           {alterado && <span className="p-por-guardar">{tx('Alterações por guardar')}</span>}
-          <button type="button" className="btn btn-white" onClick={() => exportarPautaExcel(c, p.linhas.map((l) => ({ ...l, ...Object.fromEntries(COMPONENTES_NOTA.map((k) => [k, paraNumero(edicao[l.estudante.id][k]) ?? null])), ...resultados[l.estudante.id] })))}><i className="fa fa-file-excel me-1" /> {tx('Exportar Excel')}</button>
+          <button type="button" className="btn btn-white" onClick={() => exportarPautaExcel(c, p.linhas.map((l) => ({ ...l, ...Object.fromEntries(COMPONENTES_NOTA.map((k) => [k, paraNumero(edicao[l.estudante.id][k]) ?? null])), ...resultados[l.estudante.id] })), { quem: () => api('/assinantes') })}><i className="fa fa-file-excel me-1" /> {tx('Exportar Excel')}</button>
           <button type="button" className="btn btn-white" onClick={() => window.print()}><FaPrint aria-hidden="true" /> {tx('Imprimir')}</button>
           <button type="button" className="btn btn-theme" onClick={guardar} disabled={!alterado || aGuardar || temInvalidas}><FaSave aria-hidden="true" /> {aGuardar ? tx('A guardar…') : tx('Guardar pauta')}</button>
         </div>

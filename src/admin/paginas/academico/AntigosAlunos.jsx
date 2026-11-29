@@ -29,7 +29,7 @@ export default function AntigosAlunos() {
     ['ESCOLA SUPERIOR DE GUERRA'], ['DIRECÇÃO DE ENSINO'], ['RELAÇÃO DOS ANTIGOS ALUNOS'], [[f.curso, f.ano, f.ramo].filter(Boolean).join(' — ').toUpperCase() || 'TODOS OS CURSOS'], [],
     ['Nº', 'NIP', 'POSTO', 'NOME COMPLETO', 'RAMO', 'CURSOS FEITOS NA ESG', 'FUNÇÃO ACTUAL', 'UNIDADE ACTUAL', 'TELEFONE'],
     ...vistos.map((l, i) => [String(i + 1).padStart(2, '0'), l.nip, l.posto, l.nome, l.ramo, cursosDe(l), l.funcao, l.unidade, l.telefone]),
-  ])
+  ], { assinaturas: ['O Chefe da Repartição de Administração Escolar'] })
 
   return (
     <>

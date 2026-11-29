@@ -12,4 +12,6 @@ export default [
   ['Ecrãs', 'Screens', 'Écrans', 'Pantallas'],
   ['Site', 'Website', 'Site', 'Sitio web'],
   ['Contas do painel', 'Panel accounts', 'Comptes du panneau', 'Cuentas del panel'],
+  ['Pauta {0} {1}', 'Grades {0} {1}', 'Notes {0} {1}', 'Acta {0} {1}'],
+  ['Não foi possível criar o Excel: {0}', 'The Excel file could not be created: {0}', 'Impossible de créer le fichier Excel : {0}', 'No se pudo crear el Excel: {0}'],
 ]

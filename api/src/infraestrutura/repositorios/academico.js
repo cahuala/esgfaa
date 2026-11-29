@@ -6,6 +6,8 @@ import { ordenarPorHierarquia } from '../../dominio/academico/pessoas/hierarquia
 const iso = (d) => (d ? new Date(d).toISOString() : null)
 const num = (d) => (d === null || d === undefined ? null : Number(d))
 const contaResumo = { select: { id: true, nome: true, numero: true, email: true } }
+// os docentes das cadeiras levam também os dados da conta, só para o posto (assinar as pautas e as listas)
+const docenteResumo = { select: { id: true, nome: true, numero: true, email: true, dados: true } }
 // a conta com o posto (para a ordem hierárquica e as listas), sem os outros dados pessoais
 const comPosto = { select: { ...contaResumo.select, dados: true } }
 // o posto, o NIP e o ramo (a Polícia Nacional como PNA): para as pautas, como no arquivo
@@ -22,7 +24,7 @@ const FICHEIROS_PASTA = { ficheiros: { orderBy: { ordem: 'asc' }, include: { fic
 const cadeiraLinha = (c) => {
   if (!c) return c
   const todos = (c.docentes || [])
-    .map((d) => ({ id: d.docente.id, nome: d.docente.nome, email: d.docente.email, numero: d.docente.numero, papel: d.papel, horas: d.horas, estado: d.estado ?? 'aprovada' }))
+    .map((d) => ({ id: d.docente.id, nome: d.docente.nome, email: d.docente.email, numero: d.docente.numero, posto: d.docente.dados?.posto ?? '', papel: d.papel, horas: d.horas, estado: d.estado ?? 'aprovada' }))
     .sort((a, b) => ordemPapel[a.papel] - ordemPapel[b.papel] || a.nome.localeCompare(b.nome))
   const docentes = todos.filter((d) => d.estado === 'aprovada')
   const regente = docentes.find((d) => d.papel === 'regente') || null
@@ -36,7 +38,7 @@ const cadeiraLinha = (c) => {
     turma: c.turma ? { id: c.turma.id, nome: c.turma.nome, curso: c.turma.curso, anoLetivo: c.turma.anoLetivo, anoCurricular: c.turma.anoCurricular, distribuicao: c.turma.distribuicao ?? null } : undefined,
   }
 }
-const comDocentes = { docentes: { include: { docente: contaResumo } }, turma: true }
+const comDocentes = { docentes: { include: { docente: docenteResumo } }, turma: true }
 
 const duplicado = (mensagem) => (erro) => {
   if (eDuplicado(erro)) throw new Conflito(mensagem)

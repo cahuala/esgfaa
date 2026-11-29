@@ -57,7 +57,7 @@ function Satisfacao() {
       if (p.tipo === 'grelha') return p.linhas.flatMap((l, i) => p.colunas.map((c, j) => [n, p.texto, `${l} — ${c}`, p.contagens[i][j]]))
       return p.comentarios.map((c) => [n, p.texto, tx('Resposta'), c])
     })
-    descarregarCsv(`inquerito-${r.id}`, [[r.titulo], [`${r.resultados.total} respostas de ${r.destinatarios} destinatários`], [], ['N.º', 'Pergunta', 'Opção', 'Valor', tx('Distribuição (do menor ao maior)')], ...linhas])
+    descarregarCsv(`inquerito-${r.id}`, [[r.titulo], [`${r.resultados.total} respostas de ${r.destinatarios} destinatários`], [], ['N.º', 'Pergunta', 'Opção', 'Valor', tx('Distribuição (do menor ao maior)')], ...linhas], { assinaturas: ['O Director de Ensino'] })
   }
 
   return (

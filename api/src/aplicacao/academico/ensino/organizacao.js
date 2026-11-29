@@ -109,7 +109,7 @@ export class ServicoOrganizacao {
     const cadeira = await this.apoio.cadeiraAcessivel(ctx.conta, cadeiraId)
     const estudantes = await this.academico.estudantesDaCadeira(cadeira)
     return {
-      docentes: cadeira.docentes.map((d) => ({ id: d.id, nome: d.nome, email: d.email, papel: d.papel })),
+      docentes: cadeira.docentes.map((d) => ({ id: d.id, nome: d.nome, posto: d.posto ?? '', email: d.email, papel: d.papel })),
       estudantes: estudantes.map((e) => ({ id: e.id, nome: e.nome, numero: e.numero, email: e.email })),
     }
   }

@@ -92,6 +92,14 @@ export class ServicoConclusaoCurso {
     return { ...guardado, directorEnsino: efectivo('directorEnsino'), comandante: efectivo('comandante'), chefeRae: efectivo('chefeRae'), manual: { directorEnsino: guardado.directorEnsino, comandante: guardado.comandante, chefeRae: guardado.chefeRae }, doPessoalEm: doPessoal?.recebidoEm ?? null }
   }
 
+  // quem assina hoje (só o cargo, o nome e o posto): para os documentos e os Excel que se exportam no portal (a pauta
+  // do docente leva o docente e o Chefe da Repartição de Administração Escolar)
+  async assinantes() {
+    const d = await this.documentosAcademicos({ actor: { exigir: () => {} } })
+    const so = (x) => (x?.nome ? { cargo: x.cargo ?? '', nome: x.nome, posto: x.posto ?? '' } : null)
+    return { comandante: so(d.comandante), directorEnsino: so(d.directorEnsino), chefeRae: so(d.chefeRae) }
+  }
+
   async guardarDocumentosAcademicos(ctx, dados) {
     ctx.actor.exigir('academico.gerir')
     const atual = { ...PADRAO_DOCUMENTOS, ...((await this.paginas.ler(CHAVE_DOCUMENTOS)) ?? {}) }

@@ -5,7 +5,7 @@ import { Carregando, Erro } from '../../../componentes/Ui'
 import { NOMES_COMPONENTES, SITUACOES } from '../../../../portal/regraAvaliacao'
 import { exportarPautaExcel } from '../../../../portal/exportarPauta'
 import Documento from './Documento'
-import { decimal, descarregarCsv, docenteDaCadeira, valor } from './csv'
+import { assinantesDaEscola, completarAssinante, decimal, descarregarCsv, docenteDaCadeira, valor } from './csv'
 
 const PERIODOS = { 1: '1.º semestre', 2: '2.º semestre', anual: 'Anual' }
 
@@ -52,7 +52,13 @@ function PautaCadeira() {
     const data = new Date().toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' })
     const r = (rot, f, extra = []) => [C(rot, { fontWeight: 'bold', fontSize: 14, columnSpan: 2 }), null, C(f, { type: 'Formula', format: '0.00', fontWeight: 'bold', fontSize: 14, align: 'left' }), ...extra]
     const fim = n ? [[], r('Média:', `=AVERAGE(${g})`, [C(`Luanda, aos ${data}`, { fontSize: 14, columnSpan: 4, align: 'center' })]), r('Nota mais Alta:', `=MAX(${g})`), r('Nota mais Baixa:', `=MIN(${g})`)] : []
-    await escrever([...topo, [B('Nº'), B('NIP'), B('POSTO'), B('NOME  COMPLETO'), B('RAMOS'), B('DISCIPLINA'), B('NOTAS')], ...corpo, ...fim], { sheet: c.codigo.slice(0, 30) || 'Pauta', columns: [{ width: 6 }, { width: 14 }, { width: 18 }, { width: 50 }, { width: 11 }, { width: 14 }, { width: 10 }] })
+    // as assinaturas com o nome de quem assina: o docente à esquerda, o Chefe da RAE à direita
+    const quem = await assinantesDaEscola()
+    const [doc, rae] = assinaturas.map((x) => completarAssinante(x, quem))
+    const par = (f, extra = {}) => [C(f(doc), { align: 'center', columnSpan: 3, ...extra }), null, null, C(''), C(f(rae), { align: 'center', columnSpan: 3, ...extra }), null, null]
+    const assinam = [[], [], par((x) => (x.cargo || '').toUpperCase(), { fontWeight: 'bold' }), [], par(() => '______________________________'),
+      par((x) => (x.nome || '').toUpperCase(), { fontWeight: 'bold' }), par((x) => (x.posto || '').toUpperCase())]
+    await escrever([...topo, [B('Nº'), B('NIP'), B('POSTO'), B('NOME  COMPLETO'), B('RAMOS'), B('DISCIPLINA'), B('NOTAS')], ...corpo, ...fim, ...assinam], { sheet: c.codigo.slice(0, 30) || 'Pauta', columns: [{ width: 6 }, { width: 14 }, { width: 18 }, { width: 50 }, { width: 11 }, { width: 14 }, { width: 10 }] })
       .toFile(`pauta-${c.codigo}-${c.turma?.nome || ''}.xlsx`.replace(/[^\w.-]+/g, '-'))
   }
   // a mini-pauta (como a do arquivo): uma coluna por prova (TAI, TAG…) e a média da cadeira
@@ -67,7 +73,7 @@ function PautaCadeira() {
   }
   const acoes = <>
     <button type="button" className="btn btn-white" onClick={() => setDetalhada(!detalhada)}><i className="fa fa-columns me-1" />{detalhada ? 'Modelo do arquivo' : esg ? 'Mini-pauta (as provas)' : 'Pauta detalhada (provas e exame)'}</button>
-    <button type="button" className="btn btn-white" onClick={() => (detalhada ? (esg ? excelMini() : exportarPautaExcel(c, p.linhas)) : excelArquivo().catch((e) => setErro(e.message)))}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>
+    <button type="button" className="btn btn-white" onClick={() => (detalhada ? (esg ? excelMini() : exportarPautaExcel(c, p.linhas, { quem: assinantesDaEscola })) : excelArquivo().catch((e) => setErro(e.message)))}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>
   </>
   if (!detalhada) {
     return (

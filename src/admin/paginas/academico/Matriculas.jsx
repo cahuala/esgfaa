@@ -98,7 +98,7 @@ function Matriculas() {
     if (fichas.length) await imprimirFichas(fichas)
     carregar()
   }
-  const exportar = () => descarregarCsv(`matriculas-${ano}`, [[tx('Matrículas do ano lectivo {0}', { 0: ano })], [], ['N.º', 'NIP', 'Posto', 'Nome', 'Turma', 'Estado'], ...vistas.map((m, i) => [i + 1, m.estudante.dados?.nip ?? '', m.estudante.dados?.posto ?? '', m.estudante.nome, m.turma.nome, ESTADOS[m.estado] ?? m.estado])])
+  const exportar = () => descarregarCsv(`matriculas-${ano}`, [[tx('Matrículas do ano lectivo {0}', { 0: ano })], [], ['N.º', 'NIP', 'Posto', 'Nome', 'Turma', 'Estado'], ...vistas.map((m, i) => [i + 1, m.estudante.dados?.nip ?? '', m.estudante.dados?.posto ?? '', m.estudante.nome, m.turma.nome, ESTADOS[m.estado] ?? m.estado])], { assinaturas: ['O Chefe da Repartição de Administração Escolar'] })
   const contar = (estado) => linhas.filter((m) => m.estado === estado).length
 
   return (

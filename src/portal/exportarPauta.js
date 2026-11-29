@@ -1,27 +1,21 @@
 import { NOMES_COMPONENTES, SITUACOES } from './regraAvaliacao'
 import { t as tx } from '../i18n/linguas'
-
-const num = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','))
-const campo = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+import { decimal, descarregarExcel, docenteDaCadeira } from '../utils/excelDocumento'
 
 /*
-  Pauta em CSV para o Excel (separador ";" e vírgula decimal, como no Excel em português),
-  com a MAC, a nota final, a situação e a classificação. linhas: as da pauta (com os valores atuais).
+  A pauta da cadeira em Excel (.xlsx, com o emblema da ESG): a MAC, a nota final, a situação e a classificação, e no
+  fim as assinaturas com o nome de quem assina — o docente da cadeira e o Chefe da Repartição de Administração
+  Escolar (vem do Sistema de Pessoal). Serve o portal (o docente) e o painel (a Administração Escolar).
+  linhas: as da pauta (com os valores actuais); quem: () => Promise<{ chefeRae, … }> (cada um pede-o à sua API).
 */
-export function exportarPautaExcel(cadeira, linhas) {
+export function exportarPautaExcel(cadeira, linhas, { quem } = {}) {
   const cabecalho = [tx('N.º'), tx('Estudante'), tx('Número'), NOMES_COMPONENTES.p1, NOMES_COMPONENTES.p2, 'MAC', NOMES_COMPONENTES.exame, NOMES_COMPONENTES.recurso, tx('Nota final'), tx('Situação'), tx('Classificação')]
   const corpo = linhas.map((l, i) => [
-    i + 1, l.estudante.nome, l.estudante.numero, num(l.p1), num(l.p2), num(l.mac), num(l.exame), num(l.recurso),
-    l.situacao === 'recurso' ? '' : num(l.final), SITUACOES[l.situacao]?.texto || '', l.situacao === 'reprovado' ? '' : l.classificacao || '',
+    i + 1, l.estudante.nome, l.estudante.numero, decimal(l.p1), decimal(l.p2), decimal(l.mac), decimal(l.exame), decimal(l.recurso),
+    l.situacao === 'recurso' ? '' : decimal(l.final), SITUACOES[l.situacao]?.texto || '', l.situacao === 'reprovado' ? '' : l.classificacao || '',
   ])
-  const titulo = [[tx('Pauta — {0} {1}', { 0: cadeira.codigo, 1: cadeira.nome })], [cadeira.turma?.nome || ''], []]
-  const csv = [...titulo, cabecalho, ...corpo].map((r) => r.map(campo).join(';')).join('\r\n')
-  const url = URL.createObjectURL(new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = tx('Pauta {0} {1}.csv', { 0: cadeira.codigo, 1: (cadeira.turma?.nome || '').replace(/[\\/:*?"<>|]/g, '') })
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+  const titulo = [['ESCOLA SUPERIOR DE GUERRA'], ['DIRECÇÃO DE ENSINO'], [tx('Pauta — {0} {1}', { 0: cadeira.codigo, 1: cadeira.nome }).toUpperCase()], [(cadeira.turma?.nome || '').toUpperCase()], []]
+  const nome = tx('Pauta {0} {1}', { 0: cadeira.codigo, 1: cadeira.turma?.nome || '' })
+  return descarregarExcel(nome, [...titulo, cabecalho, ...corpo], { quem, assinaturas: [docenteDaCadeira(cadeira), 'O Chefe da Repartição de Administração Escolar'] })
+    .catch((e) => window.alert(tx('Não foi possível criar o Excel: {0}', { 0: e.message })))
 }

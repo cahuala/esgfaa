@@ -193,7 +193,7 @@ function Evolucao() {
     ['ESCOLA SUPERIOR DE GUERRA'], [`INDICADORES AO LONGO DOS ANOS — ${VISTAS[v].toUpperCase()}`], [],
     ['Nº', docentes ? 'Docente' : 'Nome', ...e.anos.flatMap((a) => (docentes ? [`${a} horas`, `${a} cadeiras`] : [`${a} discentes`, `${a} % aproveitamento`, `${a} média`]))],
     ...linhas.map((x, i) => [i + 1, x.nome, ...e.anos.flatMap((a) => { const y = x.porAno[a]; return docentes ? [y?.horas ?? '', y?.cadeiras ?? ''] : [y?.discentes ?? '', y?.taxa === null || y?.taxa === undefined ? '' : String(y.taxa).replace('.', ','), y?.media === null || y?.media === undefined ? '' : String(y.media.toFixed(2)).replace('.', ',')] })]),
-  ])
+  ], { assinaturas: ['O Director de Ensino'] })
   return (
     <Painel titulo={VISTAS[v]} corpo={false} acoes={<button type="button" className="btn btn-sm btn-white" onClick={exportar}><i className="fa fa-file-excel me-1 text-success" />{tx('Exportar Excel')}</button>}>
       <div className="d-flex flex-wrap gap-2 p-2 border-bottom">
