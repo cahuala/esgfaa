@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { useSessao } from '../sessaoContexto'
 import { COLECOES, NOMES_ACOES } from '../esquemas'
 import { Carregando, Erro, Painel as Caixa } from '../componentes/Ui'
 import { dataHora } from '../formatar'
 import PainelPapel from './PainelPapel'
+import { CartaoNumero } from '../componentes/PainelCartoes'
 import { nomeDoSistema } from '../sistema'
 import { t as tx, localAtual } from '../../i18n/linguas'
 
@@ -23,14 +24,16 @@ function serie14(linhas = []) {
 }
 
 // gráfico de barras simples (sem bibliotecas)
-function Grafico({ series }) {
+function Grafico({ series, aoClicar }) {
   const max = Math.max(1, ...series.flatMap((s) => s.dados.map((d) => d.n)))
   const dias = series[0].dados
   return (
     <div>
       <div className="grafico-barras">
         {dias.map((d, i) => (
-          <div key={d.dia} className="grafico-coluna" title={d.dia}>
+          <div key={d.dia} className="grafico-coluna" title={`${d.dia} — ${series.map((s) => `${s.nome}: ${s.dados[i].n}`).join(', ')}`}
+            role={aoClicar ? 'button' : undefined} tabIndex={aoClicar ? 0 : undefined}
+            onClick={aoClicar ? () => aoClicar(d.dia) : undefined} onKeyDown={aoClicar ? (e) => { if (e.key === 'Enter') aoClicar(d.dia) } : undefined}>
             <div className="grafico-pilha">
               {series.map((s) => (
                 <div
@@ -76,6 +79,7 @@ const ATALHOS = [
 
 function Painel() {
   const { utilizador, pode } = useSessao()
+  const navegar = useNavigate()
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState('')
 
@@ -122,20 +126,7 @@ function Painel() {
       {dados && (
         <>
           <div className="row">
-            {widgets.map((w) => (
-              <div key={w.titulo} className="col-xl-3 col-md-6">
-                <div className={`widget widget-stats ${w.cor}`}>
-                  <div className="stats-icon"><i className={`fa ${w.icone}`} /></div>
-                  <div className="stats-info">
-                    <h4>{w.titulo}</h4>
-                    <p>{w.valor.toLocaleString(localAtual())}</p>
-                  </div>
-                  <div className="stats-link">
-                    <Link to={w.para}>{w.extra} <i className="fa fa-arrow-alt-circle-right" /></Link>
-                  </div>
-                </div>
-              </div>
-            ))}
+            {widgets.map((w) => <CartaoNumero key={w.titulo} {...w} />)}
           </div>
 
           <div className="row">
@@ -157,7 +148,7 @@ function Painel() {
 
               {series.length > 0 && (
                 <Caixa titulo={tx('Últimos 14 dias')} acoes={v && <Link to="/estatisticas" className="btn btn-xs btn-default">{tx('Estatísticas')}</Link>}>
-                  <Grafico series={series} />
+                  <Grafico series={series} aoClicar={v ? () => navegar('/estatisticas') : pode('comentarios.ver') ? () => navegar('/comentarios') : undefined} />
                 </Caixa>
               )}
 
