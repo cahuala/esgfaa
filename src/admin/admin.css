@@ -950,3 +950,6 @@ fieldset:disabled .bloco-topo .btn-group {
   .esg-pesquisa-lista { position: fixed; left: 8px; right: 8px; width: auto; top: 56px; }
 }
 @media (max-width: 575px) { .esg-pesquisa { display: none; } }
+
+/* grupos do menu (submenus como no Color Admin): o cabeçalho é um botão, por isso a seta roda aqui quando abre */
+.app-sidebar .menu .has-sub.expand > button.menu-link .menu-caret::before { opacity: 1; transform: rotate(90deg); }

@@ -31,6 +31,39 @@ function ItemMenu({ para, icone, texto, fim, contador = 0 }) {
   )
 }
 
+// um grupo do menu, como no Color Admin («has-sub»): abre e fecha ao clicar e fica aberto quando se está numa das
+// suas páginas; mostra a soma dos contadores. itens: [{ para, icone, texto, fim, contador, ver, itens }] (os que
+// têm ver === false não aparecem; um item com «itens» é um subgrupo). Sem itens visíveis, o grupo não aparece.
+const dentro = (pathname, i) => (i.itens ? i.itens.some((x) => dentro(pathname, x)) : i.fim ? pathname === i.para : pathname === i.para || pathname.startsWith(`${i.para}/`))
+const visiveis = (itens) => itens.filter((i) => i.ver !== false && (!i.itens || visiveis(i.itens).length))
+const somaContadores = (itens) => itens.reduce((s, i) => s + (i.itens ? somaContadores(visiveis(i.itens)) : i.contador || 0), 0)
+function GrupoMenu({ icone, texto, itens, aoAbrir }) {
+  const { pathname } = useLocation()
+  const lista = visiveis(itens)
+  const ativo = lista.some((i) => dentro(pathname, i))
+  const [aberto, setAberto] = useState(ativo)
+  const [vistoEm, setVistoEm] = useState(pathname)
+  // ao chegar a uma página do grupo (por um atalho ou pela pesquisa), o grupo abre-se
+  if (vistoEm !== pathname) { setVistoEm(pathname); if (ativo && !aberto) setAberto(true) }
+  if (!lista.length) return null
+  const total = somaContadores(lista)
+  return (
+    <div className={`menu-item has-sub ${aberto ? 'expand' : ''} ${ativo ? 'active' : ''}`}>
+      <button type="button" className="menu-link w-100 border-0 bg-transparent text-start" aria-expanded={aberto} onClick={() => { setAberto(!aberto); aoAbrir?.() }}>
+        {icone && <div className="menu-icon"><i className={`fa ${icone}`} /></div>}
+        <div className="menu-text">{texto}</div>
+        {total > 0 && !aberto && <div className="menu-badge"><span className="badge bg-danger">{total}</span></div>}
+        <div className="menu-caret" />
+      </button>
+      <div className="menu-submenu" style={{ display: aberto ? 'block' : 'none' }}>
+        {lista.map((i) => (i.itens
+          ? <GrupoMenu key={i.texto} texto={i.texto} itens={i.itens} />
+          : <ItemMenu key={i.para + i.texto} para={i.para} icone={i.icone} texto={i.texto} fim={i.fim} contador={i.contador} />))}
+      </div>
+    </div>
+  )
+}
+
 // o ano lectivo em que se está a trabalhar (todas as páginas da Administração Escolar seguem-no)
 // o ano lectivo com que se trabalha (da conta; por omissão o actual): escolhe-se aqui, no menu, qualquer um dos anos
 // configurados; fica guardado na conta (vale em qualquer computador) e todas as páginas o seguem
@@ -148,7 +181,8 @@ function Layout({ children }) {
   useEffect(() => ouvirTempoReal(`${API_URL}/api/admin/eventos`, () => comSessao(), () => {
     for (const e of ['esg-contactos', 'esg-pendentes', 'esg-publicacoes', 'esg-comentarios', 'esg-tempo-real']) window.dispatchEvent(new Event(e))
   }), [])
-  const [paginasAberto, setPaginasAberto] = useState(pathname.startsWith('/paginas'))
+  // com o menu minimizado, abrir um grupo volta a mostrar o menu inteiro (os submenus não cabem na barra estreita)
+  const abrirMenu = () => { if (minimizado) setMinimizado(false) }
 
 
   return (
@@ -234,80 +268,76 @@ function Layout({ children }) {
             {aprova && pode('atividades.ver') && <ItemMenu para="/acontecimentos" icone="fa-bell" texto={tx('Acontecimentos importantes')} />}
             {pode('estatisticas.ver') && <ItemMenu para="/estatisticas" icone="fa-chart-line" texto={tx('Estatísticas')} />}
 
-            {(pode('paginas.ver') || Object.keys(COLECOES).some((chave) => chave !== 'publicidade' && pode(`${chave}.ver`))) && <div className="menu-header">{tx('Conteúdos')}</div>}
-            {Object.entries(COLECOES).filter(([chave]) => chave !== 'publicidade' && pode(`${chave}.ver`)).map(([chave, c]) => (
-              <ItemMenu key={chave} para={`/colecao/${chave}`} icone={c.icone} texto={c.titulo} />
-            ))}
-
-            {pode('paginas.ver') && (
-            <div className={`menu-item has-sub ${paginasAberto ? 'expand' : ''} ${pathname.startsWith('/paginas') ? 'active' : ''}`}>
-              <button type="button" className="menu-link w-100 border-0 bg-transparent text-start" onClick={() => setPaginasAberto(!paginasAberto)}>
-                <div className="menu-icon"><i className="fa fa-file-alt" /></div>
-                <div className="menu-text">{tx('Páginas do site')}</div>
-                <div className="menu-caret" />
-              </button>
-              <div className="menu-submenu" style={{ display: paginasAberto ? 'block' : 'none' }}>
-                {Object.entries(PAGINAS).map(([chave, p]) => (
-                  <div key={chave} className={`menu-item ${pathname === `/paginas/${chave}` ? 'active' : ''}`}>
-                    <NavLink to={`/paginas/${chave}`} className="menu-link">
-                      <div className="menu-text">{p.titulo}</div>
-                    </NavLink>
-                  </div>
-                ))}
-              </div>
-            </div>
-            )}
-            {pode('paginas.editar') && <ItemMenu para="/traducoes-dados" icone="fa-language" texto={tx('Traduções dos dados')} />}
-
-            {pode('biblioteca.ver') && <div className="menu-header">{tx('Biblioteca')}</div>}
-            {pode('biblioteca.ver') && <ItemMenu para="/biblioteca" icone="fa-book" texto={tx('Catálogo')} fim />}
-            {pode('biblioteca.ver') && <ItemMenu para="/biblioteca/emprestimos" icone="fa-hand-holding" texto={tx('Empréstimos')} />}
-
-            {pode('pessoal.ver') && <div className="menu-header">{tx('Pessoal e Quadros')}</div>}
-            {pode('pessoal.ver') && <ItemMenu para="/pessoal/registo" icone="fa-id-card" texto={tx('Estudantes e docentes')} />}
-
-            {/* o dia-a-dia da Administração Escolar: o ano lectivo, as turmas, as pautas, os documentos e as fichas */}
-            {pode('academico.ver') && <div className="menu-header">{tx('Administração Escolar')}</div>}
+            {/* o dia-a-dia da Administração Escolar: o ano lectivo e, em grupos, as turmas, as notas, os documentos */}
+            {(pode('academico.ver') || pode('pessoal.ver')) && <div className="menu-header">{tx('Administração Escolar')}</div>}
             {(pode('academico.ver') || pode('pessoal.ver')) && <SeletorAnoTrabalho />}
-            {pode('academico.ver') && !pode('pessoal.ver') && <ItemMenu para="/pessoal/registo" icone="fa-id-card" texto={tx('Fichas dos estudantes e docentes')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/turmas" icone="fa-users" texto={tx('Turmas')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/matriculas" icone="fa-user-plus" texto={tx('Matrículas')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/alocacao" icone="fa-chalkboard-teacher" texto={tx('Docentes nas cadeiras')} />}
-            {pode('academico.notas') && <ItemMenu para="/academico/lancar-notas" icone="fa-pen" texto={tx('Lançar notas')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/pautas" icone="fa-table" texto={tx('Pautas (por curso e cadeira)')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/documentos" icone="fa-print" texto={tx('Documentos')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/pedidos" icone="fa-file-signature" texto={tx('Pedidos de documentos')} contador={pode('academico.gerir') ? pendentes.pedidosDocumentos ?? 0 : 0} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/alteracoes-notas" icone="fa-user-shield" texto={tx('Alterações de notas')} contador={pode('academico.homologar') ? pendentes.alteracoesPendentes : 0} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/provas-escritas" icone="fa-print" texto={tx('Provas para imprimir')} contador={pode('academico.gerir') ? pendentes.provasPorImprimir : 0} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/calendario" icone="fa-calendar-alt" texto={tx('Calendário académico')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/avisos" icone="fa-bullhorn" texto={tx('Avisos do portal')} />}
+            {pode('pessoal.ver') && <ItemMenu para="/pessoal/registo" icone="fa-id-card" texto={tx('Estudantes e docentes')} />}
+            <GrupoMenu icone="fa-users" texto={tx('Turmas e matrículas')} aoAbrir={abrirMenu} itens={[
+              { para: '/pessoal/registo', icone: 'fa-id-card', texto: tx('Fichas dos estudantes e docentes'), ver: pode('academico.ver') && !pode('pessoal.ver') },
+              { para: '/academico/turmas', icone: 'fa-users', texto: tx('Turmas'), ver: pode('academico.ver') },
+              { para: '/academico/matriculas', icone: 'fa-user-plus', texto: tx('Matrículas'), ver: pode('academico.ver') },
+              { para: '/academico/alocacao', icone: 'fa-chalkboard-teacher', texto: tx('Docentes nas cadeiras'), ver: pode('academico.ver') },
+            ]} />
+            <GrupoMenu icone="fa-table" texto={tx('Notas e pautas')} aoAbrir={abrirMenu} itens={[
+              { para: '/academico/lancar-notas', icone: 'fa-pen', texto: tx('Lançar notas'), ver: pode('academico.notas') },
+              { para: '/academico/pautas', icone: 'fa-table', texto: tx('Pautas'), ver: pode('academico.ver') },
+              { para: '/academico/alteracoes-notas', icone: 'fa-user-shield', texto: tx('Alterações de notas'), ver: pode('academico.ver'), contador: pode('academico.homologar') ? pendentes.alteracoesPendentes : 0 },
+              { para: '/academico/provas-escritas', icone: 'fa-print', texto: tx('Provas para imprimir'), ver: pode('academico.ver'), contador: pode('academico.gerir') ? pendentes.provasPorImprimir : 0 },
+            ]} />
+            <GrupoMenu icone="fa-print" texto={tx('Documentos')} aoAbrir={abrirMenu} itens={[
+              { para: '/academico/documentos', icone: 'fa-print', texto: tx('Emitir documentos'), ver: pode('academico.ver') },
+              { para: '/academico/pedidos', icone: 'fa-file-signature', texto: tx('Pedidos de documentos'), ver: pode('academico.ver'), contador: pode('academico.gerir') ? pendentes.pedidosDocumentos ?? 0 : 0 },
+            ]} />
+            <GrupoMenu icone="fa-calendar-alt" texto={tx('Calendário e avisos')} aoAbrir={abrirMenu} itens={[
+              { para: '/academico/calendario', icone: 'fa-calendar-alt', texto: tx('Calendário académico'), ver: pode('academico.ver') },
+              { para: '/academico/avisos', icone: 'fa-bullhorn', texto: tx('Avisos do portal'), ver: pode('academico.ver') },
+            ]} />
+            <GrupoMenu icone="fa-chart-pie" texto={tx('Acompanhamento')} aoAbrir={abrirMenu} itens={[
+              { para: '/academico/indicadores', icone: 'fa-chart-pie', texto: tx('Indicadores académicos'), ver: pode('academico.ver') },
+              { para: '/academico/antigos-alunos', icone: 'fa-user-graduate', texto: tx('Antigos alunos'), ver: pode('academico.ver') },
+              { para: '/academico/satisfacao', icone: 'fa-poll', texto: tx('Inquéritos de satisfação'), ver: pode('academico.ver') },
+              { para: '/integridade', icone: 'fa-fingerprint', texto: tx('Integridade académica'), ver: pode('integridade.ver') },
+            ]} />
+            {/* o que se configura poucas vezes (e as ferramentas da instalação e do arquivo) */}
+            <GrupoMenu icone="fa-cogs" texto={tx('Configuração do ensino')} aoAbrir={abrirMenu} itens={[
+              { para: '/academico/anos-letivos', icone: 'fa-calendar-check', texto: tx('Anos lectivos e semestres'), ver: pode('academico.ver') },
+              { para: '/academico/estrutura', icone: 'fa-sitemap', texto: tx('Cursos e departamentos'), ver: pode('academico.ver') },
+              { para: '/academico/docentes', icone: 'fa-user-check', texto: tx('Verificar docentes'), ver: pode('academico.ver'), contador: pode('academico.homologar') ? pendentes.docentesPorVerificar : 0 },
+              { texto: tx('Arquivo e instalação'), ver: pode('academico.ver'), itens: [
+                { para: '/academico/arquivo', icone: 'fa-box-archive', texto: tx('Carregar arquivo e turmas'), ver: pode('academico.gerir') },
+                { para: '/academico/docentes-horarios', icone: 'fa-user-tag', texto: tx('Docentes dos horários antigos'), ver: pode('academico.ver') },
+                { para: '/academico/lti', icone: 'fa-plug', texto: tx('Ferramentas externas'), ver: pode('academico.ver') },
+              ] },
+            ]} />
 
-            {/* o que se configura poucas vezes */}
-            {pode('academico.ver') && <div className="menu-header">{tx('Configuração do ensino')}</div>}
-            {pode('academico.ver') && <ItemMenu para="/academico/anos-letivos" icone="fa-calendar-check" texto={tx('Anos lectivos e semestres')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/estrutura" icone="fa-sitemap" texto={tx('Cursos e departamentos')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/docentes" icone="fa-user-check" texto={tx('Docentes (verificação)')} contador={pode('academico.homologar') ? pendentes.docentesPorVerificar : 0} />}
-            {pode('academico.gerir') && <ItemMenu para="/academico/arquivo" icone="fa-box-archive" texto={tx('Carregar o arquivo e as turmas do ano')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/docentes-horarios" icone="fa-user-tag" texto={tx('Docentes dos horários do arquivo')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/indicadores" icone="fa-chart-pie" texto={tx('Indicadores académicos')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/antigos-alunos" icone="fa-user-graduate" texto={tx('Antigos alunos')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/satisfacao" icone="fa-poll" texto={tx('Inquéritos de satisfação')} />}
-            {pode('integridade.ver') && <ItemMenu para="/integridade" icone="fa-fingerprint" texto={tx('Integridade académica')} />}
-            {pode('academico.ver') && <ItemMenu para="/academico/lti" icone="fa-plug" texto={tx('Ferramentas externas (LTI)')} />}
+            {(pode('paginas.ver') || pode('biblioteca.ver') || verContactos || pode('comentarios.ver') || pode('publicidade.ver') || Object.keys(COLECOES).some((chave) => pode(`${chave}.ver`))) && <div className="menu-header">{tx('Site e biblioteca')}</div>}
+            <GrupoMenu icone="fa-newspaper" texto={tx('Conteúdos do site')} aoAbrir={abrirMenu} itens={[
+              ...Object.entries(COLECOES).filter(([chave]) => chave !== 'publicidade').map(([chave, c]) => ({ para: `/colecao/${chave}`, icone: c.icone, texto: c.titulo, ver: pode(`${chave}.ver`) })),
+              { texto: tx('Páginas do site'), ver: pode('paginas.ver'), itens: Object.entries(PAGINAS).map(([chave, p]) => ({ para: `/paginas/${chave}`, texto: p.titulo, fim: true })) },
+              { para: '/traducoes-dados', icone: 'fa-language', texto: tx('Traduções dos dados'), ver: pode('paginas.editar') },
+            ]} />
+            <GrupoMenu icone="fa-comments" texto={tx('Interação e publicidade')} aoAbrir={abrirMenu} itens={[
+              { para: '/mensagens-site', icone: 'fa-envelope-open-text', texto: tx('Mensagens do site'), ver: verContactos, contador: contactosNovos },
+              { para: '/comentarios', icone: 'fa-comments', texto: tx('Comentários'), ver: pode('comentarios.ver'), contador: comentariosPorRever },
+              { para: '/colecao/publicidade', icone: 'fa-bullhorn', texto: tx('Publicidade'), ver: pode('publicidade.ver') },
+            ]} />
+            <GrupoMenu icone="fa-book" texto={tx('Biblioteca')} aoAbrir={abrirMenu} itens={[
+              { para: '/biblioteca', icone: 'fa-book', texto: tx('Catálogo'), fim: true, ver: pode('biblioteca.ver') },
+              { para: '/biblioteca/emprestimos', icone: 'fa-hand-holding', texto: tx('Empréstimos'), ver: pode('biblioteca.ver') },
+            ]} />
 
-            {(pode('comentarios.ver') || pode('publicidade.ver') || verContactos) && <div className="menu-header">{tx('Interação e publicidade')}</div>}
-            {verContactos && <ItemMenu para="/mensagens-site" icone="fa-envelope-open-text" texto={tx('Mensagens do site')} contador={contactosNovos} />}
-            {pode('comentarios.ver') && <ItemMenu para="/comentarios" icone="fa-comments" texto={tx('Comentários')} contador={comentariosPorRever} />}
-            {pode('publicidade.ver') && <ItemMenu para="/colecao/publicidade" icone="fa-bullhorn" texto={tx('Publicidade')} />}
-
-            {(pode('utilizadores.ver') || pode('papeis.ver') || pode('atividades.ver') || pode('seguranca.ver')) && <div className="menu-header">{tx('Segurança')}</div>}
-            {pode('seguranca.ver') && <ItemMenu para="/monitorizacao" icone="fa-heart-pulse" texto={tx('Cibersegurança e monitorização (todos os sistemas)')} />}
-            {pode('seguranca.ver') && <ItemMenu para="/seguranca" icone="fa-user-shield" texto={tx('Centro de segurança')} />}
-            {pode('utilizadores.ver') && <ItemMenu para="/utilizadores" icone="fa-users-cog" texto={tx('Utilizadores')} />}
-            {(pode('papeis.ver') || pode('papeis.gerir')) && <ItemMenu para="/papeis" icone="fa-user-shield" texto={tx('Papéis e permissões')} />}
-            {pode('atividades.ver') && <ItemMenu para="/atividades" icone="fa-shield-alt" texto={tx('Registo de actividades')} />}
-            {!aprova && pode('atividades.ver') && <ItemMenu para="/acontecimentos" icone="fa-bell" texto={tx('Acontecimentos importantes')} />}
-            {pode('atividades.ver') && <ItemMenu para="/privacidade" icone="fa-user-lock" texto={tx('Pedidos sobre dados pessoais')} />}
+            {(pode('utilizadores.ver') || pode('papeis.ver') || pode('papeis.gerir') || pode('atividades.ver') || pode('seguranca.ver')) && <div className="menu-header">{tx('Administração do sistema')}</div>}
+            <GrupoMenu icone="fa-users-cog" texto={tx('Utilizadores e permissões')} aoAbrir={abrirMenu} itens={[
+              { para: '/utilizadores', icone: 'fa-users-cog', texto: tx('Utilizadores'), ver: pode('utilizadores.ver') },
+              { para: '/papeis', icone: 'fa-user-shield', texto: tx('Papéis e permissões'), ver: pode('papeis.ver') || pode('papeis.gerir') },
+            ]} />
+            <GrupoMenu icone="fa-shield-alt" texto={tx('Segurança')} aoAbrir={abrirMenu} itens={[
+              { para: '/monitorizacao', icone: 'fa-heart-pulse', texto: tx('Monitorização'), ver: pode('seguranca.ver') },
+              { para: '/seguranca', icone: 'fa-user-shield', texto: tx('Centro de segurança'), ver: pode('seguranca.ver') },
+              { para: '/atividades', icone: 'fa-shield-alt', texto: tx('Registo de actividades'), ver: pode('atividades.ver') },
+              { para: '/acontecimentos', icone: 'fa-bell', texto: tx('Acontecimentos importantes'), ver: !aprova && pode('atividades.ver') },
+              { para: '/privacidade', icone: 'fa-user-lock', texto: tx('Pedidos sobre dados pessoais'), ver: pode('atividades.ver') },
+            ]} />
 
             <div className="menu-divider" />
             <div className="menu-item d-flex">

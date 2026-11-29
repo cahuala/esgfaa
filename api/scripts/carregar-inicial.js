@@ -35,7 +35,7 @@ export async function carregarInicial(contentor, pasta) {
         const g = await contentor.servicos.administracaoEscolar.docentesHorarios.guardar(ctx, { linhas: j.linhas ?? [] })
         // os anos anteriores sem dúvida ficam logo; o resto espera pela Repartição
         const sd = await contentor.servicos.administracaoEscolar.docentesHorarios.confirmarSemDuvida(ctx)
-        linhas.push(`${f}: ${g.linhas} linha(s) dos horários guardadas; ${sd.feitas} docente(s) sem dúvida ficaram nas cadeiras dos anos anteriores — os outros confirma-os a Repartição em «Docentes dos horários do arquivo».`, '')
+        linhas.push(`${f}: ${g.linhas} linha(s) dos horários guardadas; ${sd.feitas} docente(s) sem dúvida ficaram nas cadeiras dos anos anteriores — os outros confirma-os a Repartição em «Configuração do ensino › Arquivo e instalação › Docentes dos horários antigos».`, '')
         continue
       }
       // quem assina (dos documentos assinados do arquivo), escrito à mão só onde ainda não há nome: o do Pessoal
