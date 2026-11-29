@@ -230,4 +230,59 @@ export class ServicoPlanosCurso {
     await this.auditoria.registar(ctx, { acao: 'carregar_programas', colecao: 'cadeiras', alvoTitulo: `${resultado.preenchidas} programa(s) dos planos de curso`, detalhes: { jaTinham: resultado.jaTinham, semCadeira: resultado.semCadeira.length } })
     return resultado
   }
+
+  /*
+    As cadeiras do arquivo não têm horas nem créditos (os documentos da época não os trazem): ficam com os do plano
+    mais recente do mesmo curso (o mesmo ano curricular) que os tem — a cadeira com o mesmo código ou nome, o TII com o
+    TII/TFC, ou a única cujas palavras estão todas no nome da outra (e que nenhuma outra cadeira da turma reclama).
+    Só nas que não têm horas nem créditos; a descrição (vazia) diz de onde vieram. As que não têm par ficam como estão.
+  */
+  async horasDoPlanoActual(ctx) {
+    ctx.actor.exigir('academico.gerir')
+    const sem = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+    const pal = (v) => new Set(sem(v).split(' ').filter((w) => w.length > 3))
+    const turmas = await this.academico.listarTurmas()
+    const cadeirasDe = new Map()
+    const daTurma = async (id) => {
+      if (!cadeirasDe.has(id)) cadeirasDe.set(id, await this.academico.cadeirasDasTurmas([id]))
+      return cadeirasDe.get(id)
+    }
+    const temHoras = (c) => c.creditos > 0 || c.horasContacto > 0
+    const resultado = { preenchidas: 0, semPar: [] }
+    for (const t of turmas) {
+      const faltam = (await daTurma(t.id)).filter((c) => !temHoras(c))
+      if (!faltam.length) continue
+      // a turma mais recente do mesmo curso (e ano curricular) com as horas no plano
+      let ref = null
+      for (const r of turmas.filter((x) => x.curso === t.curso && x.anoLetivo > t.anoLetivo && (x.anoCurricular ?? 1) === (t.anoCurricular ?? 1)).sort((a, b) => b.anoLetivo.localeCompare(a.anoLetivo))) {
+        if ((await daTurma(r.id)).some(temHoras)) { ref = r; break }
+      }
+      if (!ref) continue
+      const modelo = (await daTurma(ref.id)).filter(temHoras)
+      const par = new Map()
+      for (const c of faltam) {
+        let m = modelo.find((y) => y.codigo === c.codigo || sem(y.nome) === sem(c.nome)) ?? (c.tii ? modelo.find((y) => y.tii) : null)
+        if (!m) {
+          const pc = pal(c.nome)
+          const todas = modelo.filter((y) => { const py = pal(y.nome); return pc.size && py.size && ([...pc].every((w) => py.has(w)) || [...py].every((w) => pc.has(w))) })
+          if (todas.length === 1) m = todas[0]
+        }
+        if (m) par.set(c, m)
+      }
+      // a mesma cadeira do plano para duas da turma não dá (as horas contavam duas vezes)
+      const usadas = [...par.values()].reduce((n, m) => n.set(m.id, (n.get(m.id) ?? 0) + 1), new Map())
+      for (const c of faltam) {
+        const m = par.get(c)
+        if (!m || usadas.get(m.id) > 1) { resultado.semPar.push(`${t.anoLetivo} ${t.nome}: ${c.codigo} ${c.nome}`); continue }
+        const nota = `Horas e créditos do plano de curso ${ref.anoLetivo} (${m.codigo} ${m.nome}): o plano de ${t.anoLetivo} não os tinha.`
+        await this.academico.atualizarCadeira(c.id, {
+          creditos: m.creditos, horasContacto: m.horasContacto, horasNaoContacto: m.horasNaoContacto, horas: m.horas || m.horasContacto + m.horasNaoContacto,
+          ...(String(c.descricao ?? '').trim() ? {} : { descricao: nota }),
+        })
+        resultado.preenchidas++
+      }
+    }
+    if (resultado.preenchidas) await this.auditoria.registar(ctx, { acao: 'horas_do_plano_actual', colecao: 'cadeiras', alvoTitulo: `${resultado.preenchidas} cadeira(s) do arquivo com as horas do plano actual`, detalhes: { semPar: resultado.semPar.length } })
+    return resultado
+  }
 }

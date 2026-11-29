@@ -153,5 +153,25 @@ describe('plano de curso da ESG: TAI/TAG, recuperação, blocos e nota final (32
     assert.match(f.body.erro, /fechado/)
     await amb.contentor.prisma.anoLetivo.update({ where: { id: '2026/2027' }, data: { fechado: false } })
   })
+
+  it('as cadeiras do arquivo sem horas ficam com as do plano actual do mesmo curso (só as que têm par)', async () => {
+    const p = amb.contentor.prisma
+    const velha = await p.turma.create({ data: { curso: 'curso-superior-de-comando-e-direccao', anoLetivo: '2024/2025', nome: '30.º CSCD' } })
+    const mk = (codigo, nome, extra = {}) => p.unidadeCurricular.create({ data: { turmaId: velha.id, codigo, nome, ...extra } })
+    const al = await mk('ALOG', 'Apoio Logístico')
+    const tii = await mk('TFC', 'Trabalho de Fim de Curso', { tii: true })
+    const sem = await mk('TEM', 'Técnica de Estado-Maior')
+    const ja = await mk('CONF', 'Conflitualidade', { creditos: 9, horasContacto: 1 })
+    const ctx = { actor: { pode: () => true, exigir: () => {} } }
+    const r = await amb.contentor.servicos.administracaoEscolar.planosCurso.horasDoPlanoActual(ctx)
+    const ler = (u) => p.unidadeCurricular.findUnique({ where: { id: u.id } })
+    const [a, t, s, j] = await Promise.all([al, tii, sem, ja].map(ler))
+    assert.deepEqual([a.creditos, a.horasContacto + a.horasNaoContacto], [3, 45])
+    assert.match(a.descricao, /plano de curso 2027\/2028 .*o plano de 2024\/2025 não os tinha/) // o mais recente com horas
+    assert.ok(t.creditos > 0)
+    assert.equal(s.creditos, 0)
+    assert.ok(r.semPar.some((x) => /TEM/.test(x)))
+    assert.equal(j.creditos, 9) // já tinha: fica
+  })
 })
 

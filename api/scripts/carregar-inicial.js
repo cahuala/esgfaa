@@ -6,6 +6,7 @@
     - gestao-pautas*.json    as pautas assinadas do arquivo (as notas, a média final e a classificação), com as contas
                              dos discentes que o Pessoal ainda não enviou (activas, para verem as notas);
     - programas-*.json       os programas das cadeiras (objectivos e plano das sessões), dos planos de curso.
+  No fim, as cadeiras do arquivo sem horas nem créditos ficam com os do plano actual do mesmo curso.
   O que já está no sistema não muda; os anos fechados ficam de fora.
     node --env-file=<config> scripts/carregar-inicial.js <pasta com os ficheiros> [relatorio.txt]
 */
@@ -74,6 +75,13 @@ export async function carregarInicial(contentor, pasta) {
       linhas.push(`${f}: ERRO — ${e.message}`)
     }
     linhas.push('')
+  }
+  // as cadeiras do arquivo sem horas nem créditos ficam com os do plano actual do mesmo curso
+  try {
+    const h = await contentor.servicos.administracaoEscolar.planosCurso.horasDoPlanoActual(ctx)
+    if (h.preenchidas || h.semPar.length) linhas.push(`Horas e créditos do plano actual em ${h.preenchidas} cadeira(s) do arquivo (os planos da época não os tinham).`, ...(h.semPar.length ? ['   Sem cadeira correspondente no plano actual (ficam sem horas):', ...h.semPar.map((x) => `   - ${x}`)] : []), '')
+  } catch (e) {
+    linhas.push(`Horas do plano actual: ERRO — ${e.message}`, '')
   }
   // no fim: os anos lectivos anteriores ao actual ficam fechados (só consulta e impressão)
   const fechados = await contentor.servicos.administracaoEscolar.anosLetivos.fecharAnteriores().catch(() => [])
