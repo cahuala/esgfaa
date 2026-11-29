@@ -94,9 +94,13 @@ export function rotasPublicas({ servicos, config, cache }) {
   const ag = servicos.biblioteca.agendamentos
   r.get('/biblioteca/desafio', limitar(L.contacto), robo.desafio)
   r.get('/biblioteca/espaco', async (req, res) => res.json(await servicos.biblioteca.leitura.espacoPortal()))
+  // o catálogo público (só as obras autorizadas pelo Comandante; sem quem as tem) e o calendário do mês
+  r.get('/biblioteca/catalogo', validar({ query: z.object({ q: z.string().max(200).default(''), classe: z.string().max(10).default(''), tipo: z.string().max(20).default(''), idioma: z.string().max(10).default(''), decada: z.string().max(4).default(''), disponivel: z.enum(['1', '0', '']).default('').transform((v) => v === '1'), ordem: z.enum(['titulo', 'autor', 'ano', 'novidades']).default('titulo'), pagina: z.coerce.number().int().min(1).max(10_000).default(1) }) }), async (req, res) => res.json(await servicos.biblioteca.catalogo.catalogoPublico(req.dados.query)))
+  r.get('/biblioteca/catalogo/:id', validar({ params: z.object({ id: E.idNumerico }) }), async (req, res) => res.json(await servicos.biblioteca.catalogo.obraPublica(req.dados.params.id)))
+  r.get('/biblioteca/mes', validar({ query: z.object({ mes: z.string().max(7) }) }), async (req, res) => res.json(await ag.mes(req.dados.query.mes)))
   r.get('/biblioteca/disponibilidade', validar({ query: z.object({ data: z.string().max(10) }) }), async (req, res) => res.json(await ag.disponibilidade(req.dados.query.data)))
   r.post('/biblioteca/agendamentos', limitar(L.agendamento, { mensagem: 'Já fez vários pedidos. Aguarde um pouco ou contacte a biblioteca.' }), robo.exigir,
-    validar({ body: z.object({ nome: z.string().max(200), documento: z.string().max(60), instituicao: z.string().max(200).optional(), email: z.string().max(200).optional(), contacto: z.string().max(40), data: z.string().max(10), hora: z.string().max(5), pessoas: z.coerce.number().int(), motivo: z.string().max(600), website: z.string().max(200).optional(), prova: z.any().optional() }) }),
+    validar({ body: z.object({ nome: z.string().max(200), documento: z.string().max(60), instituicao: z.string().max(200).optional(), email: z.string().max(200).optional(), contacto: z.string().max(40), data: z.string().max(10), hora: z.string().max(5), pessoas: z.coerce.number().int(), motivo: z.string().max(600), livros: z.array(z.object({ obraId: z.coerce.number().int().positive().optional(), titulo: z.string().max(250).optional() })).max(10).optional(), website: z.string().max(200).optional(), prova: z.any().optional() }) }),
     async (req, res) => {
       if (req.dados.body.website) return res.status(201).json({ ok: true }) // campo escondido: só robôs o preenchem
       res.status(201).json(await ag.agendar(req.dados.body))

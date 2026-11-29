@@ -5,13 +5,13 @@ import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../
 import { descarregarCsv } from '../academico/documentos/csv'
 import { t as tx, localAtual } from '../../../i18n/linguas'
 
-const COR = { pendente: 'bg-warning text-dark', confirmado: 'bg-success', recusado: 'bg-secondary', realizado: 'bg-info', faltou: 'bg-danger', cancelado: 'bg-light text-dark border' }
+const COR = { pendente: 'bg-warning text-dark', encaminhado: 'bg-purple', confirmado: 'bg-success', recusado: 'bg-secondary', realizado: 'bg-info', faltou: 'bg-danger', cancelado: 'bg-light text-dark border' }
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /*
-  Visitas marcadas no site: os pedidos de cada dia (os por confirmar primeiro), confirmar ou recusar com uma resposta
-  (o visitante recebe-a por e-mail, se o deixou, ou vê-a no site com o código), e no dia «chegou» (entra na sala de
-  leitura) ou «faltou».
+  Visitas marcadas no site: em cada pedido, o bibliotecário vê os livros que o visitante quer consultar e o que a
+  biblioteca tem (o sistema procura-os no catálogo), confirma, escreve o parecer e encaminha ao Comandante, que
+  defere ou indefere em «Por aprovar»; a resposta vai ao visitante. No dia, «chegou» (entra na sala) ou «faltou».
 */
 export default function Agendamentos() {
   const gere = useSessao().pode('biblioteca.gerir')
@@ -23,15 +23,16 @@ export default function Agendamentos() {
   const [salas, setSalas] = useState([])
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState(null)
-  const [decidir, setDecidir] = useState(null) // { a, estado, resposta }
+  const [encaminhar, setEncaminhar] = useState(null) // { a, livros: [{ titulo, temos, nota }], parecer }
   const [chegou, setChegou] = useState(null) // { a, salaId }
   const falhou = useCallback((e) => setAviso({ tipo: 'erro', texto: e.message }), [])
   const carregar = useCallback(() => api(`/biblioteca/agendamentos?de=${de}&ate=${ate}&estado=${estado}`).then((r) => { setErro(''); setD(r) }).catch((e) => setErro(e.message)), [de, ate, estado])
   useEffect(() => { carregar() }, [carregar])
   useEffect(() => { api('/biblioteca/salas').then((r) => setSalas(r.salas.filter((s) => s.ativa))).catch(() => {}) }, [])
 
-  const guardar = () => api(`/biblioteca/agendamentos/${decidir.a.id}`, { metodo: 'PUT', corpo: { estado: decidir.estado, resposta: decidir.resposta } })
-    .then(() => { setAviso({ texto: decidir.estado === 'confirmado' ? tx('Visita confirmada.') : decidir.estado === 'recusado' ? tx('Pedido recusado; o visitante vê a resposta.') : tx('Registado.') }); setDecidir(null); carregar() }).catch(falhou)
+  const abrirEncaminhar = (a) => setEncaminhar({ a, parecer: '', livros: (a.verificacao ?? []).map((v) => ({ titulo: v.titulo, temos: v.disponiveis > 0, nota: v.encontrado ? tx('{0} de {1} disponível(eis){2}', { 0: v.disponiveis, 1: v.exemplares, 2: v.digital ? tx(' · tem versão digital') : '' }) : tx('não está no catálogo') })) })
+  const guardar = () => api(`/biblioteca/agendamentos/${encaminhar.a.id}/encaminhar`, { metodo: 'POST', corpo: { parecer: encaminhar.parecer, livros: encaminhar.livros } })
+    .then(() => { setAviso({ texto: tx('Encaminhado ao Comandante: decide em «Por aprovar».') }); setEncaminhar(null); carregar() }).catch(falhou)
   const registarChegada = () => api(`/biblioteca/agendamentos/${chegou.a.id}/chegou`, { metodo: 'POST', corpo: { salaId: Number(chegou.salaId) } })
     .then((v) => { setAviso({ texto: tx('{0} entrou na sala {1}.', { 0: v.nome, 1: v.sala }) }); setChegou(null); carregar() }).catch(falhou)
 
@@ -44,7 +45,7 @@ export default function Agendamentos() {
         {d.agendamentos.length > 0 && <button type="button" className="btn btn-white" onClick={() => descarregarCsv(`visitas-${de}-${ate}`, [['Dia', 'Hora', 'Nome', 'Documento', 'Instituição', 'Telefone', 'E-mail', 'Pessoas', 'Motivo', 'Estado', 'Resposta'], ...d.agendamentos.map((a) => [a.data, a.hora, a.nome, a.documento, a.instituicao, a.contacto, a.email, a.pessoas, a.motivo, a.estadoTexto, a.resposta])])}><i className="fa fa-file-excel me-1 text-success" />{tx('Excel')}</button>}
       </CabecalhoPagina>
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
-      {d.porConfirmar > 0 && <div className="alert alert-warning"><i className="fa fa-hourglass-half me-2" />{tx('{0} pedido(s) por confirmar.', { 0: d.porConfirmar })}</div>}
+      {d.porVerificar > 0 && <div className="alert alert-warning"><i className="fa fa-hourglass-half me-2" />{tx('{0} pedido(s) por verificar e encaminhar ao Comandante.', { 0: d.porVerificar })}</div>}
       <Painel titulo={tx('Pedidos ({0})', { 0: d.agendamentos.length })} corpo={false}>
         <div className="p-3 d-flex flex-wrap gap-2 align-items-end border-bottom">
           <div><label className="form-label small mb-0" htmlFor="ag-de">{tx('De')}</label><input id="ag-de" type="date" className="form-control form-control-sm" value={de} onChange={(e) => setDe(e.target.value)} /></div>
@@ -64,16 +65,19 @@ export default function Agendamentos() {
                   <div className="flex-grow-1 min-w-0">
                     <b>{a.nome}</b> <span className="small text-muted">· {a.documento}{a.instituicao && ` · ${a.instituicao}`} · {a.contacto}{a.email && ` · ${a.email}`}</span>
                     <div className="small">{tx('{0} pessoa(s)', { 0: a.pessoas })} · {a.motivo}</div>
-                    {a.resposta && <div className="small text-muted">{tx('Resposta')}: {a.resposta}</div>}
+                    {(a.verificacao ?? []).length > 0 && (
+                      <ul className="small mb-0 mt-1 ps-3">
+                        {a.verificacao.map((v, i) => <li key={i}><b translate="no">{v.titulo}</b>{a.estado === 'pendente' ? <span className={v.disponiveis ? 'text-success' : 'text-danger'}> — {v.encontrado ? tx('{0} de {1} disponível(eis)', { 0: v.disponiveis, 1: v.exemplares }) : tx('não está no catálogo')}</span> : <span className={v.temos ? 'text-success' : 'text-danger'}> — {v.temos ? tx('temos') : tx('não temos')}{v.nota && ` (${v.nota})`}</span>}</li>)}
+                      </ul>
+                    )}
+                    {a.parecer && <div className="small text-muted">{tx('Parecer')}: {a.parecer}</div>}
+                    {a.resposta && <div className="small text-muted">{tx('Resposta do Comandante')}: {a.resposta}</div>}
                   </div>
                   <span className={`badge ${COR[a.estado]}`}>{tx(a.estadoTexto)}</span>
-                  {gere && a.estado === 'pendente' && <>
-                    <button type="button" className="btn btn-xs btn-success" onClick={() => setDecidir({ a, estado: 'confirmado', resposta: '' })}><i className="fa fa-check me-1" />{tx('Confirmar')}</button>
-                    <button type="button" className="btn btn-xs btn-white text-danger" onClick={() => setDecidir({ a, estado: 'recusado', resposta: '' })}>{tx('Recusar')}</button>
-                  </>}
-                  {gere && ['pendente', 'confirmado'].includes(a.estado) && a.data <= d.hoje && <>
+                  {gere && a.estado === 'pendente' && <button type="button" className="btn btn-xs btn-theme" onClick={() => abrirEncaminhar(a)}><i className="fa fa-share me-1" />{tx('Verificar e encaminhar')}</button>}
+                  {gere && a.estado === 'confirmado' && a.data <= d.hoje && <>
                     <button type="button" className="btn btn-xs btn-theme" disabled={!salas.length} onClick={() => setChegou({ a, salaId: salas[0]?.id ?? '' })}><i className="fa fa-sign-in-alt me-1" />{tx('Chegou')}</button>
-                    <button type="button" className="btn btn-xs btn-white" onClick={() => api(`/biblioteca/agendamentos/${a.id}`, { metodo: 'PUT', corpo: { estado: 'faltou' } }).then(carregar).catch(falhou)}>{tx('Faltou')}</button>
+                    <button type="button" className="btn btn-xs btn-white" onClick={() => api(`/biblioteca/agendamentos/${a.id}/faltou`, { metodo: 'POST' }).then(carregar).catch(falhou)}>{tx('Faltou')}</button>
                   </>}
                 </div>
               ))}
@@ -81,13 +85,28 @@ export default function Agendamentos() {
           </div>
         ))}
       </Painel>
-      {decidir && (
-        <Janela titulo={decidir.estado === 'confirmado' ? tx('Confirmar a visita') : tx('Recusar o pedido')} onFechar={() => setDecidir(null)}
-          rodape={<><button type="button" className="btn btn-white" onClick={() => setDecidir(null)}>{tx('Cancelar')}</button><button type="button" className={`btn ${decidir.estado === 'confirmado' ? 'btn-success' : 'btn-danger'}`} disabled={decidir.estado === 'recusado' && decidir.resposta.trim().length < 3} onClick={guardar}>{decidir.estado === 'confirmado' ? tx('Confirmar') : tx('Recusar')}</button></>}>
-          <p className="mb-2"><b>{decidir.a.nome}</b> · {decidir.a.data} {tx('às')} {decidir.a.hora} · {tx('{0} pessoa(s)', { 0: decidir.a.pessoas })}</p>
-          <label className="form-label" htmlFor="ag-resp">{decidir.estado === 'confirmado' ? tx('Mensagem ao visitante (opcional)') : tx('Porque não pode ser (ou proponha outro dia)')}</label>
-          <textarea id="ag-resp" className="form-control" rows={3} maxLength={600} value={decidir.resposta} onChange={(e) => setDecidir({ ...decidir, resposta: e.target.value })} placeholder={decidir.estado === 'confirmado' ? tx('Ex.: Apresente-se no balcão da biblioteca com o BI.') : tx('Ex.: Nesse dia há inventário; pode vir na quinta às 10:00?')} />
-          <div className="small text-muted mt-2">{decidir.a.email ? tx('O visitante recebe a resposta por e-mail ({0}) e vê-a no site com o código.', { 0: decidir.a.email }) : tx('O visitante vê a resposta no site com o código do pedido.')}</div>
+      {encaminhar && (
+        <Janela larga titulo={<><i className="fa fa-share me-2" />{tx('Verificar os livros e encaminhar ao Comandante')}</>} onFechar={() => setEncaminhar(null)}
+          rodape={<><button type="button" className="btn btn-white" onClick={() => setEncaminhar(null)}>{tx('Cancelar')}</button><button type="button" className="btn btn-theme" onClick={guardar}><i className="fa fa-share me-1" />{tx('Encaminhar ao Comandante')}</button></>}>
+          <p className="mb-2"><b>{encaminhar.a.nome}</b> · {encaminhar.a.documento}{encaminhar.a.instituicao && ` · ${encaminhar.a.instituicao}`} · {encaminhar.a.data} {tx('às')} {encaminhar.a.hora} · {tx('{0} pessoa(s)', { 0: encaminhar.a.pessoas })}</p>
+          <p className="small text-muted">{tx('Motivo')}: {encaminhar.a.motivo}</p>
+          {encaminhar.livros.length === 0 ? <p className="text-muted">{tx('O visitante não indicou livros.')}</p> : (
+            <table className="table table-sm align-middle">
+              <thead><tr><th>{tx('Livro pedido')}</th><th className="text-center">{tx('Temos')}</th><th>{tx('Nota')}</th></tr></thead>
+              <tbody>
+                {encaminhar.livros.map((l, i) => (
+                  <tr key={i}>
+                    <td translate="no">{l.titulo}</td>
+                    <td className="text-center"><input type="checkbox" className="form-check-input" checked={l.temos} onChange={(e) => setEncaminhar({ ...encaminhar, livros: encaminhar.livros.map((x, k) => (k === i ? { ...x, temos: e.target.checked } : x)) })} aria-label={tx('Temos «{0}»', { 0: l.titulo })} /></td>
+                    <td><input className="form-control form-control-sm" value={l.nota} maxLength={200} onChange={(e) => setEncaminhar({ ...encaminhar, livros: encaminhar.livros.map((x, k) => (k === i ? { ...x, nota: e.target.value } : x)) })} aria-label={tx('Nota sobre «{0}»', { 0: l.titulo })} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <label className="form-label" htmlFor="ag-parecer">{tx('Parecer da biblioteca (para o Comandante)')}</label>
+          <textarea id="ag-parecer" className="form-control" rows={3} maxLength={800} value={encaminhar.parecer} onChange={(e) => setEncaminhar({ ...encaminhar, parecer: e.target.value })} placeholder={tx('Ex.: Temos 2 dos 3 livros; a sala tem lugares nesse dia. Nada a opor.')} />
+          <div className="small text-muted mt-2">{tx('O Comandante defere ou indefere em «Por aprovar»; a resposta vai ao visitante.')}</div>
         </Janela>
       )}
       {chegou && (

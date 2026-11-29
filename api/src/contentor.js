@@ -361,7 +361,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   // o que fica à espera do Comandante chega-lhe também por e-mail
   servicos.tempoReal = tempoReal
   // visitas à biblioteca marcadas no site
-  servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico })
+  servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico })
   servicos.avisosComandante = new ServicoAvisosComandante({ utilizadores: r.utilizadores, papeis: r.papeis, correio, registar: (x) => console.error(JSON.stringify(x)) })
   servicos.avisosComandante.ligar(auditoria)
   // sistemas separados: a troca com os outros (o que é de cada um; sem passar pela cifra — vai tal como está guardado)

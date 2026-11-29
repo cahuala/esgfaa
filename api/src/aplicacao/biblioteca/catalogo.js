@@ -1,6 +1,6 @@
 import { Conflito, ErroValidacao, NaoEncontrado } from '../../dominio/comum/erros.js'
 import {
-  ACESSOS_DIGITAL, ESTADOS_EXEMPLAR, IDIOMAS, TIPOS_OBRA, dublinCore, exemplarEmprestavel, normalizarIsbn, ondeEsta, podeLerDigital, validarExemplar, validarObra,
+  ACESSOS_DIGITAL, ESTADOS_EXEMPLAR, IDIOMAS, TIPOS_OBRA, dublinCore, exemplarEmprestavel, normalizarIsbn, ondeEsta, CLASSES_CDU, classeCdu, podeLerDigital, validarExemplar, validarObra,
 } from '../../dominio/biblioteca/obra.js'
 
 const semAcentos = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -273,6 +273,41 @@ export class ServicoCatalogo {
     const g = await this.biblioteca.guardarObra(o.id, aprovar ? { portal: 'aprovado', portalMotivo: '' } : { portal: 'local', portalMotivo: String(motivo ?? '').slice(0, 500) })
     await this.auditoria.registar(ctx, { acao: aprovar ? 'aprovar_obra_portal' : 'recusar_obra_portal', colecao: 'biblioteca', alvoId: o.id, alvoTitulo: o.titulo, detalhes: aprovar ? undefined : { motivo } })
     return g
+  }
+
+  /*
+    O catálogo público (no site, sem conta), como nas grandes bibliotecas: pesquisa, filtros por área (CDU), tipo,
+    idioma, década e «disponível agora», com o número de obras em cada um, ordenação e páginas. Só as obras que o
+    Comandante autorizou; sem quem as tem.
+  */
+  async catalogoPublico({ q = '', classe = '', tipo = '', idioma = '', decada = '', disponivel = false, ordem = 'titulo', pagina = 1 } = {}) {
+    const todas = (await this.biblioteca.pesquisarObras({ q, soPortal: true, limite: 20_000 })).map((o) => this.#doSite(o))
+    const filtrar = (excepto) => todas.filter((o) => (excepto === 'classe' || !classe || o.classe === classe) && (excepto === 'tipo' || !tipo || o.tipo === tipo)
+      && (excepto === 'idioma' || !idioma || o.idioma === idioma) && (excepto === 'decada' || !decada || o.decada === decada) && (!disponivel || o.disponiveis > 0))
+    const contar = (campo) => filtrar(campo).reduce((m, o) => { if (o[campo]) m[o[campo]] = (m[o[campo]] ?? 0) + 1; return m }, {})
+    const ordenar = { titulo: (a, b) => a.titulo.localeCompare(b.titulo, 'pt'), autor: (a, b) => (a.autores[0] ?? '').localeCompare(b.autores[0] ?? '', 'pt'), ano: (a, b) => (b.ano ?? 0) - (a.ano ?? 0), novidades: (a, b) => b.criadoEm.localeCompare(a.criadoEm) }
+    const l = filtrar().sort(ordenar[ordem] ?? ordenar.titulo)
+    const porPagina = 24
+    const p = Math.max(1, Math.min(Number(pagina) || 1, Math.ceil(l.length / porPagina) || 1))
+    return {
+      total: l.length, pagina: p, paginas: Math.ceil(l.length / porPagina) || 1, obras: l.slice((p - 1) * porPagina, p * porPagina),
+      filtros: { classe: contar('classe'), tipo: contar('tipo'), idioma: contar('idioma'), decada: contar('decada') },
+      nomes: { classes: CLASSES_CDU, tipos: TIPOS_OBRA, idiomas: IDIOMAS },
+      acervo: { obras: todas.length, exemplares: todas.reduce((n, o) => n + o.exemplares, 0), novidades: [...todas].sort(ordenar.novidades).slice(0, 12) },
+    }
+  }
+
+  async obraPublica(id) {
+    return this.#doSite(await this.#doPortal(id), true)
+  }
+
+  #doSite(o, completo = false) {
+    const p = this.#publica(o, null)
+    return {
+      id: p.id, tipo: p.tipo, titulo: p.titulo, subtitulo: p.subtitulo, autores: p.autores, ano: p.ano, editora: p.editora, edicao: p.edicao, isbn: p.isbn, cota: p.cota,
+      assuntos: p.assuntos, idioma: p.idioma, capa: p.capa, criadoEm: p.criadoEm, exemplares: p.exemplares, disponiveis: p.disponiveis, digital: Boolean(o.ficheiroId),
+      classe: classeCdu(o.cota), decada: o.ano ? `${Math.floor(o.ano / 10) * 10}` : '', ...(completo ? { resumo: p.resumo, localizacoes: p.localizacoes, devolucaoPrevista: p.devolucaoPrevista } : {}),
+    }
   }
 
   async #doPortal(id) {

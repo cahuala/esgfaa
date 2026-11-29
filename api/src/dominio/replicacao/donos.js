@@ -39,7 +39,7 @@ export const DONOS = {
   // a planta, o horário e as salas (com o número de pessoas lá dentro, sem nomes): o portal mostra-os
   EstanteBiblioteca: B(), ConfiguracaoBiblioteca: B(), SalaLeitura: B(),
   // visitas marcadas no site: o visitante pede (e cancela) no online; a biblioteca decide
-  AgendamentoBiblioteca: O({ biblioteca: ['estado', 'resposta', 'respondidoEm', 'respondidoPor'] }), Reserva: O({ biblioteca: ['estado', 'prontaEm', 'levantarAte', 'fechadaEm', 'aberta'] }),
+  AgendamentoBiblioteca: O({ biblioteca: ['estado', 'resposta', 'respondidoEm', 'respondidoPor', 'livrosVerificados', 'parecer', 'encaminhadoPor', 'encaminhadoEm'] }), Reserva: O({ biblioteca: ['estado', 'prontaEm', 'levantarAte', 'fechadaEm', 'aberta'] }),
 
   // ---- o que os docentes e os estudantes fazem no portal (→ Gestão Escolar)
   // os ficheiros nascem em todos (materiais e entregas no portal, livros digitais na biblioteca, respostas na Gestão)

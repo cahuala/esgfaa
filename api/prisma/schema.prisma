@@ -1573,8 +1573,16 @@ model AgendamentoBiblioteca {
   hora          String // HH:MM
   pessoas       Int       @default(1)
   motivo        String    @default("")
-  // a decisão da biblioteca: pendente | confirmado | recusado | realizado | faltou
+  // os livros que o visitante quer consultar: [{ obraId?, titulo }]
+  livros        Json      @default("[]")
+  // pendente → encaminhado (o bibliotecário verificou os livros e encaminhou ao Comandante) → confirmado (deferido) |
+  // recusado (indeferido); no dia: realizado | faltou
   estado        String    @default("pendente")
+  // a verificação do bibliotecário: [{ titulo, temos, nota }] e o seu parecer para o Comandante
+  livrosVerificados Json   @default("[]") @map("livros_verificados")
+  parecer       String    @default("")
+  encaminhadoPor String   @default("") @map("encaminhado_por")
+  encaminhadoEm DateTime? @map("encaminhado_em") @db.Timestamptz(3)
   resposta      String    @default("")
   respondidoEm  DateTime? @map("respondido_em") @db.Timestamptz(3)
   respondidoPor String    @default("") @map("respondido_por")

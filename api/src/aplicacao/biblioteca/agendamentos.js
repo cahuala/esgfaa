@@ -10,10 +10,13 @@ import { DIAS, HORARIO_PADRAO } from '../../dominio/biblioteca/horario.js'
     consultar e cancelar) e, se deixou o e-mail, a confirmação do pedido;
   - cada hora recebe até ao número de lugares das salas de leitura (as pessoas dos pedidos não recusados nem
     cancelados);
-  - a biblioteca confirma ou recusa (com uma resposta; o visitante recebe-a por e-mail ou vê-a com o código); no dia,
-    «chegou» regista a entrada na sala de leitura, ou «faltou».
+  - o visitante diz que livros quer consultar (do catálogo do site ou escritos);
+  - o bibliotecário verifica se a biblioteca os tem (o sistema procura-os no catálogo) e encaminha ao Comandante,
+    com o seu parecer; o Comandante defere ou indefere em «Por aprovar» (indeferir leva o motivo);
+  - a resposta vai ao visitante (por e-mail, se o deixou, e no site com o código); no dia, «chegou» regista a
+    entrada na sala de leitura (só das visitas deferidas), ou «faltou».
 */
-const ESTADOS = { pendente: 'Por confirmar', confirmado: 'Confirmada', recusado: 'Recusada', realizado: 'Realizada', faltou: 'Faltou', cancelado: 'Cancelada pelo visitante' }
+const ESTADOS = { pendente: 'Recebido (a biblioteca está a verificar)', encaminhado: 'Em apreciação pelo Comandante', confirmado: 'Deferida', recusado: 'Indeferida', realizado: 'Realizada', faltou: 'Faltou', cancelado: 'Cancelada pelo visitante' }
 const DIAS_ANTES = 60
 const MAX_PESSOAS = 30
 const erro = (campo, mensagem) => new ErroValidacao(mensagem, { campo })
@@ -32,11 +35,42 @@ function agoraEmLuanda(agora) {
 const maisDias = (data, n) => { const d = new Date(`${data}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
 // o estado que o visitante vê (o cancelamento é dele; a decisão é da biblioteca)
 const estadoDe = (a) => (a.canceladoEm && !['realizado', 'faltou'].includes(a.estado) ? 'cancelado' : a.estado)
-const conta = (a) => !['recusado', 'cancelado'].includes(estadoDe(a))
+const conta = (a) => !['recusado', 'cancelado', 'faltou'].includes(estadoDe(a))
 
 export class ServicoAgendamentos {
-  constructor({ prisma, leitura, salas, correio, auditoria, relogio, tempoReal, urlSite = '' }) {
-    Object.assign(this, { prisma, leitura, salas, correio, auditoria, relogio, tempoReal, urlSite })
+  constructor({ prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite = '' }) {
+    Object.assign(this, { prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite })
+  }
+
+  // os livros pedidos: os do catálogo (só os que estão no site) pelo id, os outros pelo título escrito
+  async #livros(lista) {
+    if (!Array.isArray(lista)) return []
+    if (lista.length > 10) throw erro('livros', 'No máximo 10 livros por visita.')
+    const r = []
+    for (const x of lista) {
+      const obraId = Number(x?.obraId) || null
+      if (obraId) {
+        const o = await this.biblioteca.obra(obraId)
+        if (!o || o.portal !== 'aprovado') throw erro('livros', 'Um dos livros escolhidos já não está no catálogo.')
+        r.push({ obraId: o.id, titulo: o.titulo, autores: o.autores.join('; '), cota: o.cota })
+      } else {
+        const titulo = texto(x?.titulo, 'livros', 'Título do livro', { min: 2, max: 200 })
+        r.push({ obraId: null, titulo })
+      }
+    }
+    return r
+  }
+
+  // o que a biblioteca tem de cada livro pedido: a obra do catálogo e os exemplares disponíveis
+  async #verificar(livros) {
+    const r = []
+    for (const l of livros ?? []) {
+      const o = l.obraId ? await this.biblioteca.obra(l.obraId) : (await this.biblioteca.pesquisarObras({ q: l.titulo, limite: 1 }))[0]
+      const ex = (o?.exemplares ?? []).filter((x) => !['perdido', 'abatido'].includes(x.estado))
+      const livres = ex.filter((x) => !x.emprestimo && !x.emConsulta).length
+      r.push({ titulo: l.titulo, obraId: o?.id ?? null, encontrado: o?.titulo ?? null, exemplares: ex.length, disponiveis: livres, digital: Boolean(o?.ficheiroId) })
+    }
+    return r
   }
 
   async #horario() {
@@ -73,6 +107,20 @@ export class ServicoAgendamentos {
   }
 
   // 8 caracteres sem os que se confundem (0/O, 1/I); tenta outra vez se já existir
+  // o mês inteiro (para o calendário): cada dia aberto ou fechado e os lugares livres que ainda há
+  async mes(mes) {
+    if (!/^\d{4}-\d{2}$/.test(String(mes))) throw erro('mes', 'Mês inválido.')
+    const [a, m] = mes.split('-').map(Number)
+    const dias = new Date(Date.UTC(a, m, 0)).getUTCDate()
+    const r = []
+    for (let d = 1; d <= dias; d++) {
+      const data = `${mes}-${String(d).padStart(2, '0')}`
+      const x = await this.disponibilidade(data)
+      r.push({ data, fechado: x.fechado, motivo: x.fechado ? x.motivo : '', horas: x.horas.length, livres: x.horas.reduce((n, h) => n + h.livres, 0), lotacao: x.lotacao })
+    }
+    return { mes, dias: r }
+  }
+
   async #codigo() {
     const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     for (let i = 0; i < 10; i++) {
@@ -94,6 +142,7 @@ export class ServicoAgendamentos {
       instituicao: texto(d.instituicao, 'instituicao', 'Instituição', { max: 150 }), contacto: texto(d.contacto, 'contacto', 'Telefone', { min: 9, max: 30 }),
       email: texto(d.email, 'email', 'E-mail', { max: 150 }).toLowerCase(), motivo: texto(d.motivo, 'motivo', 'Motivo da visita', { min: 3, max: 500 }),
       data: String(d.data ?? ''), hora: String(d.hora ?? ''),
+      livros: await this.#livros(d.livros),
     }
     if (dados.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(dados.email)) throw erro('email', 'E-mail inválido.')
     const pessoas = Number(d.pessoas ?? 1)
@@ -104,16 +153,16 @@ export class ServicoAgendamentos {
     if (!h) throw erro('hora', 'Escolha uma das horas disponíveis.')
     if (h.livres < pessoas) throw new Conflito(h.livres ? `Às ${dados.hora} só há ${h.livres} lugar(es). Escolha outra hora.` : `Às ${dados.hora} já não há lugares. Escolha outra hora.`)
     // o mesmo documento não marca duas vezes o mesmo dia
-    const repetido = await this.prisma.agendamentoBiblioteca.findFirst({ where: { data: dados.data, documento: dados.documento, canceladoEm: null, estado: { in: ['pendente', 'confirmado'] } } })
+    const repetido = await this.prisma.agendamentoBiblioteca.findFirst({ where: { data: dados.data, documento: dados.documento, canceladoEm: null, estado: { in: ['pendente', 'encaminhado', 'confirmado'] } } })
     if (repetido) throw new Conflito(`Já tem uma visita marcada para este dia (às ${repetido.hora}).`)
     const a = await this.prisma.agendamentoBiblioteca.create({ data: { ...dados, pessoas, codigo: await this.#codigo() } })
-    await this.#email(a, 'pedido recebido', `Olá, ${a.nome}.\n\nRecebemos o seu pedido de visita. A biblioteca vai confirmá-lo; guarde o código para o consultar ou cancelar.`)
+    await this.#email(a, 'pedido recebido', `Olá, ${a.nome}.\n\nRecebemos o seu pedido de visita. A biblioteca verifica os livros pedidos e o Comandante da Escola decide; guarde o código para consultar a resposta ou cancelar.`)
     this.tempoReal?.avisar('painel', { tipo: 'biblioteca' })
     return this.#publico(a)
   }
 
   #publico(a) {
-    return { codigo: a.codigo, nome: a.nome, data: a.data, hora: a.hora, pessoas: a.pessoas, motivo: a.motivo, estado: estadoDe(a), estadoTexto: ESTADOS[estadoDe(a)], resposta: a.resposta }
+    return { codigo: a.codigo, nome: a.nome, data: a.data, hora: a.hora, pessoas: a.pessoas, motivo: a.motivo, livros: (a.livros ?? []).map((l) => l.titulo), estado: estadoDe(a), estadoTexto: ESTADOS[estadoDe(a)], resposta: a.resposta }
   }
 
   async #porCodigo(codigo) {
@@ -130,6 +179,7 @@ export class ServicoAgendamentos {
   async cancelar(codigo) {
     const a = await this.#porCodigo(codigo)
     if (['realizado', 'faltou', 'recusado'].includes(a.estado) || a.canceladoEm) throw new Conflito('Este pedido já não se pode cancelar.')
+    await this.auditoria?.registar({ actor: { id: null, nome: `Visitante (${a.codigo})` } }, { acao: 'visita_cancelada', colecao: 'biblioteca', alvoId: a.id, alvoTitulo: `${a.nome} — ${a.data} ${a.hora}` }).catch(() => {})
     return this.#publico(await this.prisma.agendamentoBiblioteca.update({ where: { id: a.id }, data: { canceladoEm: this.relogio.agora() } }))
   }
 
@@ -141,8 +191,13 @@ export class ServicoAgendamentos {
     const inicio = /^\d{4}-\d{2}-\d{2}$/.test(String(de)) ? de : hoje
     const fim = /^\d{4}-\d{2}-\d{2}$/.test(String(ate)) ? ate : maisDias(inicio, 30)
     const l = await this.prisma.agendamentoBiblioteca.findMany({ where: { data: { gte: inicio, lte: fim } }, orderBy: [{ data: 'asc' }, { hora: 'asc' }], take: 2000 })
-    const linhas = l.map((a) => ({ ...a, estado: estadoDe(a), estadoTexto: ESTADOS[estadoDe(a)] })).filter((a) => !estado || a.estado === estado)
-    return { de: inicio, ate: fim, hoje, agendamentos: linhas, estados: ESTADOS, porConfirmar: await this.contarPorConfirmar() }
+    const linhas = []
+    for (const a of l) {
+      const e = estadoDe(a)
+      if (estado && e !== estado) continue
+      linhas.push({ ...a, estado: e, estadoTexto: ESTADOS[e], verificacao: e === 'pendente' ? await this.#verificar(a.livros) : a.livrosVerificados })
+    }
+    return { de: inicio, ate: fim, hoje, agendamentos: linhas, estados: ESTADOS, porVerificar: await this.contarPorConfirmar() }
   }
 
   contarPorConfirmar() {
@@ -156,15 +211,52 @@ export class ServicoAgendamentos {
     return a
   }
 
-  async decidir(ctx, id, { estado, resposta = '' }) {
+  // o bibliotecário verificou os livros: encaminha ao Comandante com o parecer
+  async encaminhar(ctx, id, { parecer = '', livros } = {}) {
     ctx.actor.exigir('biblioteca.gerir')
-    if (!['confirmado', 'recusado', 'faltou'].includes(estado)) throw erro('estado', 'Decisão desconhecida.')
     const a = await this.#doPainel(id)
-    if (estado === 'recusado' && String(resposta).trim().length < 3) throw erro('resposta', 'Diga ao visitante porque não pode ser (ou proponha outro dia).')
-    const g = await this.prisma.agendamentoBiblioteca.update({ where: { id: a.id }, data: { estado, resposta: texto(resposta, 'resposta', 'Resposta', { max: 600 }), respondidoEm: this.relogio.agora(), respondidoPor: ctx.actor.nome || '' } })
-    if (estado !== 'faltou') await this.#email(g, estado === 'confirmado' ? 'visita confirmada' : 'pedido não aceite', estado === 'confirmado' ? `Olá, ${g.nome}.\n\nA sua visita está confirmada. Traga o documento indicado no pedido.${g.resposta ? `\n\n${g.resposta}` : ''}` : `Olá, ${g.nome}.\n\nNão foi possível aceitar o seu pedido.\n\n${g.resposta}`)
-    await this.auditoria.registar(ctx, { acao: `visita_${estado}`, colecao: 'biblioteca', alvoId: g.id, alvoTitulo: `${g.nome} — ${g.data} ${g.hora}` })
+    if (a.estado !== 'pendente') throw new Conflito('Este pedido já foi encaminhado.')
+    const verificados = Array.isArray(livros) ? livros.slice(0, 10).map((l) => ({ titulo: texto(l?.titulo, 'livros', 'Título', { max: 200 }), temos: Boolean(l?.temos), nota: texto(l?.nota, 'livros', 'Nota', { max: 200 }) })) : (await this.#verificar(a.livros)).map((v) => ({ titulo: v.titulo, temos: v.disponiveis > 0, nota: v.encontrado ? `${v.disponiveis} de ${v.exemplares} disponível(eis)` : 'não está no catálogo' }))
+    const g = await this.prisma.agendamentoBiblioteca.update({ where: { id: a.id }, data: { estado: 'encaminhado', livrosVerificados: verificados, parecer: texto(parecer, 'parecer', 'Parecer', { max: 800 }), encaminhadoPor: ctx.actor.nome || '', encaminhadoEm: this.relogio.agora() } })
+    await this.auditoria.registar(ctx, { acao: 'visita_encaminhada', colecao: 'biblioteca', alvoId: g.id, alvoTitulo: `${g.nome} — ${g.data} ${g.hora}` })
     return { ...g, estado: estadoDe(g), estadoTexto: ESTADOS[estadoDe(g)] }
+  }
+
+  // o visitante não veio
+  async faltou(ctx, id) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const a = await this.#doPainel(id)
+    if (a.estado !== 'confirmado') throw new Conflito('Só uma visita deferida pode ficar como «faltou».')
+    return this.prisma.agendamentoBiblioteca.update({ where: { id: a.id }, data: { estado: 'faltou' } })
+  }
+
+  // ---------- o Comandante: defere ou indefere (em «Por aprovar») ----------
+
+  async paraAprovar(ctx) {
+    if (!ctx.actor.pode('publicacoes.aprovar')) return []
+    const l = await this.prisma.agendamentoBiblioteca.findMany({ where: { estado: 'encaminhado', canceladoEm: null }, orderBy: { encaminhadoEm: 'asc' } })
+    return l.map((a) => ({
+      colecao: 'visitas_biblioteca', id: String(a.id), titulo: `${a.nome} — ${a.data} às ${a.hora}`, pedidoPor: a.encaminhadoPor, pedidoEm: a.encaminhadoEm?.toISOString?.() ?? a.encaminhadoEm,
+      resumo: [`${a.pessoas} pessoa(s)${a.instituicao ? ` · ${a.instituicao}` : ''} · ${a.documento}`, `Motivo: ${a.motivo}`,
+        ...(a.livrosVerificados ?? []).map((l) => `• ${l.titulo}: ${l.temos ? 'temos' : 'não temos'}${l.nota ? ` (${l.nota})` : ''}`),
+        a.parecer && `Parecer da biblioteca: ${a.parecer}`].filter(Boolean).join('\n'),
+      ligacao: '/biblioteca/visitas',
+    }))
+  }
+
+  contarParaAprovar(ctx) {
+    return ctx.actor.pode('publicacoes.aprovar') ? this.prisma.agendamentoBiblioteca.count({ where: { estado: 'encaminhado', canceladoEm: null } }) : 0
+  }
+
+  async decidirComandante(ctx, id, { decisao, motivo = '' }) {
+    ctx.actor.exigir('publicacoes.aprovar')
+    const a = await this.#doPainel(id)
+    if (a.estado !== 'encaminhado') throw new Conflito('Este pedido já não está à espera de decisão.')
+    const deferir = decisao === 'aprovar'
+    const g = await this.prisma.agendamentoBiblioteca.update({ where: { id: a.id }, data: { estado: deferir ? 'confirmado' : 'recusado', resposta: texto(motivo, 'motivo', 'Resposta', { max: 600 }), respondidoEm: this.relogio.agora(), respondidoPor: ctx.actor.nome || '' } })
+    await this.#email(g, deferir ? 'visita deferida' : 'visita indeferida', deferir ? `Olá, ${g.nome}.\n\nA sua visita à biblioteca foi deferida. Apresente-se no balcão com o documento indicado no pedido.${g.resposta ? `\n\n${g.resposta}` : ''}` : `Olá, ${g.nome}.\n\nO seu pedido de visita não foi deferido.${g.resposta ? `\n\n${g.resposta}` : ''}`)
+    await this.auditoria.registar(ctx, { acao: deferir ? 'visita_deferida' : 'visita_indeferida', colecao: 'biblioteca', alvoId: g.id, alvoTitulo: `${g.nome} — ${g.data} ${g.hora}`, detalhes: deferir ? undefined : { motivo } })
+    return g
   }
 
   // o visitante chegou: entra na sala de leitura (como visitante, com o documento do pedido)
@@ -172,6 +264,7 @@ export class ServicoAgendamentos {
     ctx.actor.exigir('biblioteca.gerir')
     const a = await this.#doPainel(id)
     if (a.estado === 'realizado') throw new Conflito('Esta visita já foi registada.')
+    if (a.estado !== 'confirmado') throw new Conflito('A visita ainda não foi deferida pelo Comandante.')
     const v = await this.salas.entrar(ctx, { salaId, nome: a.nome, documento: a.documento, motivo: `Visita marcada${a.pessoas > 1 ? ` (grupo de ${a.pessoas})` : ''}${a.motivo ? ` — ${a.motivo}` : ''}`.slice(0, 120) })
     await this.prisma.agendamentoBiblioteca.update({ where: { id: a.id }, data: { estado: 'realizado', respondidoEm: a.respondidoEm ?? this.relogio.agora(), respondidoPor: a.respondidoPor || ctx.actor.nome || '' } })
     return v

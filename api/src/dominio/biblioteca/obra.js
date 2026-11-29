@@ -129,3 +129,21 @@ export function dublinCore(o, { instituicao = 'Escola Superior de Guerra' } = {}
   ].filter(([, v]) => v !== '' && v !== null)
   return `<oai_dc:dc xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:dc="http://purl.org/dc/elements/1.1/">\n${linhas.map(([k, v]) => `  <dc:${k}>${xml(v)}</dc:${k}>`).join('\n')}\n</oai_dc:dc>`
 }
+
+/*
+  As grandes classes da CDU (Classificação Decimal Universal), pela cota: o primeiro algarismo dá a área. A Escola
+  destaca a Arte e Ciência Militares (355–359), dentro das Ciências Sociais.
+*/
+export const CLASSES_CDU = {
+  militar: 'Arte e Ciência Militares (355–359)',
+  0: 'Generalidades. Ciência e conhecimento', 1: 'Filosofia. Psicologia', 2: 'Religião', 3: 'Ciências Sociais. Direito. Economia',
+  5: 'Matemática. Ciências Naturais', 6: 'Ciências Aplicadas. Tecnologia. Medicina', 7: 'Artes. Desporto', 8: 'Línguas. Literatura',
+  9: 'História. Geografia. Biografias', outra: 'Sem classificação',
+}
+export function classeCdu(cota) {
+  const m = String(cota ?? '').trim().match(/^(\d)(\d{0,2})/)
+  if (!m) return 'outra'
+  const tres = Number(`${m[1]}${m[2]}`.padEnd(3, '0').slice(0, 3))
+  if (m[2].length >= 2 && tres >= 355 && tres <= 359) return 'militar'
+  return CLASSES_CDU[m[1]] ? m[1] : 'outra'
+}

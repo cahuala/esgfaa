@@ -114,13 +114,13 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
       colecao: 'utilizadores', id: String(u.id), titulo: u.nome, tipo: u.aprovacao.tipo === 'criar' ? 'conta' : 'papel', pedidoPor: u.aprovacao.pedidoPor, pedidoEm: u.aprovacao.pedidoEm,
       email: u.email, papel: u.aprovacao.papel, de: u.aprovacao.de ?? null,
     })) : []
-    const lista = [...site, ...(await servicos.biblioteca.catalogo.paraAprovar(c)), ...(await avisosGerais.paraAprovar(c)), ...(await inqueritos.paraAprovar(c)), ...(await servicos.interacoes.paraAprovar(c)), ...contas, ...(await aprovacoesEnsino.paraAprovar(c))]
+    const lista = [...site, ...(await servicos.biblioteca.catalogo.paraAprovar(c)), ...(await servicos.biblioteca.agendamentos.paraAprovar(c)), ...(await avisosGerais.paraAprovar(c)), ...(await inqueritos.paraAprovar(c)), ...(await servicos.interacoes.paraAprovar(c)), ...contas, ...(await aprovacoesEnsino.paraAprovar(c))]
     enviar(req, res, lista.sort((a, b) => String(a.pedidoEm).localeCompare(String(b.pedidoEm))))
   })
   r.get('/publicacoes/contagem', async (req, res) => {
     const c = ctx(req)
     const site = c.actor.pode('publicacoes.aprovar') ? (await servicos.conteudos.contarParaAprovar(c)) + (await servicos.paginas.contarParaAprovar(c)) : 0
-    const portal = (await servicos.biblioteca.catalogo.contarParaAprovar(c)) + (await avisosGerais.contarParaAprovar(c)) + (await inqueritos.contarParaAprovar(c)) + (await aprovacoesEnsino.contarParaAprovar(c))
+    const portal = (await servicos.biblioteca.catalogo.contarParaAprovar(c)) + (await servicos.biblioteca.agendamentos.contarParaAprovar(c)) + (await avisosGerais.contarParaAprovar(c)) + (await inqueritos.contarParaAprovar(c)) + (await aprovacoesEnsino.contarParaAprovar(c))
     const contas = await servicos.utilizadores.contarPorAprovar(c)
     const comentarios = await servicos.interacoes.contarParaAprovar(c)
     res.json({ pendentes: site + portal + contas + comentarios, site, portal, contas, comentarios })
@@ -133,6 +133,7 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
     const decidir = {
       paginas: () => servicos.paginas.decidir(c, id, corpo),
       biblioteca_obras: () => servicos.biblioteca.catalogo.decidir(c, id, corpo),
+      visitas_biblioteca: () => servicos.biblioteca.agendamentos.decidirComandante(c, id, corpo),
       avisos_gerais: () => avisosGerais.decidir(c, id, corpo),
       inqueritos: () => inqueritos.decidir(c, id, corpo),
       utilizadores: () => servicos.utilizadores.decidir(c, id, corpo),

@@ -161,14 +161,36 @@ describe('biblioteca: leitores, salas de leitura, sugestões, inventário e rela
 })
 
 describe('biblioteca: visitas marcadas no site (sem conta)', () => {
-  let amb, bib, sala
+  let amb, bib, sala, comandante, obra
   before(async () => {
     amb = await criarAmbiente({ relogio: relogioFalso('2026-11-02T09:00:00Z') }) // segunda, 10:00 em Luanda
     bib = amb.com((await amb.criarUtilizador('bibliotecario')).token)
     sala = (await bib.post('/api/admin/biblioteca/salas').send({ nome: 'Sala 1', lugares: 4 }).expect(201)).body.salas[0]
+    // um livro do catálogo, no site (autorizado pelo Comandante)
+    comandante = amb.com((await amb.criarUtilizador('comandante')).token)
+    obra = (await bib.post('/api/admin/biblioteca/obras').send({ titulo: 'Da Guerra', autores: ['Clausewitz'] }).expect(201)).body
+    await bib.post(`/api/admin/biblioteca/obras/${obra.id}/exemplares`).send({ quantidade: 2 }).expect(201)
+    await bib.post(`/api/admin/biblioteca/obras/${obra.id}/portal`).expect(200)
+    await comandante.post(`/api/admin/publicacoes/biblioteca_obras/${obra.id}/decisao`).send({ decisao: 'aprovar' }).expect(200)
   })
   after(() => amb.fechar())
-  const pedido = (x = {}) => amb.http().post('/api/publico/biblioteca/agendamentos').send({ nome: 'Visitante Externo', documento: '001122LA033', contacto: '923000000', data: '2026-11-02', hora: '11:00', pessoas: 3, motivo: 'Pesquisa sobre estratégia', ...x })
+  const pedido = (x = {}) => amb.http().post('/api/publico/biblioteca/agendamentos').send({ nome: 'Visitante Externo', documento: '001122LA033', contacto: '923000000', data: '2026-11-02', hora: '11:00', pessoas: 3, motivo: 'Pesquisa sobre estratégia', livros: [{ obraId: obra.id }, { titulo: 'Livro que não temos' }], ...x })
+
+  it('o catálogo público: só as obras autorizadas, por área da CDU, com filtros e sem quem as tem', async () => {
+    await bib.post('/api/admin/biblioteca/obras').send({ titulo: 'Só na biblioteca', cota: '355.4' }).expect(201) // não autorizada
+    await bib.put(`/api/admin/biblioteca/obras/${obra.id}`).field('cota', '355.02 CLA').expect(200)
+    const c = (await amb.http().get('/api/publico/biblioteca/catalogo').expect(200)).body
+    assert.deepEqual(c.obras.map((o) => [o.titulo, o.classe, o.disponiveis]), [['Da Guerra', 'militar', 2]])
+    assert.equal(c.filtros.classe.militar, 1)
+    assert.equal((await amb.http().get('/api/publico/biblioteca/catalogo?classe=8')).body.total, 0)
+    const ficha = (await amb.http().get(`/api/publico/biblioteca/catalogo/${obra.id}`).expect(200)).body
+    assert.ok(!JSON.stringify(ficha).includes('leitor'))
+    const outra = (await bib.get('/api/admin/biblioteca/obras?q=biblioteca')).body.find((o) => o.titulo === 'Só na biblioteca')
+    assert.equal((await amb.http().get(`/api/publico/biblioteca/catalogo/${outra.id}`)).status, 404)
+    const mes = (await amb.http().get('/api/publico/biblioteca/mes?mes=2026-11').expect(200)).body
+    assert.equal(mes.dias.length, 30)
+    assert.equal(mes.dias.find((d) => d.data === '2026-11-08').fechado, true) // domingo
+  })
 
   it('o visitante vê as horas livres, pede, consulta e cancela pelo código; a biblioteca confirma e regista a chegada', async () => {
     const hoje = (await amb.http().get('/api/publico/biblioteca/disponibilidade?data=2026-11-02').expect(200)).body
@@ -184,14 +206,24 @@ describe('biblioteca: visitas marcadas no site (sem conta)', () => {
     assert.match((await pedido({ hora: '12:00' })).body.erro, /Já tem uma visita/)
     // o robô que preenche o campo escondido não cria nada
     await pedido({ website: 'http://spam', documento: 'ROBO12345' }).expect(201)
-    // a biblioteca vê, recusa sem motivo não, confirma; o visitante vê a resposta
+    // o bibliotecário vê os livros pedidos e o que a biblioteca tem; não deixa entrar antes do deferimento
     const l = (await bib.get('/api/admin/biblioteca/agendamentos?de=2026-11-02&ate=2026-11-02').expect(200)).body
     assert.equal(l.agendamentos.length, 1)
-    assert.equal(l.porConfirmar, 1)
-    assert.equal((await bib.put(`/api/admin/biblioteca/agendamentos/${l.agendamentos[0].id}`).send({ estado: 'recusado' })).status, 400)
-    await bib.put(`/api/admin/biblioteca/agendamentos/${l.agendamentos[0].id}`).send({ estado: 'confirmado', resposta: 'Esperamos por si.' }).expect(200)
+    assert.equal(l.porVerificar, 1)
+    assert.deepEqual(l.agendamentos[0].verificacao.map((v) => [v.titulo, v.disponiveis]), [['Da Guerra', 2], ['Livro que não temos', 0]])
+    assert.equal((await bib.post(`/api/admin/biblioteca/agendamentos/${l.agendamentos[0].id}/chegou`).send({ salaId: sala.id })).status, 409)
+    // encaminha ao Comandante (o bibliotecário não defere); o Comandante defere em «Por aprovar»
+    await bib.post(`/api/admin/biblioteca/agendamentos/${l.agendamentos[0].id}/encaminhar`).send({ parecer: 'Temos o Clausewitz.' }).expect(200)
+    assert.equal((await amb.http().get(`/api/publico/biblioteca/agendamentos/${a.codigo}`)).body.estado, 'encaminhado')
+    assert.equal((await bib.post(`/api/admin/publicacoes/visitas_biblioteca/${l.agendamentos[0].id}/decisao`).send({ decisao: 'aprovar' })).status, 403)
+    const pedidos = (await comandante.get('/api/admin/publicacoes').expect(200)).body.filter((x) => x.colecao === 'visitas_biblioteca')
+    assert.equal(pedidos.length, 1)
+    assert.match(pedidos[0].resumo, /Da Guerra: temos/)
+    assert.match(pedidos[0].resumo, /Parecer da biblioteca: Temos o Clausewitz/)
+    await comandante.post(`/api/admin/publicacoes/visitas_biblioteca/${l.agendamentos[0].id}/decisao`).send({ decisao: 'aprovar', motivo: 'Esperamos por si.' }).expect(200)
     const visto = (await amb.http().get(`/api/publico/biblioteca/agendamentos/${a.codigo}`).expect(200)).body
     assert.deepEqual([visto.estado, visto.resposta], ['confirmado', 'Esperamos por si.'])
+    assert.deepEqual(visto.livros, ['Da Guerra', 'Livro que não temos'])
     assert.equal((await amb.http().get('/api/publico/biblioteca/agendamentos/ZZZZZZZZ')).status, 404)
     // chegou: entra na sala de leitura
     const v = (await bib.post(`/api/admin/biblioteca/agendamentos/${l.agendamentos[0].id}/chegou`).send({ salaId: sala.id }).expect(201)).body
@@ -201,6 +233,6 @@ describe('biblioteca: visitas marcadas no site (sem conta)', () => {
     const b = (await pedido({ documento: 'B2B2B2B2', hora: '14:00', pessoas: 1 }).expect(201)).body
     assert.equal((await amb.http().post(`/api/publico/biblioteca/agendamentos/${b.codigo}/cancelar`).expect(200)).body.estado, 'cancelado')
     const id = (await bib.get('/api/admin/biblioteca/agendamentos?de=2026-11-02&ate=2026-11-02')).body.agendamentos.find((x) => x.codigo === b.codigo).id
-    assert.equal((await bib.put(`/api/admin/biblioteca/agendamentos/${id}`).send({ estado: 'confirmado' })).status, 409)
+    assert.equal((await bib.post(`/api/admin/biblioteca/agendamentos/${id}/encaminhar`).send({})).status, 409)
   })
 })

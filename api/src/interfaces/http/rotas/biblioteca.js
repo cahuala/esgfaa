@@ -74,10 +74,11 @@ export function rotasBiblioteca({ servicos, config, privados }) {
   r.post('/consultas/devolver', validar({ body: z.object({ consultaId: E.idNumerico.optional(), codigo: z.string().max(60).optional() }) }), async (req, res) => res.json(await leitura.devolverConsulta(ctx(req), req.dados.body)))
   r.get('/visitas', validar({ query: z.object({ de: z.string().max(30).optional(), ate: z.string().max(30).optional() }) }), async (req, res) => res.json(await leitura.visitas(ctx(req), req.dados.query)))
 
-  // visitas marcadas no site: a lista, confirmar/recusar/faltou e «chegou» (entra na sala de leitura)
+  // visitas marcadas no site: a lista (com a verificação dos livros), encaminhar ao Comandante, «chegou» e «faltou»
   const ag = servicos.biblioteca.agendamentos
   r.get('/agendamentos', validar({ query: z.object({ de: z.string().max(10).optional(), ate: z.string().max(10).optional(), estado: z.string().max(20).default('') }) }), async (req, res) => res.json(await ag.listar(ctx(req), req.dados.query)))
-  r.put('/agendamentos/:id', validar({ params: pId, body: z.object({ estado: z.string().max(20), resposta: z.string().max(700).optional() }) }), async (req, res) => res.json(await ag.decidir(ctx(req), req.dados.params.id, req.dados.body)))
+  r.post('/agendamentos/:id/encaminhar', validar({ params: pId, body: z.object({ parecer: z.string().max(900).optional(), livros: z.array(z.object({ titulo: z.string().max(250), temos: z.boolean(), nota: z.string().max(250).optional() })).max(10).optional() }) }), async (req, res) => res.json(await ag.encaminhar(ctx(req), req.dados.params.id, req.dados.body)))
+  r.post('/agendamentos/:id/faltou', validar({ params: pId }), async (req, res) => res.json(await ag.faltou(ctx(req), req.dados.params.id)))
   r.post('/agendamentos/:id/chegou', validar({ params: pId, body: z.object({ salaId: E.idNumerico }) }), async (req, res) => res.status(201).json(await ag.chegou(ctx(req), req.dados.params.id, req.dados.body)))
 
   // sugestões de compra, inventário e relatórios
