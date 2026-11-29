@@ -158,6 +158,38 @@ describe('Sistemas separados: Gestão Escolar, Gestão do Site e servidor online
     assert.ok(eu.permissoes.includes('biblioteca.gerir') && !eu.permissoes.some((x) => x.startsWith('academico.')))
   })
 
+  it('a Biblioteca: horário, estantes e salas (com os presentes) vão ao portal; visitas e sugestões do online chegam e a decisão volta', async () => {
+    // o que a Biblioteca configura chega ao servidor online (o portal e o site mostram-no)
+    await p(biblioteca).configuracaoBiblioteca.create({ data: { chave: 'horario', valor: { semana: { 1: [{ abre: '08:00', fecha: '17:00' }] }, encerramentos: [], nota: 'Aberta à segunda' } } })
+    const est = await p(biblioteca).estanteBiblioteca.create({ data: { codigo: 'A', nome: 'Estratégia', local: 'Sala 1' } })
+    const sala = await p(biblioteca).salaLeitura.create({ data: { nome: 'Sala 1', lugares: 25, ocupados: 7 } })
+    await biblioteca.contentor.replicacao.trocar()
+    assert.equal((await p(online).configuracaoBiblioteca.findUnique({ where: { chave: 'horario' } }))?.valor.nota, 'Aberta à segunda')
+    assert.equal((await p(online).estanteBiblioteca.findUnique({ where: { id: est.id } }))?.codigo, 'A')
+    assert.equal((await p(online).salaLeitura.findUnique({ where: { id: sala.id } }))?.ocupados, 7)
+    // a visita marcada no site e a sugestão do portal chegam à Biblioteca
+    const conta = await p(online).contaPortal.findFirst({ where: { numero: 'E2026-0001' } })
+    const ag = await p(online).agendamentoBiblioteca.create({ data: { codigo: 'ABCD2345', nome: 'Visitante', documento: 'BI123456', data: '2026-12-01', hora: '10:00', pessoas: 2 } })
+    const sg = await p(online).sugestaoBiblioteca.create({ data: { contaId: conta.id, nome: conta.nome, titulo: 'Da Guerra' } })
+    await biblioteca.contentor.replicacao.trocar()
+    assert.ok(await p(biblioteca).agendamentoBiblioteca.findUnique({ where: { id: ag.id } }), 'a visita chegou à Biblioteca')
+    assert.ok(await p(biblioteca).sugestaoBiblioteca.findUnique({ where: { id: sg.id } }), 'a sugestão chegou à Biblioteca')
+    // a decisão da Biblioteca volta ao online (o visitante vê-a no site com o código)
+    await p(biblioteca).agendamentoBiblioteca.update({ where: { id: ag.id }, data: { estado: 'confirmado', resposta: 'Esperamos por si.' } })
+    await p(biblioteca).sugestaoBiblioteca.update({ where: { id: sg.id }, data: { estado: 'aceite' } })
+    await biblioteca.contentor.replicacao.trocar()
+    assert.equal((await p(online).agendamentoBiblioteca.findUnique({ where: { id: ag.id } })).estado, 'confirmado')
+    assert.equal((await p(online).sugestaoBiblioteca.findUnique({ where: { id: sg.id } })).estado, 'aceite')
+    // o visitante cancela no site: a Biblioteca sabe
+    await p(online).agendamentoBiblioteca.update({ where: { id: ag.id }, data: { canceladoEm: new Date() } })
+    await biblioteca.contentor.replicacao.trocar()
+    assert.ok((await p(biblioteca).agendamentoBiblioteca.findUnique({ where: { id: ag.id } })).canceladoEm)
+    // as entradas nas salas (com os nomes) e os leitores externos ficam só na Biblioteca
+    const leitor = await p(biblioteca).leitorBiblioteca.create({ data: { numero: 'L-000001', tipo: 'efectivo', nome: 'Capitão Teste' } })
+    await biblioteca.contentor.replicacao.trocar()
+    assert.equal(await p(online).leitorBiblioteca.count({ where: { id: leitor.id } }), 0)
+  })
+
   it('um aviso criado na Gestão Escolar vai para o telemóvel do estudante (as subscrições estão no portal)', async () => {
     const conta = await p(escolar).contaPortal.findFirst({ where: { numero: 'E2026-0001' } })
     await p(online).subscricaoPush.create({ data: { contaId: conta.id, endpoint: 'https://push.teste/aparelho-1', p256dh: 'p', auth: 'a' } })

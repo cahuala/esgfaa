@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { pipeline } from 'node:stream/promises'
+import { Transform } from 'node:stream'
 import { Conflito, ErroValidacao, NaoEncontrado } from '../dominio/comum/erros.js'
 
 /*
@@ -62,7 +63,16 @@ export class ServicoCopias {
     if (fs.existsSync(destino)) throw new Conflito('Já existe uma cópia com esse nome.')
     const temp = `${destino}.parcial`
     try {
-      await pipeline(fluxo, fs.createWriteStream(temp))
+      // no máximo COPIAS_MAX_MB (8 GB por omissão): um ficheiro enorme não enche o disco do servidor
+      const maximo = Number(this.env.COPIAS_MAX_MB || 8192) * 1048576
+      let recebidos = 0
+      const contar = new Transform({ transform(bocado, _c, feito) { recebidos += bocado.length; feito(recebidos > maximo ? new Error('grande demais') : null, bocado) } })
+      try {
+        await pipeline(fluxo, contar, fs.createWriteStream(temp))
+      } catch (e) {
+        if (recebidos > maximo) throw new ErroValidacao(`A cópia é maior do que o permitido (${Math.round(maximo / 1048576)} MB).`)
+        throw e
+      }
       const cab = Buffer.alloc(6)
       const fd = fs.openSync(temp, 'r')
       fs.readSync(fd, cab, 0, 6, 0)

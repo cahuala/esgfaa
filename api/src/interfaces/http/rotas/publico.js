@@ -5,6 +5,7 @@ import { fluxoEventos } from '../../../aplicacao/tempoReal.js'
 import { validar } from '../middlewares/validar.js'
 import { absolutizar, baseUrl } from '../apresentacao.js'
 import * as E from '../esquemas.js'
+import { provaRobo } from '../middlewares/provaRobo.js'
 
 const pItem = z.object({ colecao: z.string().max(40), id: E.id })
 const pBanner = z.object({ id: E.id })
@@ -84,6 +85,25 @@ export function rotasPublicas({ servicos, config, cache }) {
 
   // avisos instantâneos: um comentário aprovado aparece logo a quem está a ler a notícia
   r.get('/eventos', (req, res) => fluxoEventos(req, res, (enviar) => servicos.tempoReal.ouvir('publico', enviar)))
+
+  /*
+    Visitas à biblioteca marcadas no site (sem conta): o horário e as horas livres de um dia, o pedido (com «não sou
+    robô», o campo escondido para robôs e poucos pedidos por endereço), e a consulta e o cancelamento pelo código.
+  */
+  const robo = provaRobo({ config, servicos })
+  const ag = servicos.biblioteca.agendamentos
+  r.get('/biblioteca/desafio', limitar(L.contacto), robo.desafio)
+  r.get('/biblioteca/espaco', async (req, res) => res.json(await servicos.biblioteca.leitura.espacoPortal()))
+  r.get('/biblioteca/disponibilidade', validar({ query: z.object({ data: z.string().max(10) }) }), async (req, res) => res.json(await ag.disponibilidade(req.dados.query.data)))
+  r.post('/biblioteca/agendamentos', limitar(L.agendamento, { mensagem: 'Já fez vários pedidos. Aguarde um pouco ou contacte a biblioteca.' }), robo.exigir,
+    validar({ body: z.object({ nome: z.string().max(200), documento: z.string().max(60), instituicao: z.string().max(200).optional(), email: z.string().max(200).optional(), contacto: z.string().max(40), data: z.string().max(10), hora: z.string().max(5), pessoas: z.coerce.number().int(), motivo: z.string().max(600), website: z.string().max(200).optional(), prova: z.any().optional() }) }),
+    async (req, res) => {
+      if (req.dados.body.website) return res.status(201).json({ ok: true }) // campo escondido: só robôs o preenchem
+      res.status(201).json(await ag.agendar(req.dados.body))
+    })
+  const pCodigo = z.object({ codigo: z.string().max(12) })
+  r.get('/biblioteca/agendamentos/:codigo', limitar(L.contacto), validar({ params: pCodigo }), async (req, res) => res.json(await ag.consultar(req.dados.params.codigo)))
+  r.post('/biblioteca/agendamentos/:codigo/cancelar', limitar(L.contacto), validar({ params: pCodigo }), async (req, res) => res.json(await ag.cancelar(req.dados.params.codigo)))
 
   // formulário de contacto do site
   r.post(

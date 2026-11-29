@@ -159,3 +159,48 @@ describe('biblioteca: leitores, salas de leitura, sugestões, inventário e rela
     assert.equal(r.novos.leitores, 3)
   })
 })
+
+describe('biblioteca: visitas marcadas no site (sem conta)', () => {
+  let amb, bib, sala
+  before(async () => {
+    amb = await criarAmbiente({ relogio: relogioFalso('2026-11-02T09:00:00Z') }) // segunda, 10:00 em Luanda
+    bib = amb.com((await amb.criarUtilizador('bibliotecario')).token)
+    sala = (await bib.post('/api/admin/biblioteca/salas').send({ nome: 'Sala 1', lugares: 4 }).expect(201)).body.salas[0]
+  })
+  after(() => amb.fechar())
+  const pedido = (x = {}) => amb.http().post('/api/publico/biblioteca/agendamentos').send({ nome: 'Visitante Externo', documento: '001122LA033', contacto: '923000000', data: '2026-11-02', hora: '11:00', pessoas: 3, motivo: 'Pesquisa sobre estratégia', ...x })
+
+  it('o visitante vê as horas livres, pede, consulta e cancela pelo código; a biblioteca confirma e regista a chegada', async () => {
+    const hoje = (await amb.http().get('/api/publico/biblioteca/disponibilidade?data=2026-11-02').expect(200)).body
+    assert.equal(hoje.horas[0].hora, '11:00') // as horas já passadas (e a próxima meia hora) não aparecem
+    assert.equal(hoje.lotacao, 4)
+    assert.equal((await amb.http().get('/api/publico/biblioteca/disponibilidade?data=2026-11-08').expect(200)).body.fechado, true) // domingo
+    assert.equal((await pedido({ hora: '10:30' })).status, 400)
+    assert.equal((await pedido({ data: '2027-03-01' })).status, 400) // mais de 60 dias
+    const a = (await pedido().expect(201)).body
+    assert.match(a.codigo, /^[A-Z0-9]{8}$/)
+    assert.equal(a.estado, 'pendente')
+    assert.match((await pedido({ documento: 'OUTRO123', pessoas: 2 })).body.erro, /só há 1 lugar/)
+    assert.match((await pedido({ hora: '12:00' })).body.erro, /Já tem uma visita/)
+    // o robô que preenche o campo escondido não cria nada
+    await pedido({ website: 'http://spam', documento: 'ROBO12345' }).expect(201)
+    // a biblioteca vê, recusa sem motivo não, confirma; o visitante vê a resposta
+    const l = (await bib.get('/api/admin/biblioteca/agendamentos?de=2026-11-02&ate=2026-11-02').expect(200)).body
+    assert.equal(l.agendamentos.length, 1)
+    assert.equal(l.porConfirmar, 1)
+    assert.equal((await bib.put(`/api/admin/biblioteca/agendamentos/${l.agendamentos[0].id}`).send({ estado: 'recusado' })).status, 400)
+    await bib.put(`/api/admin/biblioteca/agendamentos/${l.agendamentos[0].id}`).send({ estado: 'confirmado', resposta: 'Esperamos por si.' }).expect(200)
+    const visto = (await amb.http().get(`/api/publico/biblioteca/agendamentos/${a.codigo}`).expect(200)).body
+    assert.deepEqual([visto.estado, visto.resposta], ['confirmado', 'Esperamos por si.'])
+    assert.equal((await amb.http().get('/api/publico/biblioteca/agendamentos/ZZZZZZZZ')).status, 404)
+    // chegou: entra na sala de leitura
+    const v = (await bib.post(`/api/admin/biblioteca/agendamentos/${l.agendamentos[0].id}/chegou`).send({ salaId: sala.id }).expect(201)).body
+    assert.deepEqual([v.nome, v.tipo], ['Visitante Externo', 'visitante'])
+    assert.equal((await amb.http().post(`/api/publico/biblioteca/agendamentos/${a.codigo}/cancelar`)).status, 409) // já realizada
+    // outro pedido, cancelado pelo próprio: deixa de contar e a biblioteca já não o decide
+    const b = (await pedido({ documento: 'B2B2B2B2', hora: '14:00', pessoas: 1 }).expect(201)).body
+    assert.equal((await amb.http().post(`/api/publico/biblioteca/agendamentos/${b.codigo}/cancelar`).expect(200)).body.estado, 'cancelado')
+    const id = (await bib.get('/api/admin/biblioteca/agendamentos?de=2026-11-02&ate=2026-11-02')).body.agendamentos.find((x) => x.codigo === b.codigo).id
+    assert.equal((await bib.put(`/api/admin/biblioteca/agendamentos/${id}`).send({ estado: 'confirmado' })).status, 409)
+  })
+})

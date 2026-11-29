@@ -1559,6 +1559,33 @@ model ConfiguracaoBiblioteca {
   @@map("biblioteca_config")
 }
 
+// visitas marcadas no site (sem conta): o visitante pede o dia e a hora; a biblioteca confirma ou recusa; no dia,
+// «chegou» regista a entrada na sala. O código serve ao visitante para consultar ou cancelar.
+model AgendamentoBiblioteca {
+  id            Int       @id @default(autoincrement())
+  codigo        String    @unique
+  nome          String
+  documento     String    @default("")
+  instituicao   String    @default("")
+  email         String    @default("")
+  contacto      String    @default("")
+  data          String // AAAA-MM-DD
+  hora          String // HH:MM
+  pessoas       Int       @default(1)
+  motivo        String    @default("")
+  // a decisão da biblioteca: pendente | confirmado | recusado | realizado | faltou
+  estado        String    @default("pendente")
+  resposta      String    @default("")
+  respondidoEm  DateTime? @map("respondido_em") @db.Timestamptz(3)
+  respondidoPor String    @default("") @map("respondido_por")
+  // o visitante cancelou (no site)
+  canceladoEm   DateTime? @map("cancelado_em") @db.Timestamptz(3)
+  criadoEm      DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+
+  @@index([data])
+  @@map("biblioteca_agendamentos")
+}
+
 // quem está (ou esteve) a ler numa sala: entrada e saída; o leitor é uma conta do portal, um leitor da biblioteca
 // ou um visitante só com o nome e o documento
 model VisitaBiblioteca {

@@ -16,6 +16,7 @@ const LIGACOES = [
   { para: '/Eventos', texto: 'Eventos' },
   { para: '/Artigos', texto: 'Artigos' },
   { para: '/Revista', texto: 'Revista' },
+  { para: '/Biblioteca', texto: 'Biblioteca' },
   { para: '/Contactos', texto: 'Contactos' },
 ]
 

@@ -116,6 +116,7 @@ import { RepositorioBiblioteca } from './infraestrutura/repositorios/biblioteca.
 import { ServicoCatalogo } from './aplicacao/biblioteca/catalogo.js'
 import { ServicoCirculacao } from './aplicacao/biblioteca/circulacao.js'
 import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
+import { ServicoAgendamentos } from './aplicacao/biblioteca/agendamentos.js'
 import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibliotecaLeitura.js'
 import { RepositorioIntegridade } from './infraestrutura/repositorios/integridade.js'
 import { ServicoOriginalidade } from './aplicacao/integridade/originalidade.js'
@@ -359,6 +360,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   originalidade.aoInstrucoesIA = (x) => servicos.seguranca.registarInstrucoesIA(x)
   // o que fica à espera do Comandante chega-lhe também por e-mail
   servicos.tempoReal = tempoReal
+  // visitas à biblioteca marcadas no site
+  servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico })
   servicos.avisosComandante = new ServicoAvisosComandante({ utilizadores: r.utilizadores, papeis: r.papeis, correio, registar: (x) => console.error(JSON.stringify(x)) })
   servicos.avisosComandante.ligar(auditoria)
   // sistemas separados: a troca com os outros (o que é de cada um; sem passar pela cifra — vai tal como está guardado)
