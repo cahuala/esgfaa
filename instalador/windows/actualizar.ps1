@@ -193,6 +193,26 @@ if (Test-Path $PortalLocal) {
   $novas = @(Get-Content $FicheiroPortal -Encoding UTF8 | Where-Object { $_ -match '^(PORTAL_API_URL|INTEGRACAO_CHAVE)=.+' })
   if ($novas.Count -eq 2) { $linhas = @($linhas | Where-Object { $_ -notmatch '^(PORTAL_API_URL|INTEGRACAO_CHAVE)=' }) + $novas; Ok "ligação ao portal: $(($novas[0]) -replace '^PORTAL_API_URL=', '')" }
 }
+# a Cibersegurança neste servidor (C:\ESG-Ciberseguranca): toda a comunicação com os outros sistemas passa por ela
+# (verifica cada pedido e só então o entrega) e o Pessoal só aceita as consultas que trazem o selo dela
+$CiberLocal = 'C:\ESG-Ciberseguranca\config\ciberseguranca.env'
+if (Test-Path $CiberLocal) {
+  $portaCiber = (Select-String -Path $CiberLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  $chaveCiber = (Select-String -Path $CiberLocal -Pattern '^CIBERSEGURANCA_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
+  $portaPessoal = ($linhas | Where-Object { $_ -match '^PORT=(\d+)$' } | Select-Object -First 1) -replace '^PORT=', ''
+  if ($portaCiber -and $chaveCiber) {
+    $linhas = @($linhas | Where-Object { $_ -notmatch '^CIBERSEGURANCA_(URL|CHAVE)=' }) + "CIBERSEGURANCA_URL=http://127.0.0.1:$portaCiber" + "CIBERSEGURANCA_CHAVE=$chaveCiber"
+    # o Pessoal fica nos destinos autorizados da Cibersegurança (reinicia-se só ela, e só se mudou)
+    $lc = @(Get-Content $CiberLocal -Encoding UTF8)
+    $d = @((($lc | Where-Object { $_ -match '^CIBERSEGURANCA_DESTINOS=' } | Select-Object -First 1) -replace '^CIBERSEGURANCA_DESTINOS=', '') -split ',' | Where-Object { $_ })
+    if ($portaPessoal -and $d -notcontains "http://127.0.0.1:$portaPessoal") {
+      $lc = @($lc | Where-Object { $_ -notmatch '^CIBERSEGURANCA_DESTINOS=' }) + "CIBERSEGURANCA_DESTINOS=$((@($d) + "http://127.0.0.1:$portaPessoal") -join ',')"
+      [IO.File]::WriteAllLines($CiberLocal, [string[]]$lc, (New-Object Text.UTF8Encoding $false))
+      if (Get-Service 'ESG-Ciberseguranca' -ErrorAction SilentlyContinue) { Restart-Service 'ESG-Ciberseguranca' -Force -ErrorAction SilentlyContinue }
+    }
+    Ok 'comunica com os outros sistemas pela Cibersegurança deste servidor'
+  }
+}
 # a Biblioteca neste servidor (C:\ESG-Biblioteca): o Pessoal envia-lhe o efectivo da Escola e pergunta-lhe o «nada consta»
 $BibliotecaLocal = 'C:\ESG-Biblioteca\config\biblioteca.env'
 if (Test-Path $BibliotecaLocal) {

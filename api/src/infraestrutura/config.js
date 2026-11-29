@@ -78,6 +78,11 @@ const ESQUEMA = z.object({
   PESSOAL_API_URL: z.union([z.literal(''), z.url()]).default(''),
   // a Biblioteca na rede interna (sistemas separados): o «nada consta» dos estudantes antes dos diplomas
   BIBLIOTECA_API_URL: z.union([z.literal(''), z.url()]).default(''),
+  // a passagem da Cibersegurança: quem envia manda os pedidos a outros sistemas por ela (CIBERSEGURANCA_URL); quem
+  // recebe só aceita o que traz o selo dela (CIBERSEGURANCA_CHAVE); no Sistema de Cibersegurança, os destinos permitidos
+  CIBERSEGURANCA_URL: z.union([z.literal(''), z.url()]).default(''),
+  CIBERSEGURANCA_CHAVE: z.union([z.literal(''), z.string().min(32, 'CIBERSEGURANCA_CHAVE deve ter pelo menos 32 caracteres.')]).default(''),
+  CIBERSEGURANCA_DESTINOS: z.string().default(''),
   // anti-plágio: pesquisa na internet (Brave Search) e avaliação de IA / traduções (Claude)
   BRAVE_API_KEY: z.string().default(''),
   PESQUISAS_WEB_POR_DOCUMENTO: inteiro(8, 0, 40),
@@ -175,6 +180,7 @@ export function criarConfig(env = process.env, extras = {}) {
     chaveIntegracaoPessoal: e.INTEGRACAO_CHAVE,
     urlPessoal: e.PESSOAL_API_URL.replace(/\/$/, ''),
     urlBiblioteca: e.BIBLIOTECA_API_URL.replace(/\/$/, ''),
+    ciberseguranca: { url: e.CIBERSEGURANCA_URL.replace(/\/$/, ''), chave: e.CIBERSEGURANCA_CHAVE, destinos: e.CIBERSEGURANCA_DESTINOS.split(',').map((x) => x.trim()).filter(Boolean) },
     aprovacaoComandante: e.APROVACAO_COMANDANTE === 'sim',
     // o painel de gestão só abre a partir destas redes (a rede interna da Escola), ex.: «10.0.0.0/8,192.168.0.0/16»;
     // vazio = de qualquer lado. O site, o Portal Académico e a ligação do Pessoal continuam na internet.

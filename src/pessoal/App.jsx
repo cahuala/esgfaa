@@ -42,6 +42,7 @@ import Declaracoes from './paginas/Declaracoes'
 import HistoricoEfectivos from './paginas/HistoricoEfectivos'
 import Expediente from './paginas/Expediente'
 import Mensagens from './paginas/Mensagens'
+import Reunioes from './paginas/Reunioes'
 import Privacidade from './paginas/Privacidade'
 import PedidosDados from './paginas/PedidosDados'
 import Utilizadores from './paginas/Utilizadores'
@@ -173,6 +174,8 @@ export default function App() {
           <Route path="/ferias" element={<Ferias />} />
           <Route path="/expediente/:id" element={<Expediente />} />
           <Route path="/mensagens" element={<Mensagens />} />
+          <Route path="/reunioes" element={<Reunioes />} />
+          <Route path="/reunioes/:id" element={<Reunioes />} />
           <Route path="/mensagens/:id" element={<Mensagens />} />
           <Route path="/utilizadores" element={<Area id="utilizadores"><Utilizadores /></Area>} />
           <Route path="/auditoria" element={<Area id="auditoria"><Auditoria /></Area>} />

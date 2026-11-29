@@ -48,6 +48,13 @@ export function rotasBiblioteca({ servicos, config, privados }) {
 
   // leitores da biblioteca (pessoal da Escola, externos, visitantes)
   const leitorB = z.object({ tipo: z.string().max(20).optional(), nome: z.string().max(200).optional(), documento: z.string().max(60).optional(), nip: z.string().max(30).optional(), instituicao: z.string().max(200).optional(), contacto: z.string().max(60).optional(), email: z.string().max(200).optional(), validoAte: z.string().max(30).nullable().optional(), ativo: z.boolean().optional(), observacoes: z.string().max(600).optional() })
+  // a ficha do pessoal da Escola (igual à do Sistema de Pessoal, sem o sensível) e a fotografia: consultadas ao vivo
+  r.get('/leitores-biblioteca/:id/ficha', validar({ params: pId }), async (req, res) => res.json(await circulacao.fichaDoPessoal(ctx(req), req.dados.params.id)))
+  r.get('/leitores-biblioteca/:id/foto', validar({ params: pId }), async (req, res) => {
+    const f = await circulacao.fotoDoPessoal(ctx(req), req.dados.params.id)
+    if (!f) return res.status(404).json({ erro: 'Sem fotografia.', codigo: 'nao_encontrado' })
+    res.set('Cache-Control', 'private, no-store').type(f.tipo).send(f.dados)
+  })
   r.get('/leitores-biblioteca', validar({ query: z.object({ q: z.string().max(100).default(''), tipo: z.string().max(20).default('') }) }), async (req, res) => res.json(await leitura.leitores(ctx(req), req.dados.query)))
   r.post('/leitores-biblioteca', validar({ body: leitorB }), async (req, res) => res.status(201).json(await leitura.criarLeitor(ctx(req), req.dados.body)))
   r.put('/leitores-biblioteca/:id', validar({ params: pId, body: leitorB }), async (req, res) => res.json(await leitura.editarLeitor(ctx(req), req.dados.params.id, req.dados.body)))

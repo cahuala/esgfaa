@@ -239,11 +239,25 @@ export function rotas({ servicos: s, config }) {
   r.post('/mensagens/conversas/:id', validar({ params: E.pId }), anexos.single('ficheiro'), async (req, res) => res.status(201).json(await s.mensagens.enviar(u(req), req.dados.params.id, { texto: req.body?.texto ?? '' }, req.file)))
   r.get('/mensagens/anexo/:id', validar({ params: E.pId }), async (req, res) => enviarFicheiro(res, await s.mensagens.anexo(u(req), req.dados.params.id)))
 
-  // contadores do cabeçalho: documentos por receber e mensagens por ler
+  // reuniões do Comandante com os chefes das repartições (presenciais): convocatória, presenças, documentos, acta
+  const R_ = z.object({ titulo: z.string().trim().min(3).max(200), data: z.string().max(40), duracaoMin: z.coerce.number().int().min(15).max(600).default(60), local: z.string().max(200).default(''), ordemTrabalhos: z.string().max(5000).default(''), convocados: z.array(z.number().int().positive()).max(200) })
+  r.get('/reunioes', async (req, res) => res.json(await s.reunioes.listar(u(req))))
+  r.get('/reunioes/candidatos', async (req, res) => res.json(await s.reunioes.candidatos(u(req))))
+  r.post('/reunioes', validar({ body: R_ }), async (req, res) => res.status(201).json(await s.reunioes.marcar(u(req), req.dados.body)))
+  r.get('/reunioes/:id', validar({ params: E.pId }), async (req, res) => res.json(await s.reunioes.obter(u(req), req.dados.params.id)))
+  r.put('/reunioes/:id', validar({ params: E.pId, body: R_.partial() }), async (req, res) => res.json(await s.reunioes.alterar(u(req), req.dados.params.id, req.dados.body)))
+  r.post('/reunioes/:id/responder', validar({ params: E.pId, body: z.object({ resposta: z.enum(['presente', 'ausente', 'representado']), observacao: z.string().max(300).default('') }) }), async (req, res) => res.json(await s.reunioes.responder(u(req), req.dados.params.id, req.dados.body)))
+  r.post('/reunioes/:id/documentos', validar({ params: E.pId }), anexos.array('documentos', 20), async (req, res) => res.json(await s.reunioes.juntarDocumentos(u(req), req.dados.params.id, req.files ?? [], String(req.body?.assunto ?? ''))))
+  r.get('/reunioes/documentos/:id', validar({ params: E.pId }), async (req, res) => enviarFicheiro(res, await s.reunioes.documento(u(req), req.dados.params.id)))
+  r.delete('/reunioes/documentos/:id', validar({ params: E.pId }), async (req, res) => res.json(await s.reunioes.retirarDocumento(u(req), req.dados.params.id)))
+  r.post('/reunioes/:id/concluir', validar({ params: E.pId, body: z.object({ acta: z.string().max(20000), apreciacoes: z.record(z.string(), z.string().max(1000)).default({}) }) }), async (req, res) => res.json(await s.reunioes.concluir(u(req), req.dados.params.id, req.dados.body)))
+  r.post('/reunioes/:id/cancelar', validar({ params: E.pId, body: z.object({ motivo: z.string().max(500) }) }), async (req, res) => res.json(await s.reunioes.cancelar(u(req), req.dados.params.id, req.dados.body)))
+
+  // contadores do cabeçalho: documentos por receber, mensagens por ler e convocatórias por responder
   r.get('/avisos', async (req, res) => {
     const c = await s.expediente.contadores(u(req))
     // na Secretária digital: os documentos e as propostas à espera do Comandante
-    res.json({ ...c, porDespachar: c.porDespachar + (await s.propostas.contarADespacho(u(req))) + (await s.despachos.contarPendentes(u(req))), mensagens: await s.mensagens.naoLidas(u(req)) })
+    res.json({ ...c, porDespachar: c.porDespachar + (await s.propostas.contarADespacho(u(req))) + (await s.despachos.contarPendentes(u(req))), mensagens: await s.mensagens.naoLidas(u(req)), reunioes: await s.reunioes.porResponder(u(req)) })
   })
 
   // carreiras

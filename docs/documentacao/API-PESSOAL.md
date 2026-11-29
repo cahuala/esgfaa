@@ -1,6 +1,6 @@
 # Referência da API do Sistema de Gestão de Pessoal (`api-pessoal/`)
 
-> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 196 rotas.
+> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 209 rotas.
 
 Servidor próprio, só na rede interna, com base de dados própria. Respostas em JSON; erros como `{ "erro": "mensagem", "codigo": "..." }`. Validação com zod (`api-pessoal/src/http/esquemas.js`).
 
@@ -8,7 +8,7 @@ Servidor próprio, só na rede interna, com base de dados própria. Respostas em
 
 Só na rede interna. Sessão em cookie HttpOnly; depois de autenticar, `podeNaRota(papel, método, caminho)` decide antes de chegar ao serviço (por área: ver nas leituras, alterar nas escritas), e os serviços voltam a confirmar o que é sensível. Todas as alterações ficam na auditoria.
 
-Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 190 rotas.
+Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 201 rotas.
 
 #### Desafio
 
@@ -255,11 +255,27 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 | `POST` | `/api/mensagens/conversas/:id` | params: pId | `mensagens.enviar` | ficheiro |
 | `GET` | `/api/mensagens/anexo/:id` | params: pId | `mensagens.anexo` | ficheiro |
 
+#### Reunioes
+
+| Método | Endereço | Validação | Serviço | Notas |
+|---|---|---|---|---|
+| `GET` | `/api/reunioes` |  | `reunioes.listar` |  |
+| `GET` | `/api/reunioes/candidatos` |  | `reunioes.candidatos` |  |
+| `POST` | `/api/reunioes` | body: R_ | `reunioes.marcar` |  |
+| `GET` | `/api/reunioes/:id` | params: pId | `reunioes.obter` |  |
+| `PUT` | `/api/reunioes/:id` | params: pId, body: R_.partial | `reunioes.alterar` |  |
+| `POST` | `/api/reunioes/:id/responder` | params: pId, body: esquema na rota | `reunioes.responder` |  |
+| `POST` | `/api/reunioes/:id/documentos` | params: pId | `reunioes.juntarDocumentos` |  |
+| `GET` | `/api/reunioes/documentos/:id` | params: pId | `reunioes.documento` | ficheiro |
+| `DELETE` | `/api/reunioes/documentos/:id` | params: pId | `reunioes.retirarDocumento` |  |
+| `POST` | `/api/reunioes/:id/concluir` | params: pId, body: esquema na rota | `reunioes.concluir` |  |
+| `POST` | `/api/reunioes/:id/cancelar` | params: pId, body: esquema na rota | `reunioes.cancelar` |  |
+
 #### Avisos
 
 | Método | Endereço | Validação | Serviço | Notas |
 |---|---|---|---|---|
-| `GET` | `/api/avisos` |  | `expediente.contadores` | contadores do cabeçalho: documentos por receber e mensagens por ler |
+| `GET` | `/api/avisos` |  | `expediente.contadores` | contadores do cabeçalho: documentos por receber, mensagens por ler e convocatórias por responder |
 
 #### Carreira
 
@@ -429,13 +445,15 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 
 Só a Gestão Escolar e a Biblioteca, na rede interna, em pedido assinado (INTEGRACAO_CHAVE, cabeçalhos X-Esg-*). Devolve os dados pessoais pedidos, sem os guardar do outro lado; cada consulta fica na auditoria.
 
-Ficheiro: [`api-pessoal/src/http/integracao.js`](../../api-pessoal/src/http/integracao.js) · 1 rotas.
+Ficheiro: [`api-pessoal/src/http/integracao.js`](../../api-pessoal/src/http/integracao.js) · 3 rotas.
 
 #### Geral
 
 | Método | Endereço | Validação | Serviço | Notas |
 |---|---|---|---|---|
 | `POST` | `/api/integracao/fichas` |  | `consultaFichas.fichas` |  |
+| `POST` | `/api/integracao/ficha` |  | `consultaFichas.ficha` | a ficha (Identificação, Militar, Formação e Carreira) e a fotografia, para a Biblioteca |
+| `POST` | `/api/integracao/foto` |  | `consultaFichas.foto` |  |
 
 ## Relógios de ponto (protocolo ADMS/iclock)
 

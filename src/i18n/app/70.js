@@ -38,4 +38,8 @@ export default [
   ['Habilitação', 'Education', 'Formation', 'Formación'],
   ['Área de formação', 'Field of study', 'Domaine de formation', 'Área de formación'],
   ['Função', 'Position', 'Fonction', 'Función'],
+  ['Comunicação entre os sistemas (passagem da Cibersegurança)', 'Communication between the systems (Cybersecurity gateway)', 'Communication entre les systèmes (passerelle de Cybersécurité)', 'Comunicación entre los sistemas (pasarela de Ciberseguridad)'],
+  ['{0} passagem(ns) recentes, {1} recusada(s). Destinos autorizados: {2}. Selo para os destinos: {3}.', '{0} recent passage(s), {1} refused. Authorised destinations: {2}. Seal for the destinations: {3}.', '{0} passage(s) récent(s), {1} refusé(s). Destinations autorisées : {2}. Sceau pour les destinations : {3}.', '{0} paso(s) recientes, {1} rechazado(s). Destinos autorizados: {2}. Sello para los destinos: {3}.'],
+  ['A passagem não está configurada nesta instalação (CIBERSEGURANCA_DESTINOS): os sistemas comunicam directamente.', 'The gateway is not configured in this installation (CIBERSEGURANCA_DESTINOS): the systems talk directly.', 'La passerelle n’est pas configurée dans cette installation (CIBERSEGURANCA_DESTINOS) : les systèmes communiquent directement.', 'La pasarela no está configurada en esta instalación (CIBERSEGURANCA_DESTINOS): los sistemas se comunican directamente.'],
+  ['recusado', 'refused', 'refusé', 'rechazado'],
 ]

@@ -19,6 +19,8 @@ describe('só o Pessoal guarda os dados pessoais', () => {
     ligada: true,
     porContas: async (ids) => { consultas.push(['conta', ids]); return { ligada: true, erro: null, dados: Object.fromEntries(ids.map((id) => [id, { telefone: '923 000 999', naturalidade: 'Huambo' }])) } },
     porPessoas: async (ids) => { consultas.push(['pessoa', ids]); return { ligada: true, erro: null, dados: Object.fromEntries(ids.map((id) => [id, { telefone: '912 000 111', dataNascimento: '1980-01-01' }])) } },
+    ficha: async (pessoaId) => ({ id: Number(pessoaId), nome: 'Capitão Efectivo Teste', postoNome: 'Capitão', tipo: 'militar', temFoto: false, cursos: [] }),
+    foto: async () => null,
     async completarContas(contas) { const r = await this.porContas(contas.map((c) => c.id)); for (const c of contas) c.dados = { ...(c.dados ?? {}), ...r.dados[c.id] }; return { ligada: true, erro: null } },
   }
   const pedir = (caminho, obj) => {
@@ -57,6 +59,10 @@ describe('só o Pessoal guarda os dados pessoais', () => {
     const fl = (await adm.get(`/api/admin/biblioteca/leitores/${l.id}?externo=1`).expect(200)).body
     assert.deepEqual([fl.doPessoal, fl.fichaPessoal.dados.telefone], [true, '912 000 111'])
     assert.ok(consultas.some(([t, ids]) => t === 'pessoa' && ids.includes(700)))
+    // a ficha igual à do Pessoal (os separadores autorizados), consultada ao vivo
+    const ficha = (await adm.get(`/api/admin/biblioteca/leitores-biblioteca/${l.id}/ficha`).expect(200)).body
+    assert.deepEqual([ficha.ficha.postoNome, ficha.leitor.numero], ['Capitão', l.numero])
+    assert.equal((await adm.get(`/api/admin/biblioteca/leitores-biblioteca/${l.id}/foto`)).status, 404)
     // repetir não cria outro; sair da Escola desactiva
     assert.equal((await pedir('efectivos', { efectivos: [ef(true)] }).expect(200)).body.novos, 0)
     await pedir('efectivos', { efectivos: [ef(false)] }).expect(200)

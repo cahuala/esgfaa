@@ -121,6 +121,14 @@ livros da biblioteca que ainda tem (pergunta à Biblioteca). A Biblioteca recebe
 **Actor**: qualquer conta. Envia documentos a outra área (com anexos), recebe, encaminha; mensagens internas;
 contadores no cabeçalho.
 
+### UC-P7A Reunião do Comandante com os chefes das repartições
+**Actores**: Comandante (convoca), chefes (convocados). **Fluxo**: Reuniões → «Marcar reunião» (assunto, dia e hora,
+duração, local, ordem de trabalhos; «Todos os chefes» marca os chefes pela orgânica) → os convocados vêem a
+convocatória e o contador no menu → respondem (presente, ausente com motivo, representado por quem) → juntam
+documentos para apreciação (PDF, Word, Excel, imagens), que todos lêem antes → depois da reunião, quem convocou regista
+a acta e a decisão sobre cada documento (ou cancela, com motivo). **Regras**: só os convocados e quem convocou vêem a
+reunião; mudar o dia volta a pedir as respostas; a convocatória imprime-se.
+
 ### UC-P8 Dar e retirar permissões
 **Actor**: **Comandante**. «O que cada conta pode fazer»: escolhe as áreas (ver/alterar) de cada conta; vale logo.
 
@@ -213,6 +221,11 @@ estatísticas por pergunta.
 ### UC-A6 Fórum, mensagens e avisos
 **Actores**: Docente, Estudante. Tópicos de discussão e de perguntas e respostas; mensagens privadas; avisos da
 cadeira e da Administração Escolar; notificações no telemóvel.
+
+### UC-A6A Conversa entre docente e estudante (segurança)
+É instantânea: quem recebe é avisado logo (página aberta, telemóvel, e-mail). Só se conversa com quem partilha uma
+cadeira; o texto fica cifrado na base de dados; o aviso diz só quem escreveu (o conteúdo nunca sai do portal);
+limite de mensagens por minuto e de tamanho; ligações de phishing recusadas.
 
 ### UC-A7 Consultar notas e percurso
 **Actor**: Estudante. Notas (matriz disciplinas × provas, nota final, situação), percurso académico em linha do tempo,

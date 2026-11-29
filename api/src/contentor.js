@@ -121,6 +121,7 @@ import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibl
 import { ServicoProcuraGeral } from './aplicacao/procuraGeral.js'
 import { criarFichasPessoal } from './infraestrutura/pessoal/fichasPessoal.js'
 import { criarNadaConsta } from './infraestrutura/pessoal/nadaConsta.js'
+import { ServicoPassagem, viaCiberseguranca } from './aplicacao/passagem.js'
 import { RepositorioIntegridade } from './infraestrutura/repositorios/integridade.js'
 import { ServicoOriginalidade } from './aplicacao/integridade/originalidade.js'
 import { extrairTexto } from './infraestrutura/texto/extrair.js'
@@ -224,10 +225,12 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   const fora = config.dadosForaDeAngola
   const claude = fora && config.ia?.chave ? new ClienteClaude({ chave: config.ia.chave, modelo: config.ia.modelo }) : null
   // a consulta da ficha no Sistema de Pessoal (só ele guarda os dados pessoais; aqui só se juntam à resposta)
-  const fichasPessoal = 'fichasPessoal' in externos ? externos.fichasPessoal : criarFichasPessoal({ url: config.urlPessoal, chave: config.chaveIntegracaoPessoal, sistema: config.sistema ?? 'completo' })
+  // a comunicação com os outros sistemas passa pela Cibersegurança, quando ela existe (CIBERSEGURANCA_URL)
+  const rede = viaCiberseguranca(externos.rede ?? fetch, config.ciberseguranca?.url)
+  const fichasPessoal = 'fichasPessoal' in externos ? externos.fichasPessoal : criarFichasPessoal({ url: config.urlPessoal, chave: config.chaveIntegracaoPessoal, sistema: config.sistema ?? 'completo', enviar: rede })
   // o «nada consta» da Biblioteca antes dos diplomas: na instalação completa, o serviço daqui; separados, a Biblioteca da rede
   const completo = !config.sistema || config.sistema === 'completo'
-  const nadaConsta = 'nadaConsta' in externos ? externos.nadaConsta : criarNadaConsta({ local: completo ? (x) => servicos.biblioteca.leitura.pendencias(x) : null, url: config.urlBiblioteca, chave: config.chaveIntegracaoPessoal })
+  const nadaConsta = 'nadaConsta' in externos ? externos.nadaConsta : criarNadaConsta({ local: completo ? (x) => servicos.biblioteca.leitura.pendencias(x) : null, url: config.urlBiblioteca, chave: config.chaveIntegracaoPessoal, enviar: rede })
   const ext = {
     pesquisaWeb: fora && config.pesquisaWeb?.chave ? new PesquisaBrave({ chave: config.pesquisaWeb.chave }) : null,
     obterPagina, claude, ...externos,
@@ -378,10 +381,12 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   // sistemas separados: a troca com os outros (o que é de cada um; sem passar pela cifra — vai tal como está guardado)
   // o Sistema de Cibersegurança só observa (não troca dados): usa a chave só para assinar as consultas
   const replicacao = !['completo', 'ciberseguranca'].includes(config.sistema) && config.replicacao.chave
-    ? new Replicacao({ prisma: prismaBase, Prisma, sistema: config.sistema, chave: config.replicacao.chave, url: config.replicacao.url, pares: config.replicacao.pares, intervaloS: config.replicacao.intervaloS, urlBaseDados: config.urlBaseDados, privados, pastaUploads: config.pastaUploads, registar: (x) => console.error(JSON.stringify(x)),
+    ? new Replicacao({ prisma: prismaBase, Prisma, sistema: config.sistema, chave: config.replicacao.chave, url: config.replicacao.url, pares: config.replicacao.pares, intervaloS: config.replicacao.intervaloS, urlBaseDados: config.urlBaseDados, privados, pastaUploads: config.pastaUploads, fetch: rede, registar: (x) => console.error(JSON.stringify(x)),
       // no servidor online: os avisos que chegam da Gestão Escolar vão logo para os telemóveis e as páginas abertas
       aoCriar: config.sistema === 'online' ? (modelo, d) => (modelo === 'Notificacao' ? notificacoes.avisarRecebido(d) : null) : null })
     : null
+  // a passagem da Cibersegurança (no Sistema de Cibersegurança e na instalação completa): verifica e entrega
+  servicos.passagem = new ServicoPassagem({ destinos: config.ciberseguranca?.destinos ?? [], chaveCiber: config.ciberseguranca?.chave ?? '', chaveIntegracao: config.chaveIntegracaoPessoal, chaveReplicacao: config.replicacao.chave, monitor: servicos.seguranca.monitor, buscar: externos.buscarPassagem ?? fetch })
   // o centro de cibersegurança e monitorização (todos os sistemas num ecrã)
   // as cópias de segurança (fazer, descarregar, carregar e restaurar)
   servicos.copiasSeguranca = new ServicoCopiasSeguranca({ raiz: RAIZ_API, auditoria })

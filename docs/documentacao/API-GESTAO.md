@@ -1,6 +1,6 @@
 # Referência da API da Gestão Escolar, Site, Biblioteca e Portal (`api/`)
 
-> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 506 rotas.
+> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 509 rotas.
 
 Um só código (`api/`) serve vários sistemas separados, conforme `SISTEMA` (escolar, site, biblioteca, ciberseguranca, online): cada um só monta as rotas que lhe pertencem (ver `api/src/interfaces/http/app.js`). Respostas em JSON; erros como `{ "erro": "mensagem", "codigo": "..." }` com o estado HTTP certo (400 validação, 401 sem sessão, 403 sem permissão, 404, 409 conflito, 429 limite). As entradas são validadas com zod (`api/src/interfaces/http/esquemas.js`); a coluna «Validação» diz que esquema valida os parâmetros (`params`), a consulta (`query`) e o corpo (`body`).
 
@@ -39,7 +39,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/publico.js`](../../api/src/interfaces/
 
 Sessão do painel em cookie HttpOnly (`/api/admin/entrar`), só a partir das redes internas configuradas (`PAINEL_REDES`). Cada serviço confirma a permissão do papel (`actor.exigir("recurso.acao")`): as regras estão no servidor, não no menu. Os papéis que a exigem só passam do perfil depois de ligar a verificação em dois passos.
 
-Ficheiro: [`api/src/interfaces/http/rotas/admin.js`](../../api/src/interfaces/http/rotas/admin.js) · 70 rotas.
+Ficheiro: [`api/src/interfaces/http/rotas/admin.js`](../../api/src/interfaces/http/rotas/admin.js) · 71 rotas.
 
 #### Sessão
 
@@ -110,6 +110,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/admin.js`](../../api/src/interfaces/ht
 | Método | Endereço | Validação | Serviço | Notas |
 |---|---|---|---|---|
 | `GET` | `/api/admin/seguranca` |  | `seguranca.painel` |  |
+| `GET` | `/api/admin/seguranca/passagens` |  |  | a passagem da Cibersegurança: o que passou entre os sistemas e o que foi recusado |
 | `GET` | `/api/admin/copias` |  | `copiasSeguranca.listar` |  |
 | `POST` | `/api/admin/copias` |  | `copiasSeguranca.fazer` |  |
 | `POST` | `/api/admin/copias/carregar` |  | `copiasSeguranca.carregar` |  |
@@ -323,7 +324,7 @@ Ficheiro: [`api/src/interfaces/http/rotas/secretaria.js`](../../api/src/interfac
 
 Dentro do painel, permissões `biblioteca.ver` e `biblioteca.gerir`. Catálogo, exemplares, empréstimos, reservas, leitores, salas de leitura, sugestões, inventário, relatórios, horário, planta e visitas.
 
-Ficheiro: [`api/src/interfaces/http/rotas/biblioteca.js`](../../api/src/interfaces/http/rotas/biblioteca.js) · 54 rotas.
+Ficheiro: [`api/src/interfaces/http/rotas/biblioteca.js`](../../api/src/interfaces/http/rotas/biblioteca.js) · 56 rotas.
 
 #### Geral
 
@@ -354,6 +355,8 @@ Ficheiro: [`api/src/interfaces/http/rotas/biblioteca.js`](../../api/src/interfac
 | `POST` | `/api/admin/biblioteca/obras/:id/portal` | params: pId | `catalogo.pedirPortal` |  |
 | `DELETE` | `/api/admin/biblioteca/obras/:id/portal` | params: pId | `catalogo.retirarPortal` |  |
 | `GET` | `/api/admin/biblioteca/isbn/:isbn` | params: esquema na rota | `catalogo.porIsbn` |  |
+| `GET` | `/api/admin/biblioteca/leitores-biblioteca/:id/ficha` | params: pId | `circulacao.fichaDoPessoal` | a ficha do pessoal da Escola (igual à do Sistema de Pessoal, sem o sensível) e a fotografia: consultadas ao vivo |
+| `GET` | `/api/admin/biblioteca/leitores-biblioteca/:id/foto` | params: pId | `circulacao.fotoDoPessoal` |  |
 | `GET` | `/api/admin/biblioteca/leitores-biblioteca` | query: esquema na rota | `leitura.leitores` |  |
 | `POST` | `/api/admin/biblioteca/leitores-biblioteca` | body: leitorB | `leitura.criarLeitor` |  |
 | `PUT` | `/api/admin/biblioteca/leitores-biblioteca/:id` | params: pId, body: leitorB | `leitura.editarLeitor` |  |

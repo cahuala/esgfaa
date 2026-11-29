@@ -133,6 +133,11 @@ describe('portal: notificações, e-mails, lembretes e mensagens', () => {
     assert.equal(m.status, 201, m.body.erro)
     assert.equal((await portal('prof').get('/api/portal/eu/avisos')).body.mensagens, 1)
     assert.equal((await caixa('prof')).lista[0].titulo, 'Nova mensagem de Estudante ana Teste')
+    // segurança: o aviso não leva o conteúdo (nem ao e-mail nem ao telemóvel) e a mensagem fica cifrada na base
+    assert.ok(!(await caixa('prof')).lista[0].texto.includes('entregar'))
+    const bruta = await amb.contentor.prismaBase.mensagem.findFirst({ where: { deId: contas.ana.id }, orderBy: { id: 'desc' } })
+    assert.match(bruta.texto, /^c1:/)
+    assert.ok(!bruta.texto.includes('entregar'))
 
     const conversas = (await portal('prof').get('/api/portal/mensagens')).body
     assert.deepEqual([conversas[0].pessoa.id, conversas[0].naoLidas], [contas.ana.id, 1])

@@ -17,6 +17,8 @@ import { ServicoPainel } from './aplicacao/painel.js'
 import { TempoReal } from './aplicacao/tempoReal.js'
 import { ServicoSincronizacao } from './aplicacao/sincronizacao.js'
 import { ServicoConsultaFichas } from './aplicacao/consultaFichas.js'
+import { ServicoReunioes } from './aplicacao/reunioes.js'
+import { viaCiberseguranca } from './http/ciberseguranca.js'
 import { ServicoImportacao } from './aplicacao/importacao.js'
 import { ServicoProcessos } from './aplicacao/processos.js'
 import { ServicoExtractos } from './aplicacao/extractos.js'
@@ -46,6 +48,8 @@ export function criarContentor(config, { esquema = null, agora, enviar, enviarBi
   const tempoReal = new TempoReal()
   // o que só vale depois do despacho do Comandante (docentes, contas e papéis)
   const despachos = new ServicoDespachos({ bd, auditoria, tempoReal, ...relogio })
+  // a comunicação com os outros sistemas passa pela Cibersegurança, quando ela existe (CIBERSEGURANCA_URL)
+  const rede = viaCiberseguranca(enviar ?? fetch, config.ciberseguranca?.url)
   const pessoas = new ServicoPessoas({ bd, auditoria, config, tabelaSalarial, listas, despachos, ...(enviarBi ? { enviar: enviarBi } : {}), ...relogio })
   const ficheiros = new Ficheiros(config.pastaFicheiros)
   const ausencias = new ServicoAusencias({ bd, auditoria, ...relogio })
@@ -75,9 +79,11 @@ export function criarContentor(config, { esquema = null, agora, enviar, enviarBi
     mensagens: new ServicoMensagens({ bd, ficheiros, ...relogio }),
     pastas: new ServicoPastas({ bd, auditoria, ficheiros }),
     privacidade: new ServicoPrivacidade({ bd, pessoas, auditoria, ...relogio }),
-    sincronizacao: new ServicoSincronizacao({ bd, auditoria, config, cifra: new CifraSenhas(), ...(enviar ? { enviar } : {}), ...relogio }),
+    sincronizacao: new ServicoSincronizacao({ bd, auditoria, config, cifra: new CifraSenhas(), enviar: rede, ...relogio }),
     // só o Pessoal guarda os dados pessoais: os outros sistemas consultam a ficha; o efectivo vai para a Biblioteca
-    consultaFichas: new ServicoConsultaFichas({ bd, auditoria, config, ...(enviar ? { enviar } : {}), ...relogio }),
+    // reuniões do Comandante com os chefes das repartições (convocatória, presenças, documentos, acta)
+    reunioes: new ServicoReunioes({ bd, auditoria, ficheiros, tempoReal, ...relogio }),
+    consultaFichas: new ServicoConsultaFichas({ bd, auditoria, config, pessoas, enviar: rede, ...relogio }),
   }
   despachos.pessoas = pessoas
   despachos.sessao = servicos.sessao

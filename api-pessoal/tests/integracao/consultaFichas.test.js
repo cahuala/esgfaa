@@ -49,3 +49,21 @@ describe('consulta das fichas pelos outros sistemas', () => {
     } finally { await amb.fechar() }
   })
 })
+
+describe('a ficha para a Biblioteca', () => {
+  it('só os separadores autorizados (sem BI, pais, morada, bancário); fica na auditoria', async () => {
+    const amb = await criarAmbiente({ env: { INTEGRACAO_CHAVE: CHAVE } })
+    try {
+      const adm = amb.com(await amb.entrar())
+      const p = (await adm.post('/api/pessoas').send(militar({ nip: 'NIP0710', bi: '004567891LA042', pai: 'Pai Teste', mae: 'Mãe Teste', telefone: '923000333', iban: 'AO06004000001234567890195' })).expect(201)).body
+      const corpo = JSON.stringify({ pessoaId: p.id })
+      const data = String(Math.floor(Date.now() / 1000))
+      const r = await amb.http().post('/api/integracao/ficha').set('Content-Type', 'application/json').set('X-Esg-Data', data).set('X-Esg-Assinatura', assinar(CHAVE, data, corpo)).set('X-Esg-Sistema', 'biblioteca').send(corpo)
+      assert.equal(r.status, 200, JSON.stringify(r.body))
+      assert.deepEqual([r.body.nome, r.body.postoNome, r.body.nip], ['António Manuel Kiala', 'Capitão', 'NIP0710'])
+      const texto = JSON.stringify(r.body)
+      for (const proibido of ['004567891LA042', 'Pai Teste', 'Mãe Teste', '923000333', 'AO06004000001234567890195']) assert.ok(!texto.includes(proibido), proibido)
+      assert.ok(await amb.contentor.bd.auditoria.findFirst({ where: { acao: 'consulta_ficha' } }))
+    } finally { await amb.fechar() }
+  })
+})

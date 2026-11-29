@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Janela, Painel } from '../../componentes/Ui'
@@ -23,7 +24,6 @@ export default function Leitores() {
   const [aviso, setAviso] = useState(null)
   const [editar, setEditar] = useState(null)
   const [importar, setImportar] = useState(false)
-  const [ficha, setFicha] = useState(null)
   const falhou = useCallback((e) => setAviso({ tipo: 'erro', texto: e.message }), [])
   const carregar = useCallback(() => api(`/biblioteca/leitores-biblioteca?q=${encodeURIComponent(filtro.q)}&tipo=${filtro.tipo}`).then(setL).catch(falhou), [filtro, falhou])
   useEffect(() => { const t = setTimeout(carregar, 250); return () => clearTimeout(t) }, [carregar])
@@ -60,7 +60,7 @@ export default function Leitores() {
                     <td>{x.tipo === 'visitante' ? <span className="small text-muted">{tx('só na sala')}</span> : <span className={`badge ${x.atrasados ? 'bg-danger' : 'bg-light text-dark border'}`}>{x.atrasados ? tx('{0} em atraso', { 0: x.atrasados }) : x.emprestados}</span>}</td>
                     <td className="text-end text-nowrap">
                       <button type="button" className="btn btn-xs btn-white me-1" onClick={() => imprimirCartoes([x]).catch(falhou)} title={tx('Imprimir o cartão de leitor')}><i className="fa fa-id-card" /></button>
-                      {x.refPessoal && <button type="button" className="btn btn-xs btn-white" onClick={() => setFicha(x)}><i className="fa fa-id-badge me-1" />{tx('Ficha')}</button>}
+                      {x.refPessoal && <Link to={`/biblioteca/leitores/${x.id}/ficha`} className="btn btn-xs btn-white"><i className="fa fa-id-badge me-1" />{tx('Ficha')}</Link>}
                       {gere && !x.refPessoal && <button type="button" className="btn btn-xs btn-white" onClick={() => setEditar({ ...VAZIO, ...x, validoAte: x.validoAte ? x.validoAte.slice(0, 10) : '' })}><i className="fa fa-pen me-1" />{tx('Editar')}</button>}
                     </td>
                   </tr>
@@ -71,43 +71,8 @@ export default function Leitores() {
         )}
       </Painel>
       {editar && <EditarLeitor inicial={editar} fechar={() => setEditar(null)} feito={(x, novo) => { setEditar(null); setAviso({ texto: novo ? tx('Leitor registado com o cartão {0}.', { 0: x.numero }) : tx('Leitor guardado.') }); carregar(); if (novo) imprimirCartoes([x]).catch(() => {}) }} falhou={falhou} />}
-      {ficha && <FichaLeitor leitor={ficha} fechar={() => setFicha(null)} />}
       {importar && <ImportarLeitores fechar={() => setImportar(false)} feito={(t) => { setImportar(false); setAviso({ texto: t }); carregar() }} falhou={falhou} />}
     </>
-  )
-}
-
-// a ficha do pessoal da Escola: a identificação daqui e os dados pessoais consultados ao vivo no Sistema de Pessoal
-const CAMPOS_FICHA = [['telefone', 'Telefone'], ['dataNascimento', 'Data de nascimento'], ['naturalidade', 'Naturalidade'], ['provincia', 'Província'], ['nacionalidade', 'Nacionalidade'], ['habilitacao', 'Habilitação'], ['areaFormacao', 'Área de formação'], ['funcaoActual', 'Função']]
-function FichaLeitor({ leitor, fechar }) {
-  const [d, setD] = useState(null)
-  const [erro, setErro] = useState('')
-  useEffect(() => { api(`/biblioteca/leitores/${leitor.id}?externo=1`).then(setD).catch((e) => setErro(e.message)) }, [leitor.id])
-  const f = d?.fichaPessoal
-  const ativos = (d?.emprestimos ?? []).filter((e) => !e.devolvidoEm)
-  return (
-    <Janela larga titulo={<><i className="fa fa-id-badge me-2" />{leitor.posto ? `${leitor.posto} ` : ''}{leitor.nome}</>} onFechar={fechar}
-      rodape={<button type="button" className="btn btn-white" onClick={fechar}>{tx('Fechar')}</button>}>
-      {erro && <div className="alert alert-danger">{erro}</div>}
-      {!d && !erro ? <Carregando /> : d && (
-        <>
-          <dl className="row mb-2">
-            <dt className="col-sm-4">{tx('Cartão de leitor')}</dt><dd className="col-sm-8 font-monospace">{leitor.numero}</dd>
-            <dt className="col-sm-4">NIP</dt><dd className="col-sm-8">{leitor.nip || '—'}</dd>
-            <dt className="col-sm-4">{tx('Unidade')}</dt><dd className="col-sm-8">{leitor.instituicao || '—'}</dd>
-            <dt className="col-sm-4">{tx('Situação')}</dt><dd className="col-sm-8">{leitor.ativo ? tx('Na Escola') : tx('Saiu da Escola (não leva mais livros)')}</dd>
-          </dl>
-          <h6 className="mt-3">{tx('Dados pessoais (Sistema de Pessoal)')}</h6>
-          {f?.erro && <div className="alert alert-warning py-2 small">{tx('O Sistema de Pessoal não respondeu agora.')} {f.erro}</div>}
-          {f && !f.ligada && <div className="alert alert-info py-2 small">{tx('Esta instalação não está ligada ao Sistema de Pessoal.')}</div>}
-          {f?.dados && (
-            <dl className="row mb-2">{CAMPOS_FICHA.filter(([k]) => f.dados[k]).map(([k, t]) => [<dt key={`t${k}`} className="col-sm-4">{tx(t)}</dt>, <dd key={`d${k}`} className="col-sm-8">{k === 'dataNascimento' ? new Date(`${f.dados[k]}T12:00:00`).toLocaleDateString(localAtual()) : f.dados[k]}</dd>])}</dl>
-          )}
-          <h6 className="mt-3">{tx('Livros por devolver')}</h6>
-          {ativos.length ? <ul className="mb-0">{ativos.map((e) => <li key={e.id}>{e.exemplar?.obra?.titulo} <span className="text-muted small">({e.exemplar?.codigo}) — {tx('prazo')} {new Date(e.prazo).toLocaleDateString(localAtual())}</span>{e.emAtraso && <span className="badge bg-danger ms-1">{tx('em atraso')}</span>}</li>)}</ul> : <p className="text-muted mb-0">{tx('Nada consta.')}</p>}
-        </>
-      )}
-    </Janela>
   )
 }
 

@@ -421,8 +421,46 @@ function CentroSeguranca() {
           )}
         </div>
       </div>
+      <Passagens />
       <Confirmar pedido={confirmar} onCancelar={() => setConfirmar(null)} />
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
+    </div>
+  )
+}
+
+/*
+  A passagem da Cibersegurança: tudo o que os sistemas trocam entre si passa por aqui e só é entregue depois de
+  verificado (destino, caminho, assinatura, conteúdo, resposta). As últimas passagens e as recusas.
+*/
+function Passagens() {
+  const [p, setP] = useState(null)
+  useEffect(() => {
+    let vivo = true
+    const ver = () => api('/seguranca/passagens').then((x) => { if (vivo) setP(x) }).catch(() => {})
+    ver()
+    const t = setInterval(ver, 15_000)
+    return () => { vivo = false; clearInterval(t) }
+  }, [])
+  if (!p) return null
+  return (
+    <div className="cs-cartao mt-3">
+      <span className="cs-rotulo"><i className="fa fa-exchange-alt me-1" />{tx('Comunicação entre os sistemas (passagem da Cibersegurança)')}</span>
+      <p className="small cs-nota">{p.destinos.length
+        ? tx('{0} passagem(ns) recentes, {1} recusada(s). Destinos autorizados: {2}. Selo para os destinos: {3}.', { 0: p.total, 1: p.recusadas, 2: p.destinos.join(', '), 3: p.selo ? tx('ligado') : tx('desligado') })
+        : tx('A passagem não está configurada nesta instalação (CIBERSEGURANCA_DESTINOS): os sistemas comunicam directamente.')}</p>
+      {p.recentes.length > 0 && (
+        <table className="cs-tabela">
+          <tbody>{p.recentes.slice(0, 30).map((x, i) => (
+            <tr key={`${x.em}${i}`}>
+              <td className="small text-nowrap">{new Date(x.em).toLocaleTimeString(localAtual())}</td>
+              <td className="small">{x.sistema || x.de}</td>
+              <td className="small cs-ip">{x.destino}</td>
+              <td className="small">{x.bloqueio ? <span className="badge bg-danger">{tx('recusado')}: {x.bloqueio}</span> : x.erro ? <span className="badge bg-warning text-dark">{x.erro}</span> : <span className="badge bg-success">{x.estado}</span>}</td>
+              <td className="small text-end text-nowrap">{x.ms} ms</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
     </div>
   )
 }

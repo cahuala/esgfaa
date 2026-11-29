@@ -704,6 +704,57 @@ if ($Sistema -eq 'biblioteca' -and (Test-Path $EscolarEnv)) {
   Ok 'Gestão Escolar deste servidor ligada à Biblioteca (o «nada consta» antes dos diplomas)'
 }
 
+# a passagem da Cibersegurança (decisão da Escola): toda a comunicação entre os sistemas deste servidor passa por ela,
+# que verifica cada pedido e só então o entrega; os sistemas só aceitam o que traz o selo dela (CIBERSEGURANCA_CHAVE)
+$CiberEnv = 'C:\ESG-Ciberseguranca\config\ciberseguranca.env'
+$OutrosEnv = @{ 'ESG-Escolar' = 'C:\ESG-Gestao-Escolar\config\escolar.env'; 'ESG-Site' = 'C:\ESG-Gestao-Site\config\site.env'; 'ESG-Biblioteca' = 'C:\ESG-Biblioteca\config\biblioteca.env'; 'ESG-Pessoal' = $PessoalEnv }
+function LerVar($f, $n) { if (Test-Path $f) { (Select-String -Path $f -Pattern "^$n=(.*)$" -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }
+function PorVar($f, [hashtable]$v) {
+  $l = @(Get-Content $f -Encoding UTF8); $mudou = $false
+  foreach ($k in $v.Keys) { if ($v[$k]) { $q = "$k=$($v[$k])"; if ($l -notcontains $q) { $l = @($l | Where-Object { $_ -notmatch "^$k=" }) + $q; $mudou = $true } } }
+  if ($mudou) { [IO.File]::WriteAllLines($f, [string[]]$l, (New-Object Text.UTF8Encoding $false)) }
+  return $mudou
+}
+if ($Sistema -eq 'ciberseguranca') {
+  $chaveCiber = LerVar $EnvFicheiro 'CIBERSEGURANCA_CHAVE'
+  if (-not $chaveCiber) { $chaveCiber = Aleatorio 64 }
+  $destinos = @(); $online = @()
+  foreach ($svc in $OutrosEnv.Keys) {
+    $f = $OutrosEnv[$svc]
+    if (-not (Test-Path $f)) { continue }
+    $porta = LerVar $f 'PORT'
+    if ($porta) { $destinos += "http://127.0.0.1:$porta" }
+    $rep = LerVar $f 'REPLICACAO_URL'
+    if ($rep) { $online += $rep.TrimEnd('/') }
+  }
+  $destinos = @($destinos + $online | Select-Object -Unique)
+  $chaveInt = LerVar $PessoalEnv 'INTEGRACAO_CHAVE'; if (-not $chaveInt) { $chaveInt = LerVar 'C:\ESG-Gestao-Escolar\config\escolar.env' 'INTEGRACAO_CHAVE' }
+  $chaveRep = LerVar 'C:\ESG-Gestao-Escolar\config\escolar.env' 'REPLICACAO_CHAVE'
+  [void](PorVar $EnvFicheiro @{ CIBERSEGURANCA_CHAVE = $chaveCiber; CIBERSEGURANCA_DESTINOS = ($destinos -join ','); INTEGRACAO_CHAVE = $chaveInt; REPLICACAO_CHAVE = $chaveRep })
+  Ok "passagem da Cibersegurança: $($destinos.Count) destino(s) autorizado(s)"
+  # os outros sistemas deste servidor passam a enviar por aqui e a exigir o selo (só se reinicia o que mudou)
+  foreach ($svc in $OutrosEnv.Keys) {
+    $f = $OutrosEnv[$svc]
+    if (-not (Test-Path $f)) { continue }
+    if (PorVar $f @{ CIBERSEGURANCA_URL = "http://127.0.0.1:$PortaApi"; CIBERSEGURANCA_CHAVE = $chaveCiber }) {
+      if (Get-Service $svc -ErrorAction SilentlyContinue) { Restart-Service $svc -Force -ErrorAction SilentlyContinue }
+      Ok "$svc passa a comunicar pela Cibersegurança"
+    }
+  }
+} elseif (Test-Path $CiberEnv) {
+  # a Cibersegurança já está neste servidor: este sistema envia por ela, exige o selo e fica nos destinos dela
+  $portaCiber = LerVar $CiberEnv 'PORT'; $chaveCiber = LerVar $CiberEnv 'CIBERSEGURANCA_CHAVE'
+  if ($portaCiber -and $chaveCiber) {
+    [void](PorVar $EnvFicheiro @{ CIBERSEGURANCA_URL = "http://127.0.0.1:$portaCiber"; CIBERSEGURANCA_CHAVE = $chaveCiber })
+    $d = @((LerVar $CiberEnv 'CIBERSEGURANCA_DESTINOS') -split ',' | Where-Object { $_ }) + "http://127.0.0.1:$PortaApi"
+    $rep = LerVar $EnvFicheiro 'REPLICACAO_URL'; if ($rep) { $d += $rep.TrimEnd('/') }
+    if (PorVar $CiberEnv @{ CIBERSEGURANCA_DESTINOS = (@($d | Select-Object -Unique) -join ',') }) {
+      if (Get-Service 'ESG-Ciberseguranca' -ErrorAction SilentlyContinue) { Restart-Service 'ESG-Ciberseguranca' -Force -ErrorAction SilentlyContinue }
+    }
+    Ok 'comunica com os outros sistemas pela Cibersegurança deste servidor'
+  }
+}
+
 Servico $Svc "ESG — $Titulo" $Node "--env-file=&quot;$EnvFicheiro&quot; src\server.js"
 Servico "$Svc-Web" "ESG — $Titulo — HTTPS (Caddy)" "$Destino\caddy\caddy.exe" "run --config &quot;$Caddyfile&quot; --adapter caddyfile" "  <env name=`"AppData`" value=`"$Dados\caddy`"/>" "$Destino\caddy"
 Servico "$Svc-Copias" "ESG — $Titulo — cópias de segurança diárias" $Node "--env-file=&quot;$EnvFicheiro&quot; scripts\copias.mjs agendar --sistema portal" "  <env name=`"PATH`" value=`"$PgBin;%PATH%`"/>" "$Destino\sistema"

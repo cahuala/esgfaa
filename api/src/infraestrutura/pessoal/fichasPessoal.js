@@ -14,16 +14,17 @@ const VALIDADE_MS = 60_000
 export function criarFichasPessoal({ url, chave, sistema = '', enviar = fetch, agora = () => Date.now() }) {
   const cache = new Map()
   const ligada = Boolean(url && chave)
-  async function pedir(corpoObj) {
+  async function pedir(corpoObj, caminho = '/api/integracao/fichas', bruto = false) {
     const corpo = JSON.stringify(corpoObj)
     const data = String(Math.floor(agora() / 1000))
     const assinatura = crypto.createHmac('sha256', chave).update(`${data}.${corpo}`).digest('hex')
-    const r = await enviar(`${url}/api/integracao/fichas`, {
+    const r = await enviar(`${url}${caminho}`, {
       method: 'POST', body: corpo, signal: AbortSignal.timeout(8_000),
       headers: { 'Content-Type': 'application/json', 'X-Esg-Data': data, 'X-Esg-Assinatura': assinatura, 'X-Esg-Sistema': sistema },
     })
+    if (bruto && r.status === 404) return null
     if (!r.ok) throw new Error(`O Sistema de Pessoal respondeu ${r.status}.`)
-    return r.json()
+    return bruto ? { tipo: r.headers.get('content-type') || 'image/jpeg', dados: Buffer.from(await r.arrayBuffer()) } : r.json()
   }
   // ids: as contas do portal (tipo 'conta') ou as pessoas do Pessoal (tipo 'pessoa'); devolve { [id]: campos }
   async function consultar(tipo, ids) {
@@ -47,6 +48,9 @@ export function criarFichasPessoal({ url, chave, sistema = '', enviar = fetch, a
   }
   return {
     ligada,
+    // a ficha da pessoa para a Biblioteca (Identificação, Militar, Formação e Carreira) e a fotografia: só se mostram
+    ficha: (pessoaId) => pedir({ pessoaId: Number(pessoaId) }, '/api/integracao/ficha'),
+    foto: (pessoaId) => pedir({ pessoaId: Number(pessoaId) }, '/api/integracao/foto', true),
     porContas: (ids) => consultar('conta', ids),
     porPessoas: (ids) => consultar('pessoa', ids),
     // junta os campos do Pessoal aos «dados» de cada conta (só na resposta): lista de { id, dados }

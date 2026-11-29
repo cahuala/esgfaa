@@ -14,6 +14,7 @@ import { pedidoDeMonitorValido } from '../../aplicacao/monitorizacao.js'
 import { criarCacheConteudo } from './cacheConteudo.js'
 import { soRedeInterna } from './middlewares/redeInterna.js'
 import { pedidoUnico } from './middlewares/pedidoUnico.js'
+import { semSeloCiber } from '../../aplicacao/passagem.js'
 
 // Aplicação Express (sem arrancar o servidor: os testes usam-na diretamente)
 export function criarApp(contentor, { registarErro } = {}) {
@@ -67,9 +68,25 @@ export function criarApp(contentor, { registarErro } = {}) {
   const sistema = config.sistema ?? 'completo'
   const tem = (...s) => sistema === 'completo' || s.includes(sistema)
   // a troca entre os sistemas separados (o servidor online recebe; o corpo assina-se tal como vem)
-  if (sistema === 'online') app.use('/api/replicacao', semCache, rotasReplicacao({ contentor }))
+  // quem recebe de outro sistema: com CIBERSEGURANCA_CHAVE, só o que passou pela Cibersegurança (traz o selo dela)
+  const soPelaCiber = (req, res, next) => {
+    const recusa = semSeloCiber(config.ciberseguranca?.chave, req)
+    if (!recusa) return next()
+    servicos.seguranca.monitor?.evento({ tipo: 'passagem_bloqueada', ip: req.ip, exemplo: `sem o selo da Cibersegurança · ${req.method} ${req.originalUrl}` })
+    res.status(403).json(recusa)
+  }
+  // a passagem: no Sistema de Cibersegurança (e na instalação completa), só a partir das redes internas
+  if (tem('ciberseguranca')) {
+    app.post('/api/passagem', soRedeInterna(config.painelRedes), express.raw({ type: () => true, limit: '64mb' }), async (req, res, next) => {
+      try {
+        const r = await servicos.passagem.passar({ de: req.ip, destino: req.get('x-esg-destino'), cabecalhos: req.headers, bruto: Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0) })
+        res.status(r.estado).set('Cache-Control', 'no-store').type(r.tipo).send(r.corpo)
+      } catch (e) { next(e) }
+    })
+  }
+  if (sistema === 'online') app.use('/api/replicacao', semCache, soPelaCiber, rotasReplicacao({ contentor }))
   // o Sistema de Pessoal: as contas e as assinaturas para a Gestão Escolar; o efectivo e o «nada consta» para a Biblioteca
-  if (tem('escolar', 'biblioteca')) app.use('/api/integracao', semCache, rotasIntegracao({ servicos, config, escolar: tem('escolar'), biblioteca: tem('biblioteca') }))
+  if (tem('escolar', 'biblioteca')) app.use('/api/integracao', semCache, soPelaCiber, rotasIntegracao({ servicos, config, escolar: tem('escolar'), biblioteca: tem('biblioteca') }))
   app.use(express.json({ limit: '2mb', strict: true }))
   // as gravações da fila sem ligação não se repetem (X-Id-Pedido)
   app.use(pedidoUnico())

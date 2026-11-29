@@ -1,4 +1,6 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs'
+import path from 'node:path'
 import { nomeDoPosto } from '../dominio/pessoal/hierarquia.js'
 import { HABILITACOES } from '../dominio/pessoal/ficha.js'
 import { exigir } from './sessao.js'
@@ -16,6 +18,19 @@ import { assinar } from './sincronizacao.js'
 */
 export const CAMPOS_CONSULTA = ['telefone', 'genero', 'dataNascimento', 'naturalidade', 'provincia', 'nacionalidade', 'habilitacao', 'areaFormacao', 'funcaoActual', 'especialidade']
 const SISTEMA = { nome: 'Sistema de Gestão de Pessoal (integração)', papel: 'sistema', id: null }
+// quem lê a ficha para outro sistema: só consulta (não altera nada)
+const LEITOR = { id: null, nome: 'Consulta de outro sistema', papel: 'consulta' }
+/*
+  A ficha para a Biblioteca (decisão da Escola): o mesmo aspecto da ficha do Pessoal, com os separadores
+  Identificação, Militar, Formação e Carreira — sem o BI, a morada, os pais, o bancário, os familiares, a disciplina,
+  a saúde (aptidão) e o processo individual. Lista fechada: um campo novo na ficha não sai sem se acrescentar aqui.
+*/
+const CAMPOS_FICHA = ['id', 'nome', 'nomeGuerra', 'nip', 'numeroAgente', 'tipo', 'vinculoNome', 'postoNome', 'postoExterno', 'ramoNome', 'unidadeOrigem', 'origem',
+  'paisNascimento', 'nacionalidade', 'dataNascimento', 'idade', 'funcaoActual', 'dataCargo', 'dataEntradaEscola', 'dataSaidaEscola', 'ativo', 'especialidade', 'areaFormacao',
+  'habilitacaoNome', 'fps', 'fpsNome', 'quadroNome', 'categoriaNome', 'estadoNome', 'situacaoNome', 'situacaoArtigo', 'carreiraNome', 'categoriaCivil', 'vinculoCivilNome',
+  'nivelCategoria', 'dataCategoria', 'dataAdmissao', 'dataIngresso', 'dataIngressoQP', 'dataAntiguidadePosto', 'tempoNoPosto', 'tempoServico', 'localIncorporacao',
+  'voluntario', 'tipoDocenteNome', 'categoriaDocente', 'docente', 'promocao', 'progressao', 'reservaReforma']
+const escolher = (o, ks) => Object.fromEntries(ks.filter((k) => o?.[k] !== undefined).map((k) => [k, o[k]]))
 
 const camposDe = (p) => ({
   telefone: p.telefone ?? '', genero: p.genero ?? '', dataNascimento: p.dataNascimento ? new Date(p.dataNascimento).toISOString().slice(0, 10) : '',
@@ -27,8 +42,8 @@ const camposDe = (p) => ({
 const efectivoDa = (p) => p.vinculo === 'funcionario' || (p.outrosVinculos ?? []).includes('funcionario')
 
 export class ServicoConsultaFichas {
-  constructor({ bd, auditoria, config, enviar = fetch, agora = () => new Date() }) {
-    Object.assign(this, { bd, auditoria, config, enviar, agora })
+  constructor({ bd, auditoria, config, pessoas = null, enviar = fetch, agora = () => new Date() }) {
+    Object.assign(this, { bd, auditoria, config, pessoas, enviar, agora })
     this.ultimoEfectivo = ''
   }
 
@@ -49,6 +64,26 @@ export class ServicoConsultaFichas {
     const n = Object.keys(porConta).length + Object.keys(porPessoa).length
     await this.auditoria.registar(SISTEMA, 'consulta_fichas', sistema || 'outro sistema', { pessoas: n, contas: contaIds.length, efectivos: pessoaIds.length }, ip)
     return { porConta, porPessoa }
+  }
+
+  // a ficha de uma pessoa para a Biblioteca (só os separadores autorizados; nada se guarda do outro lado)
+  async ficha(pessoaId, sistema = '', ip = '') {
+    const f = await this.pessoas.perfil(LEITOR, Number(pessoaId))
+    const ficha = {
+      ...escolher(f, CAMPOS_FICHA), unidadeNome: f.unidade?.nome ?? '', cargoNome: f.cargo?.nome ?? '', temFoto: Boolean(f.fotoId),
+      cursos: (f.cursos ?? []).map((c) => escolher(c, ['id', 'nome', 'tipo', 'local', 'inicio', 'fim', 'aproveitamento', 'classificacao'])),
+      graduacoes: (f.graduacoes ?? []).map((g) => escolher(g, ['id', 'posto', 'postoNome', 'motivo', 'inicio', 'fim', 'ativa'])),
+      anosAcademicos: (f.anosAcademicos ?? []).map((a) => escolher(a, ['anoLetivo', 'papel', 'curso', 'concluido'])),
+    }
+    await this.auditoria.registar(SISTEMA, 'consulta_ficha', sistema || 'outro sistema', { pessoaId: Number(pessoaId), nome: f.nome }, ip)
+    return ficha
+  }
+
+  // a fotografia (o ficheiro, para mostrar na ficha; o outro sistema não a guarda)
+  async foto(pessoaId) {
+    const nome = await this.pessoas.fotoDe(LEITOR, Number(pessoaId))
+    if (!nome) return null
+    return fs.promises.readFile(path.join(this.config.pastaFotos, path.basename(nome))).catch(() => null)
   }
 
   // o efectivo da Escola para a Biblioteca (só quando mudou): ref, nome, NIP, posto, unidade, militar/civil, se está

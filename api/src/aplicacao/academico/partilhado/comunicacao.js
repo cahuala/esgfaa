@@ -197,8 +197,9 @@ export class ServicoComunicacao {
     const t = texto(corpo, 'texto', 'Mensagem', { min: 1, max: 5000 })
     if (!t.trim()) throw new ErroValidacao('Escreva a mensagem.', { campo: 'texto' })
     const m = await this.comunicacao.enviarMensagem({ deId: ctx.conta.id, paraId: pessoa.id, texto: t })
+    // o aviso diz só quem escreveu: o conteúdo nunca sai do portal (nem no e-mail, nem no aviso do telemóvel)
     await this.notificar([pessoa.id], {
-      tipo: 'mensagem', titulo: `Nova mensagem de ${ctx.conta.nome}`, texto: t.length > 160 ? `${t.slice(0, 157)}…` : t, ligacao: `/mensagens/${ctx.conta.id}`,
+      tipo: 'mensagem', titulo: `Nova mensagem de ${ctx.conta.nome}`, texto: 'Abra o portal para a ler.', ligacao: `/mensagens/${ctx.conta.id}`,
     })
     return { ...m, minha: true }
   }

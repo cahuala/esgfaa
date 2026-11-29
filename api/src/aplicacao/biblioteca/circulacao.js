@@ -79,6 +79,26 @@ export class ServicoCirculacao {
     }
   }
 
+  // a ficha do pessoal da Escola, igual à do Sistema de Pessoal (os separadores autorizados), consultada ao vivo
+  async fichaDoPessoal(ctx, leitorId) {
+    ctx.actor.exigir('biblioteca.ver')
+    const l = await this.leitura?.leitor(leitorId)
+    if (!l?.refPessoal) throw new NaoEncontrado('Este leitor não vem do Sistema de Pessoal.')
+    if (!this.fichasPessoal?.ligada) throw new Conflito('Esta instalação não está ligada ao Sistema de Pessoal (PESSOAL_API_URL).')
+    let ficha
+    try { ficha = await this.fichasPessoal.ficha(l.refPessoal.slice(8)) } catch (e) { throw new Conflito(`O Sistema de Pessoal não respondeu: ${e.message}`) }
+    const agora = this.relogio.agora()
+    const emprestimos = (await this.biblioteca.doLeitor(l.id, { externo: true })).map((e) => this.#comEstado(e, agora, l.tipo))
+    return { leitor: { id: l.id, numero: l.numero, ativo: l.ativo }, ficha, emprestimos }
+  }
+
+  async fotoDoPessoal(ctx, leitorId) {
+    ctx.actor.exigir('biblioteca.ver')
+    const l = await this.leitura?.leitor(leitorId)
+    if (!l?.refPessoal || !this.fichasPessoal?.ligada) return null
+    return this.fichasPessoal.foto(l.refPessoal.slice(8)).catch(() => null)
+  }
+
   async emprestar(ctx, { codigo, contaId, leitorId }) {
     ctx.actor.exigir('biblioteca.gerir')
     if (!String(codigo || '').trim()) throw new ErroValidacao('Indique o código do exemplar.', { campo: 'codigo' })

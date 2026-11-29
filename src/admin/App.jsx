@@ -50,6 +50,7 @@ import Obra from './paginas/biblioteca/Obra'
 import Circulacao from './paginas/biblioteca/Circulacao'
 import SalasLeitura from './paginas/biblioteca/Salas'
 import LeitoresBiblioteca from './paginas/biblioteca/Leitores'
+import FichaLeitorPessoal from './paginas/biblioteca/FichaLeitorPessoal'
 import SugestoesBiblioteca from './paginas/biblioteca/Sugestoes'
 import InventarioBiblioteca from './paginas/biblioteca/Inventario'
 import RelatoriosBiblioteca from './paginas/biblioteca/Relatorios'
@@ -114,6 +115,7 @@ function App() {
         {pode('biblioteca.ver') && <Route path="/biblioteca/emprestimos" element={<Circulacao />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/salas" element={<SalasLeitura />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/leitores" element={<LeitoresBiblioteca />} />}
+        {pode('biblioteca.ver') && <Route path="/biblioteca/leitores/:id/ficha" element={<FichaLeitorPessoal />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/sugestoes" element={<SugestoesBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/inventario" element={<InventarioBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/relatorios" element={<RelatoriosBiblioteca />} />}

@@ -56,6 +56,9 @@ export const CIFRADOS = {
   candidatura: { texto: ['telefone'], json: ['dados'] }, // o formulário de candidatura (BI, morada, filiação…)
   mensagemContacto: { texto: ['telefone', 'mensagem'] },
   doisFatores: { texto: ['segredo'] }, // segredo da verificação em dois passos
+  // a conversa entre docentes e estudantes e os avisos do portal: quem só tiver a base de dados não os lê
+  mensagem: { texto: ['texto'] },
+  notificacao: { texto: ['texto'] },
 }
 
 function cifrarDados(cifra, def, dados) {

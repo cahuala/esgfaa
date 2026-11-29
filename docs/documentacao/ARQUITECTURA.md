@@ -98,6 +98,23 @@ Decisão da Escola: com excepção do Sistema de Pessoal, nenhum sistema guarda 
   (`GET /api/pessoas/:id/nada-consta`); os diplomas da turma na Gestão Escolar mostram os dos estudantes
   (`BIBLIOTECA_API_URL` na Gestão, ou o serviço local na instalação completa). Avisa, não bloqueia.
 
+### 5.1C Passagem pela Cibersegurança
+
+Decisão da Escola: sempre que os sistemas comunicam entre si, o pedido passa primeiro pelo Sistema de Cibersegurança,
+que o verifica e só então o entrega (`api/src/aplicacao/passagem.js`, `POST /api/passagem`).
+
+- Quem envia (`CIBERSEGURANCA_URL`): o Pessoal (contas, assinaturas, efectivo, «nada consta»), a Gestão Escolar e a
+  Biblioteca (consultas das fichas, «nada consta») e os sistemas internos na replicação com o servidor online.
+- A Cibersegurança verifica: destino autorizado (`CIBERSEGURANCA_DESTINOS`), caminho de integração ou replicação,
+  assinatura do remetente (válida, se tiver a chave), JSON sem armadilhas (`__proto__`), sem injecções nas
+  integrações, e a resposta (tipo e tamanho). Recusa o resto e regista um evento de segurança.
+- Ao entregar, junta o seu selo (HMAC com `CIBERSEGURANCA_CHAVE`); os sistemas com essa chave só aceitam pedidos com
+  o selo. Sem a Cibersegurança a responder, nada passa: os sistemas guardam e voltam a tentar.
+- O Centro de segurança mostra as últimas passagens e as recusas. Os serviços externos (consulta do BI, correio,
+  tradução) não passam por ela.
+- Os instaladores ligam tudo quando os sistemas estão no mesmo servidor; no servidor online, pôr à mão
+  `CIBERSEGURANCA_CHAVE` para ele só aceitar a replicação que passou pela Cibersegurança.
+
 ### 5.2 Replicação (sistemas internos ⇄ online)
 
 - Cada tabela tem um **dono** (`api/src/dominio/replicacao/donos.js`): o Site é dono das notícias e páginas; a Gestão
@@ -156,6 +173,7 @@ BI, posto, cargo, unidade, telefone…); o portal procura no fórum e no catálo
 | Negação de serviço | limites de pedidos por IP e por conta; corpo JSON limitado a 2 MB |
 | Desempenho | PostgreSQL com índices e caches em memória no próprio servidor (conteúdo do site, sessões); para centenas de utilizadores na rede da Escola não é preciso Redis (seria mais um serviço a instalar e manter em cada sistema) |
 | Intrusão não detectada | Sistema de Cibersegurança: eventos de segurança de todos os sistemas, entradas falhadas, bloqueios, estado das cópias e da replicação |
+| Leitura das conversas na base de dados | as mensagens entre docentes e estudantes e os avisos do portal ficam cifrados (AES-256-GCM); o aviso de mensagem nova não leva o conteúdo (nem no e-mail, nem no telemóvel) |
 | Fuga de dados | dados sensíveis cifrados na base; cópias cifradas; exportações para Excel/PDF registadas (quem levou que dados) |
 
 Verificação de 29/11/2026: nenhuma chave ou palavra-passe no código, no histórico do git nem no código publicado

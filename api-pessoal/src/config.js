@@ -39,6 +39,9 @@ const ESQUEMA = z.object({
   INTEGRACAO_CHAVE: z.string().default(''),
   // o Sistema de Biblioteca (rede interna): recebe o efectivo da Escola e responde ao «nada consta» (vazio = sem biblioteca separada)
   BIBLIOTECA_API_URL: z.union([z.literal(''), z.url()]).default(''),
+  // a passagem da Cibersegurança: envia por ela (URL) e só aceita o que traz o selo dela (CHAVE)
+  CIBERSEGURANCA_URL: z.union([z.literal(''), z.url()]).default(''),
+  CIBERSEGURANCA_CHAVE: z.string().default(''),
   // domínio dos e-mails de acesso à plataforma (docentes e estudantes): nome.apelido@DOMINIO
   PORTAL_EMAIL_DOMINIO: z.string().regex(/^[a-z0-9.-]+\.[a-z]{2,}$/i, 'PORTAL_EMAIL_DOMINIO deve ser um domínio (ex.: portal.esg.emfaa.gov.ao)').default('portal.esg.emfaa.gov.ao'),
   // pasta com a aplicação já construída (dist/pessoal) para servir no mesmo endereço; vazio = não serve
@@ -97,6 +100,7 @@ export function criarConfig(env = process.env) {
     portal: { url: e.PORTAL_API_URL.replace(/\/$/, ''), chave: e.INTEGRACAO_CHAVE, dominioEmail: e.PORTAL_EMAIL_DOMINIO.toLowerCase() },
     // a Biblioteca: a mesma chave partilhada; sem endereço próprio, é a mesma instalação que a Gestão Escolar (completa)
     biblioteca: { url: (e.BIBLIOTECA_API_URL || e.PORTAL_API_URL).replace(/\/$/, ''), chave: e.INTEGRACAO_CHAVE },
+    ciberseguranca: { url: e.CIBERSEGURANCA_URL.replace(/\/$/, ''), chave: e.CIBERSEGURANCA_CHAVE },
     pastaApp: e.APP_DIR ? path.resolve(RAIZ, e.APP_DIR) : '',
     pastaFotos: path.resolve(RAIZ, e.DATA_DIR, 'fotos'),
     maxFoto: e.MAX_FOTO_MB * 1048576,

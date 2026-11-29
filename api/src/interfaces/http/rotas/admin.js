@@ -258,6 +258,8 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   // ---------- Centro de segurança ----------
 
   r.get('/seguranca', async (req, res) => res.json(await servicos.seguranca.painel(ctx(req))))
+  // a passagem da Cibersegurança: o que passou entre os sistemas e o que foi recusado
+  r.get('/seguranca/passagens', (req, res) => { ctx(req).actor.exigir('seguranca.ver'); res.json(servicos.passagem.resumo()) })
   // o centro de cibersegurança e monitorização de todos os sistemas
   // cópias de segurança: a lista, fazer uma agora, carregar uma de fora, restaurar e descarregar (o ficheiro cifrado)
   const nomeCopia = z.object({ nome: z.string().max(120) })
