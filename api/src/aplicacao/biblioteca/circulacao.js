@@ -197,7 +197,7 @@ export class ServicoCirculacao {
 
   async reservar(ctx, obraId) {
     const obra = await this.biblioteca.obra(obraId)
-    if (!obra) throw new NaoEncontrado('Obra não encontrada.')
+    if (!obra || obra.portal !== 'aprovado') throw new NaoEncontrado('Obra não encontrada.')
     const [abertas, ativos] = await Promise.all([this.biblioteca.reservasAbertasDoLeitor(ctx.conta.id), this.biblioteca.ativosDoLeitor(ctx.conta.id)])
     verificarReserva({ abertas, obra, emprestadaAoLeitor: ativos.some((e) => e.exemplar.obra.id === obra.id) })
     await this.biblioteca.reservar(ctx.conta.id, obra.id, this.relogio.agora())

@@ -33,7 +33,9 @@ export const DONOS = {
   PlanoCurso: E(), ConselhoCurso: E(), ClassificacaoCurso: E(), PrazoNotas: E(), InscricaoCadeira: E(), TrabalhoFimCurso: E(), CertificadoCurso: E(), Conclusao: E(),
   InqueritoInstitucional: E(), FerramentaLti: E(),
   // a biblioteca: o catálogo e os empréstimos; no portal, os estudantes leem os livros digitais, reservam e renovam
-  Obra: B(), Exemplar: B(), Emprestimo: B({ online: ['prazo', 'renovacoes'] }), Reserva: O({ biblioteca: ['estado', 'prontaEm', 'levantarAte', 'fechadaEm', 'aberta'] }),
+  Obra: B(), Exemplar: B(), Emprestimo: B({ online: ['prazo', 'renovacoes'] }),
+  // sugestões de compra: o leitor faz no portal; a biblioteca responde
+  SugestaoBiblioteca: O({ biblioteca: ['estado', 'resposta', 'respondidaEm'] }), Reserva: O({ biblioteca: ['estado', 'prontaEm', 'levantarAte', 'fechadaEm', 'aberta'] }),
 
   // ---- o que os docentes e os estudantes fazem no portal (→ Gestão Escolar)
   // os ficheiros nascem em todos (materiais e entregas no portal, livros digitais na biblioteca, respostas na Gestão)
@@ -60,7 +62,7 @@ export const DONOS = {
 
 // o que cada sistema recebe: cada interno ⇄ online; o online passa a um o que vem de outro, só o que lhe serve
 const SO_DO_SITE = new Set(['Gosto', 'Comentario', 'Visualizacao', 'Visita', 'PublicidadeMetrica', 'MensagemContacto'])
-const DA_BIBLIOTECA = new Set(['Obra', 'Exemplar', 'Emprestimo', 'Reserva'])
+const DA_BIBLIOTECA = new Set(['Obra', 'Exemplar', 'Emprestimo', 'Reserva', 'SugestaoBiblioteca'])
 export function interessa(modelo, sistema) {
   const d = DONOS[modelo]
   if (!d) return false

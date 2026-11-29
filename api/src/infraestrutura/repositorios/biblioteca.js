@@ -18,6 +18,7 @@ const paraEmprestimo = (e) => e && new Emprestimo({
 const paraObra = (o) => o && {
   id: o.id, tipo: o.tipo, titulo: o.titulo, subtitulo: o.subtitulo, autores: o.autores, ano: o.ano, editora: o.editora, edicao: o.edicao, isbn: o.isbn,
   cota: o.cota, assuntos: o.assuntos, idioma: o.idioma, resumo: o.resumo, ficheiroId: o.ficheiroId, acesso: o.acesso, capa: o.capa,
+  portal: o.portal ?? 'local', portalPedidoPor: o.portalPedidoPor ?? '', portalPedidoEm: iso(o.portalPedidoEm), portalMotivo: o.portalMotivo ?? '',
   ficheiro: o.ficheiro ? { nome: o.ficheiro.nome, tamanho: o.ficheiro.tamanho, tipo: o.ficheiro.tipo } : null,
   criadoEm: iso(o.criadoEm), atualizadoEm: iso(o.atualizadoEm),
   ...(o.exemplares ? {
@@ -53,9 +54,10 @@ export class RepositorioBiblioteca {
 
   // ---------- catálogo ----------
 
-  async listarObras({ tipo = '', soDigital = false } = {}) {
+  // soPortal: só as que o Comandante autorizou para o portal; portal: as que estão nesse estado (ex.: «pedido»)
+  async listarObras({ tipo = '', soDigital = false, soPortal = false, portal = '' } = {}) {
     const l = await this.prisma.obra.findMany({
-      where: { ...(tipo ? { tipo } : {}), ...(soDigital ? { ficheiroId: { not: null } } : {}) }, orderBy: [{ titulo: 'asc' }], take: 20_000,
+      where: { ...(tipo ? { tipo } : {}), ...(soDigital ? { ficheiroId: { not: null } } : {}), ...(soPortal ? { portal: 'aprovado' } : portal ? { portal } : {}) }, orderBy: [{ titulo: 'asc' }], take: 20_000,
       include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom, consultas: emConsulta } } },
     })
     return l.map(paraObra)
@@ -99,6 +101,10 @@ export class RepositorioBiblioteca {
 
   apagarObra(id) {
     return this.prisma.obra.delete({ where: { id } })
+  }
+
+  contarObrasNoPortal(portal) {
+    return this.prisma.obra.count({ where: { portal } })
   }
 
   async contarEmprestimosAtivosDaObra(obraId) {

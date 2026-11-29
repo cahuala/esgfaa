@@ -70,6 +70,18 @@ describe('biblioteca: catálogo e circulação', () => {
       .field('acesso', 'docentes').attach('ficheiro', PDF, { filename: 'tfc.pdf', contentType: 'application/pdf' })).body
     assert.equal(tfc.ficheiro.nome, 'tfc.pdf')
 
+    // o portal só mostra o que o Comandante autorizou: o bibliotecário pede, o Comandante aprova em «Por aprovar»
+    assert.equal(o.portal, 'local')
+    assert.equal((await portal('ana').get('/api/portal/biblioteca?q=clausewitz')).body.obras.length, 0)
+    assert.equal((await portal('ana').get(`/api/portal/biblioteca/obras/${o.id}`)).status, 404)
+    const comandante = amb.com((await amb.criarUtilizador('comandante')).token)
+    for (const x of [o, tfc]) assert.equal((await bib.post(`/api/admin/biblioteca/obras/${x.id}/portal`)).body.portal, 'pedido')
+    assert.equal((await bib.post(`/api/admin/biblioteca/publicacoes/biblioteca_obras/${o.id}/decisao`)).status, 404) // não é rota da biblioteca
+    assert.equal((await bib.post(`/api/admin/publicacoes/biblioteca_obras/${o.id}/decisao`).send({ decisao: 'aprovar' })).status, 403) // o bibliotecário não aprova
+    const pedidos = (await comandante.get('/api/admin/publicacoes')).body
+    assert.deepEqual(pedidos.filter((x) => x.colecao === 'biblioteca_obras').map((x) => x.titulo).sort(), ['Da Guerra', 'Logística em operações conjuntas'])
+    for (const x of [o, tfc]) await comandante.post(`/api/admin/publicacoes/biblioteca_obras/${x.id}/decisao`).send({ decisao: 'aprovar' }).expect(200)
+
     // pesquisa no portal sem acentos nem maiúsculas, por autor e por assunto
     const p = (await portal('ana').get('/api/portal/biblioteca?q=clausewitz')).body
     assert.deepEqual(p.obras.map((x) => [x.titulo, x.exemplares, x.disponiveis]), [['Da Guerra', 2, 2]])
@@ -163,6 +175,11 @@ describe('biblioteca: catálogo e circulação', () => {
     assert.equal((await bib.post('/api/admin/biblioteca/obras').send({ titulo: 'Capa má', capa: 'https://mau.example/x.jpg' })).status, 400)
     const o = (await bib.post('/api/admin/biblioteca/obras').send({ titulo: 'Geopolítica de África', capa: '/uploads/2026-11/capa.webp' })).body
     assert.equal(o.capa, '/uploads/2026-11/capa.webp')
+    // só se reserva no portal o que o Comandante autorizou
+    assert.equal((await portal('bruno').post(`/api/portal/biblioteca/obras/${o.id}/reserva`)).status, 404)
+    const comandante = amb.com((await amb.criarUtilizador('comandante')).token)
+    const publicar = async (x) => { await bib.post(`/api/admin/biblioteca/obras/${x.id}/portal`).expect(200); await comandante.post(`/api/admin/publicacoes/biblioteca_obras/${x.id}/decisao`).send({ decisao: 'aprovar' }).expect(200) }
+    await publicar(o)
     // sem exemplares não se reserva
     assert.equal((await portal('bruno').post(`/api/portal/biblioteca/obras/${o.id}/reserva`)).status, 409)
     await bib.post(`/api/admin/biblioteca/obras/${o.id}/exemplares`).send({ codigo: 'GEO-1', localizacao: 'Estante 6' })
@@ -183,6 +200,7 @@ describe('biblioteca: catálogo e circulação', () => {
     assert.deepEqual([meus.reservas.length, meus.ativos.length], [0, 1])
     // nova reserva e cancelamento pelo próprio
     const o2 = (await bib.post('/api/admin/biblioteca/obras').send({ titulo: 'Doutrina conjunta' })).body
+    await publicar(o2)
     await bib.post(`/api/admin/biblioteca/obras/${o2.id}/exemplares`).send({})
     const r2 = (await portal('bruno').post(`/api/portal/biblioteca/obras/${o2.id}/reserva`)).body.reservas[0]
     assert.equal((await portal('bruno').delete(`/api/portal/biblioteca/reservas/${r2.id}`)).body.reservas.length, 0)

@@ -230,13 +230,63 @@ export class ServicoCatalogo {
     }
   }
 
+  // ---------- o portal: só com a autorização do Comandante ----------
+
+  // o bibliotecário pede para a obra aparecer no portal (ou retira-a); o Comandante aprova ou recusa em «Por aprovar»
+  async pedirPortal(ctx, id) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const o = await this.#obra(id)
+    if (o.portal === 'aprovado') throw new Conflito('Esta obra já está no portal.')
+    if (o.portal === 'pedido') throw new Conflito('Já foi pedida: está à espera do Comandante.')
+    const g = await this.biblioteca.guardarObra(o.id, { portal: 'pedido', portalPedidoPor: ctx.actor.nome || '', portalPedidoEm: this.relogio.agora(), portalMotivo: '' })
+    await this.auditoria.registar(ctx, { acao: 'pedir_obra_portal', colecao: 'biblioteca', alvoId: o.id, alvoTitulo: o.titulo })
+    return g
+  }
+
+  async retirarPortal(ctx, id) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const o = await this.#obra(id)
+    const g = await this.biblioteca.guardarObra(o.id, { portal: 'local' })
+    await this.auditoria.registar(ctx, { acao: 'retirar_obra_portal', colecao: 'biblioteca', alvoId: o.id, alvoTitulo: o.titulo })
+    return g
+  }
+
+  async paraAprovar(ctx) {
+    if (!ctx.actor.pode('publicacoes.aprovar')) return []
+    const l = await this.biblioteca.listarObras({ portal: 'pedido' })
+    return l.map((o) => ({
+      colecao: 'biblioteca_obras', id: String(o.id), titulo: o.titulo, pedidoPor: o.portalPedidoPor, pedidoEm: o.portalPedidoEm, ligacao: `/biblioteca/obras/${o.id}`,
+      resumo: [o.autores.join('; '), TIPOS_OBRA[o.tipo], o.ano, o.exemplares?.length ? `${o.exemplares.length} exemplar(es)` : '', o.ficheiroId ? `versão digital (${ACESSOS_DIGITAL[o.acesso].toLowerCase()})` : ''].filter(Boolean).join(' · '),
+    }))
+  }
+
+  async contarParaAprovar(ctx) {
+    return ctx.actor.pode('publicacoes.aprovar') ? this.biblioteca.contarObrasNoPortal('pedido') : 0
+  }
+
+  async decidir(ctx, id, { decisao, motivo = '' }) {
+    ctx.actor.exigir('publicacoes.aprovar')
+    const o = await this.#obra(id)
+    if (o.portal !== 'pedido') throw new Conflito('Esta obra já não está à espera de decisão.')
+    const aprovar = decisao === 'aprovar'
+    const g = await this.biblioteca.guardarObra(o.id, aprovar ? { portal: 'aprovado', portalMotivo: '' } : { portal: 'local', portalMotivo: String(motivo ?? '').slice(0, 500) })
+    await this.auditoria.registar(ctx, { acao: aprovar ? 'aprovar_obra_portal' : 'recusar_obra_portal', colecao: 'biblioteca', alvoId: o.id, alvoTitulo: o.titulo, detalhes: aprovar ? undefined : { motivo } })
+    return g
+  }
+
+  async #doPortal(id) {
+    const o = await this.#obra(id)
+    if (o.portal !== 'aprovado') throw new NaoEncontrado('Obra não encontrada.')
+    return o
+  }
+
   async pesquisar(ctx, filtros = {}) {
-    const l = await this.biblioteca.pesquisarObras({ ...filtros, limite: 200 })
+    const l = await this.biblioteca.pesquisarObras({ ...filtros, soPortal: true, limite: 200 })
     return { tipos: TIPOS_OBRA, idiomas: IDIOMAS, regras: REGRAS_EMPRESTIMO[ctx.conta.tipo], obras: l.map((o) => this.#publica(o, ctx.conta)) }
   }
 
   async obraPortal(ctx, id) {
-    const o = await this.#obra(id)
+    const o = await this.#doPortal(id)
     const [reserva, ativos] = await Promise.all([this.biblioteca.reservaAbertaDe(ctx.conta.id, o.id), this.biblioteca.ativosDoLeitor(ctx.conta.id)])
     const comigo = ativos.find((e) => e.exemplar.obra.id === o.id)
     return {
@@ -247,7 +297,7 @@ export class ServicoCatalogo {
   }
 
   async digitalPortal(ctx, id) {
-    const o = await this.#obra(id)
+    const o = await this.#doPortal(id)
     if (!podeLerDigital(o, ctx.conta)) throw new NaoEncontrado('Esta obra não tem versão digital disponível para si.')
     return this.#ficheiro(o)
   }

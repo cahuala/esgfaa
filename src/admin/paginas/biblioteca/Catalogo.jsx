@@ -93,6 +93,7 @@ function Catalogo() {
                           <div>
                             <Link to={`/biblioteca/obras/${o.id}`} className="fw-bold text-body" translate="no">{o.titulo}</Link>{o.subtitulo && <span className="text-muted" translate="no">: {o.subtitulo}</span>}
                             <div className="small text-muted" translate="no">{[o.autores.join('; '), o.editora, o.ano].filter(Boolean).join(' · ')}</div>
+                            {o.portal === 'aprovado' ? <span className="badge bg-success mt-1"><i className="fa fa-globe me-1" />{tx('no portal')}</span> : o.portal === 'pedido' ? <span className="badge bg-warning text-dark mt-1"><i className="fa fa-hourglass-half me-1" />{tx('à espera do Comandante')}</span> : <span className="badge bg-light text-dark border mt-1"><i className="fa fa-building me-1" />{tx('só na biblioteca')}</span>}
                           </div>
                         </div>
                       </td>

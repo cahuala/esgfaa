@@ -25,6 +25,7 @@ const OUTROS = {
   director_curso: { rotulo: tx('Director de Curso'), cor: 'bg-primary', etiqueta: tx('Designação'), feito: tx('«{0}»: aprovado.') },
   ano_letivo: { rotulo: tx('Ano lectivo'), cor: 'bg-dark', etiqueta: tx('Fechar / reabrir'), feito: tx('«{0}»: aprovado.') },
   certificados_curso: { rotulo: tx('Diplomas e certificados de curso'), cor: 'bg-success', etiqueta: tx('Diplomas'), feito: tx('«{0}» aprovados: a Administração Escolar já os pode imprimir.') },
+  biblioteca_obras: { rotulo: tx('Obra da biblioteca para o portal'), cor: 'bg-dark', etiqueta: tx('Biblioteca'), feito: tx('«{0}» aprovada: já aparece no portal.') },
   publicacao_notas: { rotulo: tx('Publicação de notas'), cor: 'bg-red', etiqueta: tx('Notas'), feito: tx('«{0}»: notas publicadas, os estudantes já as vêem.') },
 }
 
@@ -113,7 +114,7 @@ function Publicacoes() {
                     ? <p className="mb-2">{p.email} · {p.tipo === 'conta' ? tx('papel: {0}', { 0: papeis[p.papel] || p.papel }) : tx('de {0} para {1}', { 0: papeis[p.de] || p.de, 1: papeis[p.papel] || p.papel })}</p>
                     : <p className="text-muted mb-2" style={{ whiteSpace: 'pre-wrap' }}>{p.resumo}</p>}
                   {p.destino && <div className="small mb-1"><b>{p.colecao === 'comentarios' ? tx('Em:') : tx('Para:')}</b> {p.destino}</div>}
-                  {p.ligacao && <div className="small mb-1"><Link to={p.ligacao}><i className={`fa ${p.colecao === 'distribuicao_docente' ? 'fa-print' : 'fa-table'} me-1`} />{p.colecao === 'distribuicao_docente' ? tx('Ver e imprimir a lista') : tx('Ver a pauta completa')}</Link></div>}
+                  {p.ligacao && <div className="small mb-1"><Link to={p.ligacao}><i className={`fa ${p.colecao === 'distribuicao_docente' ? 'fa-print' : p.colecao === 'biblioteca_obras' ? 'fa-book' : 'fa-table'} me-1`} />{p.colecao === 'distribuicao_docente' ? tx('Ver e imprimir a lista') : p.colecao === 'biblioteca_obras' ? tx('Ver a ficha da obra') : tx('Ver a pauta completa')}</Link></div>}
                   <div className="small text-muted">{p.colecao === 'comentarios'
                     ? tx('Revisto pela equipa de comunicação ({0}), {1}.', { 0: p.pedidoPor || '—', 1: dataHora(p.pedidoEm) })
                     : tx('Pedido por {0}, {1}.', { 0: p.pedidoPor || '—', 1: dataHora(p.pedidoEm) })}</div>

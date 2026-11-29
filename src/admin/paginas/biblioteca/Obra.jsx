@@ -13,6 +13,28 @@ import { t as tx, localAtual } from '../../../i18n/linguas'
 const VAZIA = { capa: '', tipo: 'livro', titulo: '', subtitulo: '', autores: [], ano: '', editora: '', edicao: '', isbn: '', cota: '', assuntos: [], idioma: 'pt', resumo: '', acesso: 'todos' }
 const dia = (iso) => new Date(iso).toLocaleDateString(localAtual())
 
+/*
+  A obra no portal (online): só com a autorização do Comandante. Na biblioteca está sempre; para aparecer no portal
+  (pesquisa, reservas, leitura da versão digital), o bibliotecário pede e o Comandante aprova em «Por aprovar».
+*/
+function EstadoPortal({ o, gere, setO, avisar, falhou }) {
+  const pedir = () => api(`/biblioteca/obras/${o.id}/portal`, { metodo: 'POST' }).then((g) => { setO(g); avisar({ texto: tx('Pedido enviado ao Comandante.') }) }).catch(falhou)
+  const retirar = () => api(`/biblioteca/obras/${o.id}/portal`, { metodo: 'DELETE' }).then((g) => { setO(g); avisar({ texto: tx('A obra saiu do portal (continua na biblioteca).') }) }).catch(falhou)
+  const [cor, icone, texto] = o.portal === 'aprovado'
+    ? ['alert-success', 'fa-globe', tx('Publicada no portal: os estudantes e docentes encontram-na, reservam-na e lêem a versão digital.')]
+    : o.portal === 'pedido'
+      ? ['alert-warning', 'fa-hourglass-half', tx('À espera da autorização do Comandante para aparecer no portal (pedido por {0}).', { 0: o.portalPedidoPor || '—' })]
+      : ['alert-secondary', 'fa-building', tx('Só na biblioteca: não aparece no portal.')]
+  return (
+    <div className={`alert ${cor} d-flex flex-wrap align-items-center gap-2`}>
+      <i className={`fa ${icone} fa-lg`} />
+      <span className="flex-grow-1">{texto}{o.portal === 'local' && o.portalMotivo && <span className="d-block small">{tx('O Comandante recusou: {0}', { 0: o.portalMotivo })}</span>}</span>
+      {gere && o.portal === 'local' && <button type="button" className="btn btn-sm btn-theme" onClick={pedir}><i className="fa fa-paper-plane me-1" />{tx('Pedir para publicar no portal')}</button>}
+      {gere && o.portal !== 'local' && <button type="button" className="btn btn-sm btn-white" onClick={retirar}>{o.portal === 'pedido' ? tx('Cancelar o pedido') : tx('Retirar do portal')}</button>}
+    </div>
+  )
+}
+
 // ficha de uma obra: dados bibliográficos, versão digital e exemplares
 function Obra() {
   const { id } = useParams()
@@ -40,6 +62,7 @@ function Obra() {
       <CabecalhoPagina titulo={nova ? tx('Nova obra') : o.titulo} subtitulo={nova ? '' : meta.tipos[o.tipo]} migalhas={[{ rotulo: tx('Biblioteca'), para: '/biblioteca' }, { rotulo: nova ? tx('Nova obra') : o.titulo }]}>
         {!nova && gere && <button type="button" className="btn btn-white text-danger" onClick={apagar}><i className="fa fa-trash-alt me-1" />{tx('Apagar')}</button>}
       </CabecalhoPagina>
+      {!nova && <EstadoPortal o={o} gere={gere} setO={setO} avisar={setAviso} falhou={falhou} />}
       <fieldset disabled={!gere} className="row">
         <div className={nova ? 'col-xl-9' : 'col-xl-7'}>
           <Formulario o={o} meta={meta} nova={nova} feito={(g) => { setAviso({ texto: tx('Obra guardada.') }); if (nova) ir(`/biblioteca/obras/${g.id}`, { replace: true }); else setO(g) }} falhou={falhou} />

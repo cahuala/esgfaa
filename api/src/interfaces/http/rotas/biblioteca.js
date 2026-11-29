@@ -42,6 +42,8 @@ export function rotasBiblioteca({ servicos, config, privados }) {
   // catálogo: importar do Excel e os dados de um livro pelo ISBN
   const linhas = z.array(z.record(z.string().max(60), z.union([z.string().max(5000), z.number(), z.null()]))).max(20_000)
   r.post('/importar', validar({ body: z.object({ linhas, simular: z.boolean().default(true) }) }), async (req, res) => res.json(await catalogo.importar(ctx(req), req.dados.body)))
+  r.post('/obras/:id/portal', validar({ params: pId }), async (req, res) => res.json(await catalogo.pedirPortal(ctx(req), req.dados.params.id)))
+  r.delete('/obras/:id/portal', validar({ params: pId }), async (req, res) => res.json(await catalogo.retirarPortal(ctx(req), req.dados.params.id)))
   r.get('/isbn/:isbn', validar({ params: z.object({ isbn: z.string().max(20) }) }), async (req, res) => res.json(await catalogo.porIsbn(ctx(req), req.dados.params.isbn)))
 
   // leitores da biblioteca (pessoal da Escola, externos, visitantes)
