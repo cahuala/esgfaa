@@ -4,7 +4,6 @@
   (ex.: "titulo", "conteudo.3.texto") com os textos traduzíveis do original.
   Endereços, imagens, datas, horas, códigos, e-mails e telefones nunca se traduzem.
 */
-export const LINGUA_ORIGINAL = 'pt'
 export const LINGUAS = { en: 'English', fr: 'Français', es: 'Español' }
 export const ESTADOS_TRADUCAO = { rascunho: 'Rascunho (por rever)', publicada: 'Publicada' }
 export const COLECOES_TRADUZIVEIS = ['noticias', 'artigos', 'eventos', 'cursos', 'pessoas', 'revistas']

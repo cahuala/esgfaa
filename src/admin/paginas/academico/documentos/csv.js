@@ -10,12 +10,12 @@
 import EmblemaEsg from '../../../../assets/emblema-esg-excel.png'
 import { api } from '../../../api'
 
-// o emblema para as folhas (uma vez por sessão)
+// o emblema para as folhas (o mesmo das pautas assinadas do arquivo; 251×279), uma vez por sessão
 let pedidoEmblema = null
 const conteudoEmblema = () => (pedidoEmblema ??= fetch(EmblemaEsg).then((r) => r.arrayBuffer()).catch(() => { pedidoEmblema = null; return null }))
-export async function emblemaExcel({ row = 1, column = 1, altura = 72 } = {}) {
+export async function emblemaExcel({ row = 1, column = 1, altura = 72, offsetX = 4, offsetY = 4 } = {}) {
   const content = await conteudoEmblema()
-  return content ? { content, contentType: 'image/png', width: Math.round((altura * 180) / 148), height: altura, dpi: 96, anchor: { row, column }, offsetX: 4, offsetY: 4, title: 'Escola Superior de Guerra' } : null
+  return content ? { content, contentType: 'image/png', width: Math.round((altura * 251) / 279), height: altura, dpi: 96, anchor: { row, column }, offsetX, offsetY, title: 'Escola Superior de Guerra' } : null
 }
 // quem ocupa hoje o cargo de Comandante (vem do Sistema de Pessoal)
 let pedidoQuem = null

@@ -19,8 +19,6 @@ export const VENCIMENTO_BASE = {
 }
 export const REPRESENTACAO_QP = { coronel: 56008.72, brigadeiro: 147990.85, tenente_general: 187364.56, general: 243302.38, general_exercito: 334540.77 }
 export const PERCENTAGENS = { condicaoMilitar: 30, comandoChefia: 5, caixaSS: 3 }
-export const PERC_CAIXA_SS = PERCENTAGENS.caixaSS
-
 // postos de cada forma de prestação de serviço (Lei n.º 13/18): o SMO só tem praças, subsargento e aspirante
 // (art. 127.º); o SMC chega a 1.º Sargento e a Tenente (art. 120.º); praças e subsargento só no SMO
 const QP_POSTOS = ['segundo_sargento', 'primeiro_sargento', 'sargento_ajudante', 'sargento_chefe', 'sargento_maior', 'subtenente', 'tenente', 'capitao', 'major', 'tenente_coronel', 'coronel', 'brigadeiro', 'tenente_general', 'general', 'general_exercito']

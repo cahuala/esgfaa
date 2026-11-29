@@ -6,7 +6,6 @@ import Curso2 from '../../assets/topo/curso2.webp'
 import Curso3 from '../../assets/topo/curso3.webp'
 
 // fotografia do topo de cada secção do site (a primeira parte do endereço); muda-se no painel, em «Imagens do topo»
-export const SECCOES_TOPO = ['institucional', 'cursos', 'noticias', 'artigos', 'eventos', 'revista', 'contactos', 'privacidade']
 export const IMAGENS_TOPO = {
   geral: EscolaDeGuerra,
   institucional: Escola2,

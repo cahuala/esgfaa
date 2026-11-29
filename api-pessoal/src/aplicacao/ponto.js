@@ -23,8 +23,6 @@ const FUSO = '+01:00'
 const REPETIDA_MS = 2 * 60_000
 const HORARIO_PADRAO = { entrada: '08:00', saida: '15:30', tolerancia: 15 }
 const VERIFICACAO = { 0: 'codigo', 1: 'digital', 2: 'cartao', 3: 'codigo', 4: 'cartao', 15: 'rosto' }
-export const ESTADOS_PONTO = { dentro: 'Na unidade', saiu: 'Saiu', sem_marcacao: 'Sem marcação', licenca: 'De licença', falta: 'Falta', descanso: 'Fim de semana' }
-
 const doisDig = (n) => String(n).padStart(2, '0')
 const hojeLuanda = (agora) => new Date(agora.getTime() + 3_600_000).toISOString().slice(0, 10)
 const inicioDoDia = (data) => new Date(`${data}T00:00:00${FUSO}`)

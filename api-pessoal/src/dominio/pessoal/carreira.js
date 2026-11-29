@@ -1,4 +1,4 @@
-import { CATEGORIAS, EFECTIVIDADES, POSTOS, POSTOS_POR_GRAU, grupoDoPosto, nomeDoPosto, quadroEspecial } from './hierarquia.js'
+import { CATEGORIAS, POSTOS, POSTOS_POR_GRAU, grupoDoPosto, nomeDoPosto, quadroEspecial } from './hierarquia.js'
 
 /*
   Regras da carreira militar segundo a Lei n.º 13/18. Cada verificação devolve condições com o artigo da lei:
@@ -240,4 +240,3 @@ export function ordenarAntiguidade(lista) {
     || t(a.dataNascimento) - t(b.dataNascimento))
 }
 
-export const emEfectividade = (p) => Boolean(EFECTIVIDADES[p.efectividade]?.efectividade)

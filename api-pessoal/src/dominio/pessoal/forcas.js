@@ -99,8 +99,6 @@ export const PAISES = {
 const simples = (t) => String(t ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim()
 
 // o órgão das FAA pelo nome que vem na lista (sigla ou grafia antiga); null se não é um dos conhecidos
-export const orgaoFaa = (texto) => ORGAOS_FAA.find((o) => o.nomes.includes(simples(texto)) || simples(o.nome) === simples(texto)) ?? null
-export const forcaDe = (pais, nome) => PAISES[pais]?.forcas.find((f) => simples(f.nome) === simples(nome)) ?? null
 export const forcaPorNome = (nome) => Object.entries(PAISES).flatMap(([pais, x]) => x.forcas.map((f) => ({ pais, ...f }))).find((f) => simples(f.nome) === simples(nome)) ?? null
 
 /*

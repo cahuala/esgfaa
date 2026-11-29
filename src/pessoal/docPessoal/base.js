@@ -270,11 +270,6 @@ export function secao(d, texto, y, { x = MARGEM, sublinhado = true, centrada = f
 }
 
 // linhas em branco para escrever à mão
-export function linhasEmBranco(d, n, y, { x = MARGEM, w = LARGURA, entre = 8 } = {}) {
-  for (let i = 0; i < n; i++) { y = garantir(d, y, entre); d.doc.setLineWidth(0.2).setDrawColor(120).line(x, y, x + w, y).setDrawColor(0); y += entre }
-  return y
-}
-
 export function tabela(d, y, cabecalhoTabela, corpo, opcoes = {}) {
   d.autoTable(d.doc, {
     startY: y, head: [cabecalhoTabela], body: corpo, theme: 'grid', margin: { left: MARGEM, right: MARGEM },

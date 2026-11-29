@@ -9,8 +9,6 @@ export const MOTIVOS_INSCRICAO = {
   equivalencia: 'Equivalência / transferência',
   outro: 'Outro motivo',
 }
-export const ESTADOS_INSCRICAO = ['ativa', 'anulada']
-
 export class Inscricao {
   constructor({ id, estudanteId, cadeiraId, motivo, observacao = '', estado = 'ativa', criadaEm = null }) {
     Object.assign(this, { id, estudanteId, cadeiraId, motivo, observacao, estado, criadaEm })

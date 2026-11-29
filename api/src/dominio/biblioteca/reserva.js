@@ -5,7 +5,6 @@ import { Conflito } from '../comum/erros.js'
   tem uns dias para o levantar. Ao emprestar-lhe a obra, a reserva fica atendida.
 */
 export const REGRAS_RESERVA = { maximo: 3, diasLevantar: 3 }
-export const ESTADOS_RESERVA = { pendente: 'À espera', pronta: 'Pronta a levantar', atendida: 'Levantada', cancelada: 'Cancelada' }
 const ABERTAS = ['pendente', 'pronta']
 
 export const chaveAberta = (contaId, obraId) => `${contaId}:${obraId}`

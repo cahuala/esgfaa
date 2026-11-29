@@ -7,7 +7,6 @@ import { ErroValidacao } from '../../comum/erros.js'
     sempre anónimo, com um modelo fixo (escala de 1 a 5 e duas perguntas abertas).
 */
 
-export const TIPOS_INQUERITO = ['sondagem', 'avaliacao']
 // quando o estudante vê os resultados de uma sondagem
 export const RESULTADOS = ['apos_responder', 'apos_fecho', 'nunca']
 // o docente só vê a sua avaliação depois do fecho e com pelo menos este número de respostas (anonimato)

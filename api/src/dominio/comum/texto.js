@@ -12,4 +12,3 @@ export function limparTexto(texto) {
   return String(texto ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim()
 }
 
-export const ID_VALIDO = /^[a-z0-9][a-z0-9-]{0,99}$/

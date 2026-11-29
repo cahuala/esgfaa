@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom'
 import { api } from '../../../api'
 import { Carregando, Erro } from '../../../componentes/Ui'
 import Documento from './Documento'
-import { emblemaExcel, linhasAprovado } from './csv'
+import { emblemaExcel } from './csv'
 
 /*
   Pauta final do curso, como as da Repartição de Administração Escolar: as unidades curriculares de cada bloco com
@@ -52,97 +52,115 @@ function PautaFinal() {
   // as cores dos blocos como nas pautas da Repartição (I azul, II verde, III lilás, IV salmão; o TII amarelo claro)
   const corBloco = (b, i) => (b.ucs.length === 1 && b.ucs[0].tii ? '#FFFF99' : CORES_BLOCO[i % CORES_BLOCO.length])
 
-  // o Excel com o desenho e as contas da pauta da Repartição: as médias dos blocos (sem as cadeiras a 0), a média,
-  // a ponderada e a ordenação com fórmulas (só onde dão o mesmo que a pauta assinada)
+  // o Excel igual à pauta assinada do arquivo (31.º CSCD): Arial Narrow 12; o emblema num quadro à esquerda; o título
+  // num quadro com o «APROVADO» do Comandante à direita; Nº | NIP | CURSO (POSTO, RAMO) | NOME | as disciplinas de cada
+  // bloco com a MÉDIA | MÉDIA FINAL | Classificação; as assinaturas e a legenda por blocos. Nada que a pauta assinada não
+  // tenha. As médias e a final com fórmulas (só onde dão o mesmo que o sistema homologou; senão, o valor).
   async function excel() {
     const { default: escrever } = await import('write-excel-file/browser')
-    const base = { fontFamily: 'Calibri', fontSize: 10, alignVertical: 'center' }
+    const FONTE = { fontFamily: 'Arial Narrow', fontSize: 12, alignVertical: 'center' }
     // a biblioteca do Excel põe ela o «=» das fórmulas (com dois, o Excel não as reconhece)
-    const C = (v, extra = {}) => ({ value: extra.type === 'Formula' ? String(v).replace(/^=/, '') : v, ...base, ...extra })
+    const C = (v, extra = {}) => ({ value: extra.type === 'Formula' ? String(v).replace(/^=/, '') : v, ...FONTE, ...extra })
     const caixa = { borderStyle: 'thin', borderColor: '#000000' }
-    const Cab = (v, cor, extra = {}) => C(v, { ...caixa, fontWeight: 'bold', align: 'center', wrap: true, ...(cor ? { backgroundColor: cor } : {}), ...extra })
-    const fixas = ['Nº Ord', 'NIP', 'Posto', 'NOME']
-    const blocoCols = (b) => b.ucs.length + (temMedia(b) ? 1 : 0)
-    const fim = [...(ajuste ? [['Ajuste', null]] : []), ...(ponderada ? [['Média', OURO], ['Média Ponderada', OURO]] : [['Média final', OURO]]), ['Ordenação', null], ['Classificação', null]]
+    const Cab = (v, extra = {}) => C(v, { ...caixa, fontWeight: 'bold', align: 'center', ...extra })
     const span = (cel, n) => [{ ...cel, ...(n > 1 ? { columnSpan: n } : {}) }, ...Array(Math.max(0, n - 1)).fill(null)]
-    const vazio = () => C('')
-    const coefs = [...fixas.map(vazio), ...d.blocos.flatMap((b, i) => span(Cab(`Coeficiente ${String(b.coeficiente).replace('.', ',')}`, corBloco(b, i), { fontSize: 8 }), blocoCols(b))), ...fim.map(vazio)]
-    const cab1 = [...fixas.map((t) => Cab(t, CINZA, { rowSpan: 2 })), ...d.blocos.flatMap((b, i) => span(Cab(b.nome, corBloco(b, i)), blocoCols(b))), ...fim.map(([t, cor]) => Cab(t, cor, { rowSpan: 2 }))]
-    const cab2 = [...fixas.map(() => null), ...d.blocos.flatMap((b, i) => [...b.ucs.map((u) => Cab(rotulo(u), corBloco(b, i))), ...(temMedia(b) ? [Cab('Média', corBloco(b, i))] : [])]), ...fim.map(() => null)]
-    const so = comBlocos ? null : [[...fixas.map((t) => Cab(t, CINZA)), ...ucs.map((u) => Cab(rotulo(u), CORES_BLOCO[0])), ...fim.map(([t, cor]) => Cab(t, cor))]]
-    const A = { fontFamily: 'Arial', fontSize: 12, fontWeight: 'bold' }
-    // como as pautas do arquivo: o emblema à esquerda, o título ao centro e o «APROVADO» do Comandante à direita
-    const larg = (so ? so[0] : cab1).length
-    const colAprov = Math.max(fixas.length + 2, larg - 4)
-    const direita = (cel) => [...Array.from({ length: colAprov }, () => C('')), { ...cel, align: 'center', columnSpan: larg - colAprov }, ...Array(Math.max(0, larg - colAprov - 1)).fill(null)]
-    const meioTitulo = (cel) => [C(''), C(''), { ...cel, align: 'center', columnSpan: Math.max(1, colAprov - 2) }, ...Array(Math.max(0, colAprov - 3)).fill(null)]
-    const [aprov, cargo, traco, nomeCmd, postoCmd] = linhasAprovado(comandante)
-    const topo = [
-      [...meioTitulo(C('ESCOLA SUPERIOR DE GUERRA', A)).slice(0, colAprov), ...direita(C(aprov, A)).slice(colAprov)],
-      [...meioTitulo(C('DIRECÇÃO DE ENSINO', A)).slice(0, colAprov), ...direita(C(cargo, A)).slice(colAprov)],
-      [...meioTitulo(C(`PAUTA ${d.turma.anoLetivo} — ${d.turma.curso}`.toUpperCase(), { ...A, fontSize: 11 })).slice(0, colAprov), ...direita(C(traco, A)).slice(colAprov)],
-      [...meioTitulo(C((d.turma.nome || '').toUpperCase(), { fontFamily: 'Arial', fontSize: 11 })).slice(0, colAprov), ...direita(C(nomeCmd, { fontFamily: 'Arial', fontSize: 12 })).slice(colAprov)],
-      direita(C(postoCmd, A)),
-      [],
-    ]
-    const linha0 = topo.length + (comBlocos ? 3 : 1) // os estudantes começam a seguir aos cabeçalhos (1-based: linha0 + 1)
-    const n = d.linhas.length
-    const ult = linha0 + n
+    const fixas = 5 // Nº, NIP, CURSO (POSTO, RAMO), NOME
+    const blocoCols = (b) => b.ucs.length + (temMedia(b) ? 1 : 0)
+    const nUc = comBlocos ? d.blocos.reduce((t, b) => t + blocoCols(b), 0) : ucs.length
+    const larg = fixas + nUc + (ajuste ? 1 : 0) + 2
+
+    // o topo (linhas 1 a 7): o quadro do emblema (A:B) e o quadro do título, com o «APROVADO» no canto direito
+    const grosso = { borderStyle: 'medium', borderColor: '#000000' }
+    const colAprov = Math.max(fixas + 1, larg - 6)
+    const titulo = ['ESCOLA SUPERIOR DE GUERRA', 'DIRECÇÃO DE ENSINO', '', (d.turma.nome || d.turma.curso || '').toUpperCase(), '', '', '']
+    const aprovado = ['', 'APROVADO', 'O COMANDANTE', '', (comandante.nome || '').toUpperCase(), comandante.posto ? `***${comandante.posto.toUpperCase()}***` : '', '']
+    const borda = (r) => ({ ...(r === 0 ? { topBorderStyle: 'medium', topBorderColor: '#000000' } : {}), ...(r === 6 ? { bottomBorderStyle: 'medium', bottomBorderColor: '#000000' } : {}) })
+    const topo = titulo.map((t, r) => [
+      ...(r === 0 ? [C('', { ...grosso, columnSpan: 2, rowSpan: 7 }), null] : [null, null]),
+      ...span(C(t, { fontFamily: 'Arial Black', fontWeight: 'bold', align: 'center', ...(r === 3 ? { textDecoration: { underline: true } } : {}), leftBorderStyle: 'medium', leftBorderColor: '#000000', ...borda(r) }), colAprov - 2),
+      ...span(C(aprovado[r], { fontWeight: 'bold', align: 'center', rightBorderStyle: 'medium', rightBorderColor: '#000000', ...borda(r) }), larg - colAprov),
+    ])
+
+    // o cabeçalho (linhas 8 a 10)
+    const alto = { height: 14.45 }
+    const final = [...(ajuste ? [['AJUSTE', {}]] : []), ['MÉDIA FINAL', { wrap: true, backgroundColor: '#FDE9D9' }], ['Classificação', {}]]
+    const cab1 = [Cab('Nº', { rowSpan: 3, ...alto }), Cab('NIP', { rowSpan: 3 }), Cab('CURSO', { columnSpan: 2, rowSpan: 2, ...alto }), null, Cab('NOME', { rowSpan: 3 }),
+      ...span(Cab('DISCIPLINAS'), nUc), ...final.map(([t, e]) => Cab(t, { rowSpan: 3, ...e }))]
+    const cab2 = [null, null, null, null, null,
+      ...(comBlocos
+        ? d.blocos.flatMap((b) => [...span(Cab(b.nome, alto), b.ucs.length), ...(temMedia(b) ? [Cab('MÉDIA', { rowSpan: 2, ...alto })] : [])])
+        : ucs.map((u) => Cab(u.codigo, { rowSpan: 2, ...alto }))),
+      ...final.map(() => null)]
+    const cab3 = [null, null, Cab('POSTO', alto), Cab('RAMO'), null,
+      ...(comBlocos ? d.blocos.flatMap((b) => [...b.ucs.map((u) => Cab(u.codigo)), ...(temMedia(b) ? [null] : [])]) : ucs.map(() => null)),
+      ...final.map(() => null)]
+    // a altura 14,45 nas três linhas do cabeçalho
+    const cabecalho = [cab1, cab2, cab3]
+
+    // os estudantes
+    const linha0 = topo.length + cabecalho.length // 1-based: o primeiro estudante está em linha0 + 1
     const nota = (v, extra = {}) => (v === null || v === undefined ? C(null, { ...caixa, ...extra }) : C(Number(v), { type: Number, format: '0.00', align: 'center', ...caixa, ...extra }))
+    const formula = (f, extra = {}) => C(f, { type: 'Formula', format: '0.00', ...caixa, ...extra })
     const linhas = d.linhas.map((l, i) => {
       const r = linha0 + i + 1
-      let col = fixas.length
-      const p = { ...caixa, fontSize: 9 }
-      const celulas = [C(i + 1, { type: Number, align: 'center', ...caixa }), C(l.estudante.nip, p), C((l.estudante.posto || '').toUpperCase(), p), C((l.estudante.nome || '').toUpperCase(), p)]
+      let col = fixas
+      const e = l.estudante
+      const celulas = [C(i + 1, { type: Number, align: 'center', ...caixa, height: 22.5 }), C(e.nip || '', { align: 'right', wrap: true, ...caixa }),
+        C(e.posto || '', { wrap: true, ...caixa }), C(e.ramo || '', { align: 'center', wrap: true, ...caixa }), C(e.nome || '', { wrap: true, ...caixa })]
       const medias = []
       for (const b of d.blocos) {
         const a = `${coluna(col)}${r}`
-        const tii = b.ucs.length === 1 && b.ucs[0].tii
-        for (const u of b.ucs) { celulas.push(nota(l.ucs[u.codigo], tii && comBlocos ? { backgroundColor: '#00FF00' } : {})); col++ }
+        for (const u of b.ucs) { celulas.push(nota(l.ucs[u.codigo])); col++ }
         const z = `${coluna(col - 1)}${r}`
-        // a fórmula só quando dá o mesmo que a pauta assinada (há pautas com pesos dentro do bloco que a folha não diz)
         const calc = mediaDe(b.ucs.map((u) => (Number(l.ucs[u.codigo]) > 0 ? l.ucs[u.codigo] : null)))
         const v = notaBloco(l, b)
         if (temMedia(b)) {
-          celulas.push(v === null || v === undefined || (calc !== null && Math.abs(calc - v) < 0.006) ? C(`=IFERROR(AVERAGEIF(${a}:${z},">0"),"")`, { type: 'Formula', format: '0.00', align: 'center', ...caixa }) : nota(v))
+          celulas.push(v === null || v === undefined || (calc !== null && Math.abs(calc - v) < 0.006) ? formula(`=IFERROR(AVERAGEIF(${a}:${z},">0"),"")`, { fontWeight: 'bold', align: 'center' }) : nota(v, { fontWeight: 'bold' }))
           medias.push({ ref: `${coluna(col)}${r}`, coef: b.coeficiente, v }); col++
         } else medias.push({ ref: a, coef: b.coeficiente, v })
       }
       let refAjuste = ''
       if (ajuste) { celulas.push(nota(Number(l.ajuste) || 0)); refAjuste = `+${coluna(col)}${r}`; col++ }
-      const todas = `${coluna(fixas.length)}${r}:${coluna(col - 1 - (ajuste ? 1 : 0))}${r}`
+      const todas = `${coluna(fixas)}${r}:${coluna(col - 1 - (ajuste ? 1 : 0))}${r}`
       const simples = comBlocos ? `AVERAGE(${medias.map((x) => x.ref).join(',')})` : `AVERAGEIF(${todas},">0")`
-      const ouro = { backgroundColor: OURO }
-      if (ponderada) { celulas.push(l.mediaSimples === null ? nota(null, ouro) : C(`=IFERROR(${simples},"")`, { type: 'Formula', format: '0.00', align: 'center', ...caixa, ...ouro })); col++ }
       const conta = comBlocos ? (ponderada ? medias.reduce((t, x) => t + Number(x.v) * x.coef, 0) / somaCoef : medias.reduce((t, x) => t + Number(x.v), 0) / medias.length) + (Number(l.ajuste) || 0)
         : mediaDe(ucs.map((u) => (Number(l.ucs[u.codigo]) > 0 ? l.ucs[u.codigo] : null)))
       const formulaFinal = ponderada ? `(${medias.map((x) => `${x.ref}*${x.coef}`).join('+')})/${somaCoef}` : simples
-      celulas.push(l.final === null ? nota(null, ouro) : Math.abs(conta - l.final) < 0.006 ? C(`=ROUND(${formulaFinal}${refAjuste},2)`, { type: 'Formula', format: '0.00', align: 'center', fontWeight: 'bold', ...caixa, ...ouro }) : nota(l.final, { fontWeight: 'bold', ...ouro }))
-      const rf = coluna(col)
-      celulas.push(l.final === null ? C(null, caixa) : C(`=RANK(${rf}${r},${rf}$${linha0 + 1}:${rf}$${ult})`, { type: 'Formula', align: 'center', ...caixa }))
-      celulas.push(l.mencao === 'Distinto' ? C('Distinto', caixa) : l.final === null ? C(null, caixa) : C(`=IF(${rf}${r}>=18,"Muito Bom",IF(${rf}${r}>=14,"Bom",IF(${rf}${r}>=10,"Regular","Reprovado")))`, { type: 'Formula', ...caixa }))
+      celulas.push(l.final === null ? nota(null) : Math.abs(conta - l.final) < 0.006 ? formula(`=ROUND(${formulaFinal}${refAjuste},2)`, { fontWeight: 'bold' }) : C(Number(l.final), { type: Number, format: '0.00', fontWeight: 'bold', ...caixa }))
+      const rf = `${coluna(col)}${r}`
+      celulas.push(l.mencao === 'Distinto' ? C('Distinto', { align: 'center', ...caixa }) : l.final === null ? C(null, caixa)
+        : C(`=IF(${rf}>=18,"Muito Bom",IF(AND(${rf}>=14,${rf}<=17.99),"Bom",IF(AND(${rf}>=10,${rf}<=13.99),"Regular","Reprovado")))`, { type: 'Formula', align: 'center', ...caixa }))
       return celulas
     })
-    // a linha «Média» da turma, a amarelo, coluna a coluna
-    const total = (so ? so[0] : cab1).length - 2
-    const am = { ...caixa, fontWeight: 'bold', backgroundColor: '#FFFF00', align: 'center' }
-    const mediaTurma = n ? [[C(''), C(''), C(''), C('Média', { ...am, align: 'right' }), ...Array.from({ length: total - fixas.length }, (_, k) => { const c = coluna(fixas.length + k); return C(`=IFERROR(AVERAGE(${c}${linha0 + 1}:${c}${ult}),"")`, { type: 'Formula', format: '0.00', ...am }) })]] : []
-    const legenda = [[], [C('Legenda', { fontWeight: 'bold' })], [Cab('Sigla', CINZA), Cab('Disciplina', CINZA, { columnSpan: 3 }), null, null, Cab('Carga horária', CINZA, { columnSpan: 2 }), null], ...ucs.map((u) => [C(u.codigo, { ...caixa, fontWeight: 'bold' }), C(u.nome, { ...caixa, columnSpan: 3 }), null, null, C(u.horas ? `${u.horas} h` : '', { ...caixa, align: 'center', columnSpan: 2 }), null])]
-    const S = { fontFamily: 'Arial', fontSize: 11, fontWeight: 'bold', align: 'center' }
-    const meio = Math.max(fixas.length + 2, Math.floor(total / 2) + 2)
-    const par = (a, b) => { const r = Array.from({ length: meio + 1 }, () => C('')); r[3] = C(a, S); r[meio] = C(b, S); return r }
+
+    // as assinaturas: o Director de Ensino à esquerda (coluna do nome) e o Director do Curso à direita
+    const colDir = Math.max(fixas + 1, larg - 9)
+    const S = { fontWeight: 'bold', align: 'center' }
+    const par = (a, b) => { const r = Array.from({ length: colDir }, () => null); r[4] = C(a, { ...S, height: 15.6 }); return [...r, ...span(C(b, S), Math.min(3, larg - colDir))] }
     const pessoa = (x) => (typeof x === 'object' ? x : { cargo: x })
     const dc = pessoa(dirCurso)
     const de = pessoa(dirEnsino)
-    const data = new Date().toLocaleDateString('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()
-    const assinaturas = [[], [C(''), C(''), C(''), C(`LUANDA, AOS ${data}`, { fontFamily: 'Arial', fontSize: 11 })], [],
-      par((dc.cargo || 'O Director do Curso').toUpperCase(), (de.cargo || 'O Director de Ensino').toUpperCase()), [],
-      par('______________________________', '______________________________'),
-      par((dc.nome || '').toUpperCase(), (de.nome || '').toUpperCase()),
-      par(dc.posto ? `***${dc.posto.toUpperCase()}***` : '', de.posto ? `*${de.posto.toUpperCase()}*` : '')]
-    const larguras = [{ width: 5 }, { width: 11 }, { width: 15 }, { width: 36 }, ...Array.from({ length: total - fixas.length + 2 }, () => ({ width: 8 }))]
-    const imagem = await emblemaExcel({ altura: 90 })
-    await escrever([...topo, ...(comBlocos ? [coefs, cab1, cab2] : so), ...linhas, ...mediaTurma, ...assinaturas, ...legenda], { sheet: 'Pauta', columns: larguras, orientation: 'landscape', stickyRowsCount: linha0, images: imagem ? [imagem] : undefined })
+    const assinaturas = [[], [],
+      par((de.cargo || 'O Director de Ensino').toUpperCase(), (dc.cargo || 'O Director do Curso').toUpperCase()), [],
+      par((de.nome || '').toUpperCase(), (dc.nome || '').toUpperCase()),
+      par(de.posto ? `*${de.posto.toUpperCase()}*` : '', dc.posto ? `***${dc.posto.toUpperCase()}***` : '')]
+
+    // a legenda por blocos: o nome do bloco a amarelo e, por baixo, a sigla e a disciplina por extenso
+    const vaz = [null, null, null, null]
+    const legenda = [[], [...vaz, ...span(Cab('Legenda', { wrap: true }), 7)],
+      ...(comBlocos ? d.blocos : [{ nome: '', ucs }]).flatMap((b) => [
+        ...(comBlocos ? [[...vaz, ...span(Cab(b.nome, { backgroundColor: '#FFFF00', wrap: true }), 7)]] : []),
+        ...b.ucs.map((u) => [...vaz, C(u.codigo, { wrap: true, ...caixa }), ...span(C(u.nome, { align: 'left', ...caixa }), 6)]),
+      ])]
+
+    // as larguras do original: A 3,3 · B 11,3 · C 16,3 · D 7,3 · E 32,6 · as notas ~8,5 · a MÉDIA ~11 · Classificação 15,3
+    const larguras = [3.3, 11.3, 16.3, 7.3, 32.6,
+      ...(comBlocos ? d.blocos.flatMap((b) => [...b.ucs.map(() => 8.5), ...(temMedia(b) ? [11] : [])]) : ucs.map(() => 8.5)),
+      ...(ajuste ? [9] : []), 9.6, 15.3].map((width) => ({ width }))
+    const imagem = await emblemaExcel({ altura: 116, offsetX: 6, offsetY: 10 })
+    await escrever([...topo, ...cabecalho, ...linhas, ...assinaturas, ...legenda],
+      { sheet: 'Final', columns: larguras, orientation: 'landscape', zoomScale: 0.68, images: imagem ? [imagem] : undefined },
+      { fontFamily: 'Arial Narrow', fontSize: 12 })
       .toFile(`pauta-final-${d.turma.nome}-${d.turma.anoLetivo}.xlsx`.replace(/[^\w.-]+/g, '-'))
   }
 

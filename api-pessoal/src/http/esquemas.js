@@ -74,8 +74,6 @@ export const proposta = z.object({ tipo: z.enum(['promocao', 'graduacao', 'nomea
 export const editarProposta = z.object({ titulo: txt(200, 3).optional(), fundamentacao: txt(4000).optional(), curso: txt(200).optional() }).strict()
 export const despacho = z.object({ documento: txt(150, 2), dataDocumento: data, entidade: txt(150).default('') }).strict()
 export const motivo = z.object({ motivo: txt(1000).default('') })
-export const motivoObrigatorio = z.object({ motivo: txt(1000, 3) })
-
 export const ausencia = z.object({ pessoaId: id, tipo: txt(30), inicio: data, fim: z.union([data, z.literal(''), z.null()]).optional().transform((v) => v || null), motivo: txt(300).default(''), documento: txt(150).default('') }).strict()
 export const editarAusencia = z.object({ fim: z.union([data, z.literal(''), z.null()]).optional().transform((v) => (v === undefined ? undefined : v || null)), motivo: txt(300).optional(), documento: txt(150).optional() }).strict()
 export const licenca = z.object({ pessoaId: id, tipo: txt(30), inicio: data, fim: data, despacho: txt(150).default(''), observacoes: txt(1000).default('') }).strict()
