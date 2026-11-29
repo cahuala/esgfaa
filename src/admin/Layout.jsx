@@ -334,6 +334,7 @@ function Layout({ children }) {
             <GrupoMenu icone="fa-shield-alt" texto={tx('Segurança')} aoAbrir={abrirMenu} itens={[
               { para: '/monitorizacao', icone: 'fa-heart-pulse', texto: tx('Monitorização'), ver: pode('seguranca.ver') },
               { para: '/seguranca', icone: 'fa-user-shield', texto: tx('Centro de segurança'), ver: pode('seguranca.ver') },
+              { para: '/copias-seguranca', icone: 'fa-database', texto: tx('Cópias de segurança'), ver: pode('seguranca.gerir') },
               { para: '/atividades', icone: 'fa-shield-alt', texto: tx('Registo de actividades'), ver: pode('atividades.ver') },
               { para: '/acontecimentos', icone: 'fa-bell', texto: tx('Acontecimentos importantes'), ver: !aprova && pode('atividades.ver') },
               { para: '/privacidade', icone: 'fa-user-lock', texto: tx('Pedidos sobre dados pessoais'), ver: pode('atividades.ver') },

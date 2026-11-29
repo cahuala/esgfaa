@@ -62,3 +62,6 @@ instalador/pendrive/
 
 # chave da consulta do BI (só no pendrive preparado com --chave-bi)
 chave-bi.txt
+
+# contas e palavras-passe (locais, nunca no git)
+CONTAS-*.md

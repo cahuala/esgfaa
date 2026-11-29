@@ -105,6 +105,8 @@ import { ServicoDocumentos } from './aplicacao/academico/administracao/documento
 import { ServicoArquivoAcademico } from './aplicacao/academico/administracao/arquivo.js'
 import { Replicacao } from './infraestrutura/replicacao/motor.js'
 import { ServicoMonitorizacao } from './aplicacao/monitorizacao.js'
+import { ServicoCopias as ServicoCopiasSeguranca } from './aplicacao/copias.js'
+import { RAIZ_API } from './infraestrutura/config.js'
 import { ServicoDocentesHorarios } from './aplicacao/academico/administracao/docentesHorarios.js'
 import { ServicoPercursos } from './aplicacao/academico/partilhado/percursos.js'
 import { RepositorioQualidade } from './infraestrutura/repositorios/qualidade.js'
@@ -362,6 +364,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
       aoCriar: config.sistema === 'online' ? (modelo, d) => (modelo === 'Notificacao' ? notificacoes.avisarRecebido(d) : null) : null })
     : null
   // o centro de cibersegurança e monitorização (todos os sistemas num ecrã)
+  // as cópias de segurança (fazer, descarregar, carregar e restaurar)
+  servicos.copiasSeguranca = new ServicoCopiasSeguranca({ raiz: RAIZ_API, auditoria })
   servicos.monitorizacao = new ServicoMonitorizacao({ config, prisma: prismaBase, seguranca: servicos.seguranca, replicacao, paginas: r.paginas, auditoria, relogio })
   const fechar = async () => { replicacao?.parar(); await servicos.seguranca.parar(); await prismaBase.$disconnect() }
   // os docentes que chegam do Pessoal entram logo nas cadeiras do ano em que as listas os põem (propostos ao Comandante)

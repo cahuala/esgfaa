@@ -6,6 +6,10 @@
     node scripts/copias.mjs listar                                    mostra as cópias guardadas
     node scripts/copias.mjs testar <ficheiro.esgc>                    decifra e repõe numa base temporária (prova que serve)
     node scripts/copias.mjs repor <ficheiro.esgc> --para <pasta>      decifra e extrai (dumps + ficheiros) para repor
+    node scripts/copias.mjs restaurar <ficheiro.esgc> [--sistema s]   repõe a cópia no sistema: primeiro faz uma cópia do
+                                                                      estado actual («antes-do-restauro»), depois repõe a
+                                                                      base (numa só transacção) e os ficheiros (sobrepõe,
+                                                                      não apaga nenhum)
     node scripts/copias.mjs agendar [--sistema tudo|portal|pessoal]   fica a correr: uma cópia por dia (serviço «copias» do Docker)
 
   Cada cópia: dump do PostgreSQL (formato custom) de cada sistema e as pastas de dados (uploads, privado,
@@ -119,7 +123,7 @@ const resumo = (f) => new Promise((ok, falha) => {
   fs.createReadStream(f).on('data', (b) => h.update(b)).on('end', () => ok(h.digest('hex'))).on('error', falha)
 })
 
-async function copiar(cfg, sistema = 'tudo') {
+async function copiar(cfg, sistema = 'tudo', etiqueta = '') {
   const chave = chaveDe(cfg.chave)
   const quais = sistema === 'tudo' ? Object.keys(cfg.sistemas) : [sistema]
   if (quais.some((s) => !cfg.sistemas[s])) throw new Error(`Sistema desconhecido: ${sistema} (tudo, portal ou pessoal).`)
@@ -137,7 +141,7 @@ async function copiar(cfg, sistema = 'tudo') {
     const tar = path.join(os.tmpdir(), `esg-${quando}.tar.gz`)
     await correr('tar', ['-czf', tar, '-C', tmp, '.'])
     fs.mkdirSync(cfg.pasta, { recursive: true, mode: 0o700 })
-    const destino = path.join(cfg.pasta, `esg-${sistema}-${quando}.esgc`)
+    const destino = path.join(cfg.pasta, `esg-${sistema}-${etiqueta ? `${etiqueta}-` : ''}${quando}.esgc`)
     await cifrar(tar, destino, chave)
     fs.rmSync(tar, { force: true })
     fs.chmodSync(destino, 0o600)
@@ -145,7 +149,7 @@ async function copiar(cfg, sistema = 'tudo') {
     fs.writeFileSync(`${destino}.json`, JSON.stringify(info, null, 2), { mode: 0o600 })
     console.log(`Cópia cifrada: ${destino} (${(info.tamanho / 1048576).toFixed(1)} MB)`)
     // retenção: ficam as últimas N
-    const todas = fs.readdirSync(cfg.pasta).filter((f) => f.endsWith('.esgc')).sort()
+    const todas = fs.readdirSync(cfg.pasta).filter((f) => f.endsWith('.esgc')).sort((a, b) => fs.statSync(path.join(cfg.pasta, a)).mtimeMs - fs.statSync(path.join(cfg.pasta, b)).mtimeMs)
     for (const f of todas.slice(0, Math.max(0, todas.length - cfg.manter))) {
       fs.rmSync(path.join(cfg.pasta, f), { force: true })
       fs.rmSync(path.join(cfg.pasta, `${f}.json`), { force: true })
@@ -200,6 +204,35 @@ async function testar(cfg, ficheiro) {
   }
 }
 
+/*
+  Restaurar: repõe uma cópia no sistema que está a funcionar. Antes, uma cópia do estado actual (para voltar atrás).
+  A base de dados repõe-se numa só transacção (se falhar, fica como estava); os ficheiros copiam-se por cima dos que
+  há (os que não estão na cópia ficam: nada se apaga).
+*/
+async function restaurar(cfg, ficheiro, sistema) {
+  const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'esg-restauro-'))
+  try {
+    const naCopia = await abrir(cfg, ficheiro, pasta)
+    const quais = sistema && sistema !== 'tudo' ? naCopia.filter((s) => s === sistema) : naCopia
+    if (!quais.length) throw new Error(`Esta cópia não tem o sistema «${sistema}» (tem: ${naCopia.join(', ') || 'nenhum'}).`)
+    if (quais.some((s) => !cfg.sistemas[s])) throw new Error('A cópia tem um sistema que este servidor não conhece.')
+    console.log(`Cópia verificada (${quais.join(', ')}). Primeiro, uma cópia do estado actual:`)
+    const antes = await copiar(cfg, quais.length === 1 ? quais[0] : 'tudo', 'antes-do-restauro')
+    for (const s of quais) {
+      const { url, dados } = cfg.sistemas[s]
+      const r = pg(cfg, 'pg_restore', url, ['-d', nomeBd(url), '--clean', '--if-exists', '--no-owner', '--no-privileges', '--single-transaction', '--exit-on-error'])
+      await correr(r.cmd, r.args, { env: r.env, entrada: fs.createReadStream(path.join(pasta, s, 'base.dump')) })
+      const ficheiros = path.join(pasta, s, 'dados')
+      if (fs.existsSync(ficheiros)) { fs.mkdirSync(dados, { recursive: true }); fs.cpSync(ficheiros, dados, { recursive: true, force: true }) }
+      console.log(`  ${s}: base de dados ${nomeBd(url)} reposta${fs.existsSync(ficheiros) ? ` e ficheiros em ${dados}` : ''}`)
+    }
+    console.log(`Restauro feito. Para voltar ao que estava: ${path.basename(antes)}`)
+    return { sistemas: quais, antes: path.basename(antes) }
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true })
+  }
+}
+
 // a cópia de cada dia, para sempre: copia, leva para COPIAS_EXTRA, testa a reposição no dia 1 e regista o estado
 async function agendar(cfg, sistema) {
   chaveDe(cfg.chave)
@@ -241,6 +274,7 @@ try {
     if (!fs.existsSync(cfg.pasta)) console.log('Ainda não há cópias.')
     else for (const f of fs.readdirSync(cfg.pasta).filter((x) => x.endsWith('.esgc')).sort()) console.log(`${f}  ${(fs.statSync(path.join(cfg.pasta, f)).size / 1048576).toFixed(1)} MB`)
   } else if (comando === 'testar' && resto[0]) await testar(cfg, path.resolve(resto[0]))
+  else if (comando === 'restaurar' && resto[0]) await restaurar(cfg, path.resolve(resto[0]), opcao('sistema'))
   else if (comando === 'repor' && resto[0] && opcao('para')) {
     const s = await abrir(cfg, path.resolve(resto[0]), path.resolve(opcao('para')))
     console.log(`Extraído para ${path.resolve(opcao('para'))}: ${s.join(', ')}.`)

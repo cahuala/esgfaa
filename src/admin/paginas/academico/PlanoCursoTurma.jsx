@@ -115,7 +115,7 @@ export default function PlanoCursoTurma({ turma, gerir, avisar, aoMudar }) {
                 <div className="fw-bold">{p.nome}</div>
                 <div className="small text-muted">{tx(FORMULAS[p.formula])}{p.ajusteMaximo ? ` · ${tx('ajuste do Comandante até ±{0}', { 0: String(p.ajusteMaximo).replace('.', ',') })}` : ''} · {p.termo === 'auditor' ? tx('auditores') : tx('discentes')} · {Number(p.faltasMaximas) > 0 ? tx('faltas justificadas até {0} %', { 0: p.faltasMaximas }) : tx('sem limite de faltas')} · {tx('duração normal: {0} meses', { 0: p.duracaoMeses ?? 10 })}{p.exigirUcs === false ? ` · ${tx('sem mínimo de 10 por UC')}` : ''}</div>
               </div>
-              {gerir && <div className="d-flex gap-2">
+              {gerir && <div className="d-flex flex-wrap gap-2" style={{ minWidth: 0, maxWidth: '100%' }}>
                 <button type="button" className="btn btn-sm btn-white" onClick={() => setPlano({ ...p })}><i className="fa fa-pen me-1" />{tx('Editar o plano')}</button>
                 {Object.keys(d.modelos).length > 0 && <><select className="form-select form-select-sm w-auto" value={modelo} onChange={(e) => setModelo(e.target.value)} aria-label={tx('Modelo de plano')}><option value="">{tx('Completar UC a partir do modelo…')}</option>{Object.entries(d.modelos).map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
                 <button type="button" className="btn btn-sm btn-white" disabled={!modelo} onClick={carregarModelo}>{tx('Aplicar')}</button></>}

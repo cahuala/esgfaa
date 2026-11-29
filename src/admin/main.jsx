@@ -11,6 +11,10 @@ import { ligarTraducaoDosDados } from '../i18n/tradutorPainel'
 import { API_URL } from '../conteudo/api'
 import { comSessao, temSessao } from './api'
 import { marcarAmbienteTeste } from '../utils/ambienteTeste'
+import { comoApp } from '../utils/comoApp'
+
+// abre como aplicação no telemóvel (ícone no ecrã principal, ecrã inteiro)
+comoApp({ titulo: 'Gestão ESG' })
 
 // a aplicação só é carregada depois do dicionário da língua (fora do português): há textos
 // traduzidos logo ao carregar os módulos (menus, listas de tipos), que não podem chegar antes dele

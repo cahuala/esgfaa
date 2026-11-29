@@ -677,3 +677,8 @@ html { scroll-padding-top: 80px; scroll-behavior: smooth; }
 
 /* cabeçalho: o nome comprido não empurra os ícones para fora do ecrã */
 .p-conta-nome { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* presenças: a escolha de cada estudante com a mesma largura (alinhada à direita), também no telemóvel */
+.p-presencas li { gap: 10px; align-items: center; }
+.p-presencas select { width: 140px; flex: 0 0 140px; }
+.p-presencas .btn-group { flex: 0 0 auto; }

@@ -255,6 +255,16 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
 
   r.get('/seguranca', async (req, res) => res.json(await servicos.seguranca.painel(ctx(req))))
   // o centro de cibersegurança e monitorização de todos os sistemas
+  // cópias de segurança: a lista, fazer uma agora, carregar uma de fora, restaurar e descarregar (o ficheiro cifrado)
+  const nomeCopia = z.object({ nome: z.string().max(120) })
+  r.get('/copias', async (req, res) => res.json(await servicos.copiasSeguranca.listar(ctx(req))))
+  r.post('/copias', async (req, res) => res.json(await servicos.copiasSeguranca.fazer(ctx(req))))
+  r.post('/copias/carregar', async (req, res) => res.json(await servicos.copiasSeguranca.carregar(ctx(req), String(req.query.nome ?? ''), req)))
+  r.post('/copias/:nome/restaurar', validar({ params: nomeCopia, body: z.object({ confirmacao: z.string().max(200) }) }), async (req, res) => res.json(await servicos.copiasSeguranca.restaurar(ctx(req), req.dados.params.nome, req.dados.body)))
+  r.get('/copias/:nome', validar({ params: nomeCopia }), async (req, res) => {
+    const f = await servicos.copiasSeguranca.ficheiro(ctx(req), req.dados.params.nome)
+    res.download(f, req.dados.params.nome, { dotfiles: 'deny' })
+  })
   r.get('/monitorizacao', async (req, res) => res.json(await servicos.monitorizacao.painel(ctx(req))))
   r.put('/monitorizacao/sistemas', validar({ body: z.object({ sistemas: z.array(z.object({ id: z.string().max(40).optional(), nome: z.string().max(80), tipo: z.string().max(20), dominio: z.string().max(120), endereco: z.string().max(200) })).max(20) }) }), async (req, res) => res.json(await servicos.monitorizacao.guardarLista(ctx(req), req.dados.body.sistemas)))
   r.post('/seguranca/bloqueios', validar({ body: z.object({ ip: z.string().max(45), horas: z.number().optional(), motivo: z.string().max(300).optional() }) }), async (req, res) => {

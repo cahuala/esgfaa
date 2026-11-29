@@ -467,6 +467,32 @@ if ($Sistema -eq 'escolar' -and -not ($linhasEnv -match '^DOIS_FATORES=')) { $li
 if (-not ($linhasEnv -match '^REPLICACAO_CHAVE=.{32,}')) { $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^REPLICACAO_CHAVE=' }) + "REPLICACAO_CHAVE=$(if ($Lig.REPLICACAO_CHAVE) { $Lig.REPLICACAO_CHAVE } else { Aleatorio 64 })" }
 # o endereço do servidor online: o que se indicou (ou veio do pendrive) se ainda não havia
 if ($Lig.REPLICACAO_URL -and -not ($linhasEnv -match '^REPLICACAO_URL=.+')) { $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^REPLICACAO_URL=' }) + "REPLICACAO_URL=$($Lig.REPLICACAO_URL)" }
+# as cópias de segurança numa pasta à vista (C:\ESG-Copias-de-Seguranca\<sistema>), com um atalho no ambiente de
+# trabalho de todos os utilizadores; as que já havia em dados\copias ficam também lá (as antigas não se apagam)
+function CopiasVisiveis($linhas, $nome) {
+  $pasta = "C:\ESG-Copias-de-Seguranca\$nome"
+  New-Item -ItemType Directory -Force $pasta | Out-Null
+  $antiga = "$Dados\copias"
+  $linhas = @($linhas | ForEach-Object { if ($_ -match '^COPIAS_DIR=(.*)$' -and $Matches[1].Trim() -eq $antiga) { "COPIAS_DIR=$pasta" } else { $_ } })
+  if (-not ($linhas -match '^COPIAS_DIR=')) { $linhas += "COPIAS_DIR=$pasta" }
+  if (Test-Path $antiga) {
+    Get-ChildItem $antiga -File | Where-Object { $_.Name -match '\.esgc(\.json)?$|^estado\.json$' } | ForEach-Object {
+      $destino = Join-Path $pasta $_.Name
+      if (-not (Test-Path $destino)) { Copy-Item $_.FullName $destino }
+    }
+  }
+  try {
+    $atalho = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "Cópias de segurança - $nome.lnk"
+    $w = New-Object -ComObject WScript.Shell
+    $l = $w.CreateShortcut($atalho)
+    $l.TargetPath = $pasta
+    $l.Description = 'Cópias de segurança automáticas (todos os dias às 2h), cifradas'
+    $l.Save()
+  } catch { Write-Host "  (não foi possível criar o atalho no ambiente de trabalho: $($_.Exception.Message))" }
+  return ,$linhas
+}
+$NomeCopias = (Split-Path $Destino -Leaf) -replace '^ESG-', ''
+$linhasEnv = CopiasVisiveis $linhasEnv $NomeCopias
 [IO.File]::WriteAllLines($EnvFicheiro, [string[]]$linhasEnv, (New-Object Text.UTF8Encoding $false))
 $Cfg = @{}
 foreach ($l in Get-Content $EnvFicheiro) { if ($l -match '^([A-Z_]+)=(.*)$') { $Cfg[$Matches[1]] = $Matches[2] } }
@@ -723,7 +749,7 @@ $resumo += @(
 if ($Sistema -eq 'escolar') { $resumo += $(if ($Ligado) { 'Sistema de Pessoal:    ligado (neste servidor)' } else { "Sistema de Pessoal:    noutro servidor — a chave da ligação (INTEGRACAO_CHAVE) está em $EnvFicheiro" }) }
 $resumo += @(
   "Configuração e chaves: $EnvFicheiro — GUARDE UMA CÓPIA NUM COFRE (fora deste computador)",
-  "Cópias de segurança:   $Dados\copias (todos os dias às 2h)",
+  "Cópias de segurança:   C:\ESG-Copias-de-Seguranca\$NomeCopias (todos os dias às 2h; atalho no ambiente de trabalho)",
   "Serviços:              services.msc — $Svc, $Svc-BD, $Svc-Web, $Svc-Copias"
 )
 $fResumo = Join-Path $Conf 'INSTALACAO.txt'

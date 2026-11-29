@@ -16,7 +16,12 @@ describe('Cópias de segurança feitas à mão', () => {
     pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'copias-'))
     const script = path.join(pasta, 'scripts', 'copias.mjs')
     fs.mkdirSync(path.dirname(script))
-    fs.writeFileSync(script, `import fs from 'node:fs'\nif (process.argv[2] !== 'copiar' || process.argv[4] !== 'pessoal') process.exit(2)\nfs.writeFileSync(process.env.COPIAS_DIR + '/esg-' + Date.now() + '.esgc', 'cifrado')\nconsole.log('Cópia feita.')\n`)
+    fs.writeFileSync(script, `import fs from 'node:fs'
+const [cmd, a, b, c] = process.argv.slice(2)
+if (cmd === 'copiar' && b === 'pessoal') { fs.writeFileSync(process.env.COPIAS_DIR + '/esg-' + Date.now() + '.esgc', 'cifrado'); console.log('Cópia feita.') }
+else if (cmd === 'restaurar' && fs.existsSync(a) && c === 'pessoal') { fs.writeFileSync(process.env.COPIAS_DIR + '/esg-pessoal-antes-do-restauro-1.esgc', 'ESGC1\\n'); console.log('Restauro feito. Para voltar ao que estava: esg-pessoal-antes-do-restauro-1.esgc') }
+else process.exit(2)
+`)
     amb = await criarAmbiente({ copias: { script, env: { ...process.env, COPIAS_DIR: pasta, COPIAS_CHAVE: 'x'.repeat(64) } } })
     adm = amb.com(await amb.entrar())
   })
@@ -31,6 +36,21 @@ describe('Cópias de segurança feitas à mão', () => {
     assert.equal(String(r.body ?? r.text).length > 0, true)
     assert.equal((await adm.get('/api/copias/..%2F..%2Fetc%2Fpasswd')).status, 400)
     assert.equal((await adm.get('/api/copias/nao-existe.esgc')).status, 404)
+  })
+
+  it('carrega uma cópia trazida de fora e restaura-a (com confirmação), guardando antes o estado actual', async () => {
+    const enviar = (nome, corpo) => adm.post(`/api/copias/carregar?nome=${encodeURIComponent(nome)}`).set('Content-Type', 'application/octet-stream').send(Buffer.from(corpo))
+    assert.equal((await enviar('nao-e-copia.txt', 'x')).status, 400)
+    assert.equal((await enviar('falsa.esgc', 'isto não é uma cópia')).status, 400)
+    assert.equal(fs.existsSync(path.join(pasta, 'falsa.esgc')), false)
+    const lista = (await enviar('de-fora.esgc', 'ESGC1\nconteúdo cifrado').expect(200)).body
+    assert.ok(lista.copias.some((c) => c.nome === 'de-fora.esgc'))
+    assert.equal((await enviar('de-fora.esgc', 'ESGC1\noutra')).status, 409)
+    // sem escrever o nome não restaura
+    assert.equal((await adm.post('/api/copias/de-fora.esgc/restaurar').send({ confirmacao: 'sim' })).status, 400)
+    const r = (await adm.post('/api/copias/de-fora.esgc/restaurar').send({ confirmacao: 'de-fora.esgc' }).expect(200)).body
+    assert.equal(r.antes, 'esg-pessoal-antes-do-restauro-1.esgc')
+    assert.ok(r.copias.some((c) => c.nome === r.antes))
   })
 
   it('sem a COPIAS_CHAVE não se faz (e diz porquê)', async () => {

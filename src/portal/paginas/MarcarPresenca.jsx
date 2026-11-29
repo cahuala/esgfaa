@@ -7,21 +7,35 @@ import { t as tx } from '../../i18n/linguas'
 
 /*
   Presenças rápidas: o estudante lê o QR que o docente mostra na sala — aqui, com a câmara («Ler o QR com a câmara»,
-  onde o navegador sabe ler QR: Chrome, Edge, Android), ou com a câmara do telemóvel, que abre esta página com o
-  código — ou escreve o código de 6 algarismos; e fica presente nessa aula.
+  em qualquer telemóvel), ou com a câmara do próprio telemóvel, que abre esta página com o código — ou escreve o
+  código de 6 algarismos; e fica presente nessa aula. A câmara só abre em HTTPS (ou no próprio computador).
 */
 
 // o código da aula dentro do que o QR diz (a ligação «…#/presenca/123456») ou os 6 algarismos
 const codigoDoQr = (texto) => (String(texto).match(/presenca\/(\d{6})/) ?? String(texto).match(/^\s*(\d{6})\s*$/))?.[1] ?? null
 
-// a câmara a ler o QR (BarcodeDetector do navegador); fecha-se ao ler, ao cancelar ou ao sair da página
+// a câmara a ler o QR; fecha-se ao ler, ao cancelar ou ao sair da página
 function LeitorQr({ aoLer, aoFechar }) {
   const video = useRef(null)
   const [erro, setErro] = useState('')
   useEffect(() => {
     let fluxo = null
     let parar = false
-    const detector = new window.BarcodeDetector({ formats: ['qr_code'] })
+    // o leitor do navegador (Chrome, Edge, Android) ou, nos outros (iPhone, Firefox), o jsQR sobre a imagem da câmara
+    const nativo = 'BarcodeDetector' in window ? new window.BarcodeDetector({ formats: ['qr_code'] }) : null
+    const tela = document.createElement('canvas')
+    const ler = async (v) => {
+      if (nativo) return (await nativo.detect(v).catch(() => [])).map((x) => x.rawValue)
+      if (!v.videoWidth) return []
+      const { default: jsQR } = await import('jsqr')
+      const escala = Math.min(1, 640 / v.videoWidth)
+      tela.width = Math.round(v.videoWidth * escala)
+      tela.height = Math.round(v.videoHeight * escala)
+      const g = tela.getContext('2d', { willReadFrequently: true })
+      g.drawImage(v, 0, 0, tela.width, tela.height)
+      const r = jsQR(g.getImageData(0, 0, tela.width, tela.height).data, tela.width, tela.height, { inversionAttempts: 'dontInvert' })
+      return r ? [r.data] : []
+    }
     ;(async () => {
       try {
         fluxo = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
@@ -29,8 +43,8 @@ function LeitorQr({ aoLer, aoFechar }) {
         video.current.srcObject = fluxo
         await video.current.play()
         while (!parar) {
-          const lidos = await detector.detect(video.current).catch(() => [])
-          const c = lidos.map((x) => codigoDoQr(x.rawValue)).find(Boolean)
+          const lidos = await ler(video.current)
+          const c = lidos.map(codigoDoQr).find(Boolean)
           if (c) { parar = true; aoLer(c); break }
           if (lidos.length) setErro(tx('Este QR não é o de uma aula. Aponte ao QR que o docente mostra.'))
           await new Promise((r) => setTimeout(r, 250))
@@ -49,7 +63,7 @@ function LeitorQr({ aoLer, aoFechar }) {
     </div>
   )
 }
-const temLeitor = () => typeof window !== 'undefined' && 'BarcodeDetector' in window && Boolean(navigator.mediaDevices?.getUserMedia)
+const temLeitor = () => typeof window !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
 export default function MarcarPresenca() {
   const { codigo: doQr } = useParams()
   const [codigo, setCodigo] = useState(doQr ?? '')

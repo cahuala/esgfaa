@@ -383,6 +383,31 @@ $linhasEnv = @((Get-Content $EnvFicheiro -Encoding UTF8) -replace '^ENDERECO=.*'
 $linhasEnv = @($linhasEnv -replace '^IP_SISTEMA=.*', "IP_SISTEMA=$IpSistema")
 if (-not ($linhasEnv -match '^PORTA_WEB=')) { $linhasEnv += "PORTA_WEB=$PortaWeb" }
 if (-not ($linhasEnv -match '^IP_SISTEMA=')) { $linhasEnv += "IP_SISTEMA=$IpSistema" }
+# as cópias de segurança numa pasta à vista (C:\ESG-Copias-de-Seguranca\<sistema>), com um atalho no ambiente de
+# trabalho de todos os utilizadores; as que já havia em dados\copias ficam também lá (as antigas não se apagam)
+function CopiasVisiveis($linhas, $nome) {
+  $pasta = "C:\ESG-Copias-de-Seguranca\$nome"
+  New-Item -ItemType Directory -Force $pasta | Out-Null
+  $antiga = "$Dados\copias"
+  $linhas = @($linhas | ForEach-Object { if ($_ -match '^COPIAS_DIR=(.*)$' -and $Matches[1].Trim() -eq $antiga) { "COPIAS_DIR=$pasta" } else { $_ } })
+  if (-not ($linhas -match '^COPIAS_DIR=')) { $linhas += "COPIAS_DIR=$pasta" }
+  if (Test-Path $antiga) {
+    Get-ChildItem $antiga -File | Where-Object { $_.Name -match '\.esgc(\.json)?$|^estado\.json$' } | ForEach-Object {
+      $destino = Join-Path $pasta $_.Name
+      if (-not (Test-Path $destino)) { Copy-Item $_.FullName $destino }
+    }
+  }
+  try {
+    $atalho = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "Cópias de segurança - $nome.lnk"
+    $w = New-Object -ComObject WScript.Shell
+    $l = $w.CreateShortcut($atalho)
+    $l.TargetPath = $pasta
+    $l.Description = 'Cópias de segurança automáticas (todos os dias às 2h), cifradas'
+    $l.Save()
+  } catch { Write-Host "  (não foi possível criar o atalho no ambiente de trabalho: $($_.Exception.Message))" }
+  return ,$linhas
+}
+$linhasEnv = CopiasVisiveis $linhasEnv 'Pessoal'
 # a página /certificado (os outros computadores instalam o certificado por lá): o ficheiro e o IP deste servidor
 $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^(CERTIFICADO_RAIZ|SERVIDOR_IP)=' }) + "CERTIFICADO_RAIZ=$Destino\certificado\esg-pessoal-raiz.crt" + "SERVIDOR_IP=$ip"
 # a chave da consulta do BI (base de dados do Estado) não vai no pendrive: pede-se enquanto não houver
@@ -589,7 +614,7 @@ $resumo += @(
   'Certificado (instale nos outros computadores da Repartição para o navegador confiar):',
   "   $Destino\certificado\esg-pessoal-raiz.crt   (cópia no pendrive: registos\esg-pessoal-raiz.crt)",
   "Configuração e chaves: $EnvFicheiro — GUARDE UMA CÓPIA NUM COFRE (fora deste computador)",
-  "Cópias de segurança:   $Dados\copias (todos os dias às 2h)",
+  "Cópias de segurança:   C:\ESG-Copias-de-Seguranca\Pessoal (todos os dias às 2h; atalho no ambiente de trabalho)",
   'Serviços:              services.msc — ESG-Pessoal, ESG-Pessoal-BD, ESG-Pessoal-Web, ESG-Pessoal-Copias'
 )
 $fResumo = Join-Path $Conf 'INSTALACAO.txt'

@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { pipeline } from 'node:stream/promises'
 import { conflito, invalido, naoEncontrado } from '../erros.js'
 import { exigir } from './sessao.js'
 
@@ -9,7 +10,10 @@ import { exigir } from './sessao.js'
   ESG-Pessoal-Copias), o administrador faz uma cópia quando quiser — por exemplo antes de uma grande alteração ou
   para a levar num disco externo. É o mesmo programa das cópias diárias (scripts/copias.mjs): a base de dados e os
   ficheiros (fotografias, documentos digitalizados), cifrados com a COPIAS_CHAVE — sem ela a cópia não abre.
-  Descarregar uma cópia leva o ficheiro cifrado (.esgc), para guardar fora do servidor.
+  Descarregar uma cópia leva o ficheiro cifrado (.esgc), para guardar fora do servidor. Carregar traz uma cópia de
+  fora (de um disco externo, de outro servidor) para a lista. Restaurar repõe uma cópia: antes faz-se uma cópia do
+  estado actual («antes-do-restauro», para voltar atrás); a base repõe-se numa só transacção e os ficheiros copiam-se
+  por cima (nada se apaga).
 */
 const NOME = /^[\w.-]+\.esgc$/
 
@@ -39,7 +43,7 @@ export class ServicoCopias {
     if (!this.script) throw conflito('O programa das cópias (scripts/copias.mjs) não está instalado neste servidor.')
     if (!this.env.COPIAS_CHAVE) throw conflito('Falta a COPIAS_CHAVE na configuração do servidor: sem ela não se fazem cópias.')
     if (this.aCopiar) throw conflito('Já está a fazer uma cópia: espere que termine.')
-    this.aCopiar = this.#correr()
+    this.aCopiar = this.#correr(['copiar', '--sistema', 'pessoal'])
     try {
       const saida = await this.aCopiar
       await this.auditoria.registar(u, 'copia_seguranca', 'cópia manual', { saida: saida.slice(-300) })
@@ -49,10 +53,61 @@ export class ServicoCopias {
     return this.listar(u)
   }
 
-  #correr() {
+  // repõe uma cópia da lista (o nome do ficheiro tem de ser escrito para confirmar)
+  async restaurar(u, nome, { confirmacao } = {}) {
+    exigir(u, 'administrar')
+    const f = this.#caminho(nome)
+    if (String(confirmacao ?? '').trim() !== nome) throw invalido('Para confirmar, escreva o nome do ficheiro da cópia.')
+    if (!this.script) throw conflito('O programa das cópias (scripts/copias.mjs) não está instalado neste servidor.')
+    if (!this.env.COPIAS_CHAVE) throw conflito('Falta a COPIAS_CHAVE na configuração do servidor.')
+    if (this.aCopiar) throw conflito('Já está a fazer uma cópia ou um restauro: espere que termine.')
+    this.aCopiar = this.#correr(['restaurar', f, '--sistema', 'pessoal'])
+    let saida
+    try {
+      saida = await this.aCopiar
+    } finally {
+      this.aCopiar = null
+    }
+    // depois do restauro (o registo de actividades também foi reposto): fica registado que se restaurou
+    const antes = /[\w.-]*antes-do-restauro[\w.-]*\.esgc/.exec(saida)?.[0] ?? null
+    await this.auditoria.registar(u, 'restaurar_copia', nome, { antes })
+    return { ...(await this.listar(u)), restaurada: nome, antes }
+  }
+
+  // uma cópia trazida de fora (disco externo, outro servidor): fica na pasta das cópias, pronta a restaurar
+  async carregar(u, nome, fluxo) {
+    exigir(u, 'administrar')
+    if (!NOME.test(String(nome))) throw invalido('O ficheiro tem de ser uma cópia de segurança (.esgc).')
+    fs.mkdirSync(this.pasta, { recursive: true })
+    const destino = path.join(this.pasta, nome)
+    if (fs.existsSync(destino)) throw conflito('Já existe uma cópia com esse nome.')
+    const temp = `${destino}.parcial`
+    try {
+      await pipeline(fluxo, fs.createWriteStream(temp))
+      const cab = Buffer.alloc(6)
+      const fd = fs.openSync(temp, 'r')
+      fs.readSync(fd, cab, 0, 6, 0)
+      fs.closeSync(fd)
+      if (cab.toString() !== 'ESGC1\n') throw invalido('Este ficheiro não é uma cópia de segurança da ESG.')
+      fs.renameSync(temp, destino)
+    } finally {
+      fs.rmSync(temp, { force: true })
+    }
+    await this.auditoria.registar(u, 'carregar_copia', nome, { tamanho: fs.statSync(destino).size })
+    return this.listar(u)
+  }
+
+  #caminho(nome) {
+    if (!NOME.test(String(nome))) throw invalido('Nome de cópia inválido.')
+    const f = path.join(this.pasta, nome)
+    if (!fs.existsSync(f)) throw naoEncontrado('Essa cópia já não existe.')
+    return f
+  }
+
+  #correr(args) {
     return new Promise((resolve, reject) => {
       const env = { ...this.env, ...(this.pgBin ? { PATH: `${this.pgBin}${path.delimiter}${this.env.PATH ?? ''}` } : {}) }
-      const p = spawn(process.execPath, [this.script, 'copiar', '--sistema', 'pessoal'], { env, cwd: path.dirname(path.dirname(this.script)), windowsHide: true })
+      const p = spawn(process.execPath, [this.script, ...args], { env, cwd: path.dirname(path.dirname(this.script)), windowsHide: true })
       let saida = ''
       p.stdout.on('data', (d) => { saida += d })
       p.stderr.on('data', (d) => { saida += d })
@@ -61,7 +116,7 @@ export class ServicoCopias {
       p.on('close', (codigo) => {
         clearTimeout(limite)
         if (codigo === 0) resolve(saida)
-        else reject(conflito(`A cópia falhou: ${(saida.trim().split('\n').pop() || `código ${codigo}`).replace(/^Erro:\s*/, '')}`))
+        else reject(conflito(`${args[0] === 'restaurar' ? 'O restauro falhou (o sistema ficou como estava)' : 'A cópia falhou'}: ${(saida.trim().split('\n').pop() || `código ${codigo}`).replace(/^Erro:\s*/, '')}`))
       })
     })
   }
@@ -69,9 +124,7 @@ export class ServicoCopias {
   // o ficheiro cifrado, para descarregar (e guardar num disco externo)
   async ficheiro(u, nome) {
     exigir(u, 'administrar')
-    if (!NOME.test(String(nome))) throw invalido('Nome de cópia inválido.')
-    const f = path.join(this.pasta, nome)
-    if (!fs.existsSync(f)) throw naoEncontrado('Essa cópia já não existe.')
+    const f = this.#caminho(nome)
     await this.auditoria.registar(u, 'descarregar_copia', nome)
     return f
   }

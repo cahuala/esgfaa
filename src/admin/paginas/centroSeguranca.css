@@ -73,3 +73,5 @@
 /* defesa activa */
 .cs-defesa { margin-bottom: 16px; border-left: 4px solid; }
 .cs-niveis { display: flex; flex-wrap: wrap; gap: 6px; }
+/* telemóvel: as tabelas largas deslizam para o lado em vez de alargarem a página */
+@media (max-width: 767px) { .cs-tabela { display: block; overflow-x: auto; white-space: nowrap; } }

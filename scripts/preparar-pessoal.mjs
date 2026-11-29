@@ -22,6 +22,8 @@ fs.copyFileSync(path.join(dist, 'pessoal', 'index.html'), path.join(saida, 'inde
 fs.cpSync(path.join(dist, 'assets'), path.join(saida, 'assets'), { recursive: true })
 // o manual do sistema de Pessoal (só aqui: o do Portal Académico fica no portal)
 if (fs.existsSync(path.join(dist, 'pessoal', 'manual'))) fs.cpSync(path.join(dist, 'pessoal', 'manual'), path.join(saida, 'manual'), { recursive: true })
+// a aplicação no telemóvel (manifesto, ícones e service worker): ao lado da página, como ela, na raiz
+for (const f of ['manifest.webmanifest', 'sw.js', 'icones']) if (fs.existsSync(path.join(dist, 'pessoal', f))) fs.cpSync(path.join(dist, 'pessoal', f), path.join(saida, f), { recursive: true })
 // o OCR (ler o texto das digitalizações no processo individual), sem internet
 fs.mkdirSync(path.join(saida, 'ocr'))
 for (const [nome, origem] of Object.entries(OCR)) fs.copyFileSync(origem, path.join(saida, 'ocr', nome))

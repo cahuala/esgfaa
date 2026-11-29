@@ -1,0 +1,17 @@
+{
+  "name": "Painel de gestão · Escola Superior de Guerra",
+  "short_name": "Gestão ESG",
+  "description": "Administração Escolar, site, biblioteca e segurança da Escola Superior de Guerra.",
+  "lang": "pt",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14100e",
+  "theme_color": "#14100e",
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

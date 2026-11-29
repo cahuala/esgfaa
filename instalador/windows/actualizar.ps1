@@ -193,6 +193,31 @@ if (Test-Path $PortalLocal) {
   $novas = @(Get-Content $FicheiroPortal -Encoding UTF8 | Where-Object { $_ -match '^(PORTAL_API_URL|INTEGRACAO_CHAVE)=.+' })
   if ($novas.Count -eq 2) { $linhas = @($linhas | Where-Object { $_ -notmatch '^(PORTAL_API_URL|INTEGRACAO_CHAVE)=' }) + $novas; Ok "ligação ao portal: $(($novas[0]) -replace '^PORTAL_API_URL=', '')" }
 }
+# as cópias de segurança numa pasta à vista (C:\ESG-Copias-de-Seguranca\<sistema>), com um atalho no ambiente de
+# trabalho de todos os utilizadores; as que já havia em dados\copias ficam também lá (as antigas não se apagam)
+function CopiasVisiveis($linhas, $nome) {
+  $pasta = "C:\ESG-Copias-de-Seguranca\$nome"
+  New-Item -ItemType Directory -Force $pasta | Out-Null
+  $antiga = "$Dados\copias"
+  $linhas = @($linhas | ForEach-Object { if ($_ -match '^COPIAS_DIR=(.*)$' -and $Matches[1].Trim() -eq $antiga) { "COPIAS_DIR=$pasta" } else { $_ } })
+  if (-not ($linhas -match '^COPIAS_DIR=')) { $linhas += "COPIAS_DIR=$pasta" }
+  if (Test-Path $antiga) {
+    Get-ChildItem $antiga -File | Where-Object { $_.Name -match '\.esgc(\.json)?$|^estado\.json$' } | ForEach-Object {
+      $destino = Join-Path $pasta $_.Name
+      if (-not (Test-Path $destino)) { Copy-Item $_.FullName $destino }
+    }
+  }
+  try {
+    $atalho = Join-Path ([Environment]::GetFolderPath('CommonDesktopDirectory')) "Cópias de segurança - $nome.lnk"
+    $w = New-Object -ComObject WScript.Shell
+    $l = $w.CreateShortcut($atalho)
+    $l.TargetPath = $pasta
+    $l.Description = 'Cópias de segurança automáticas (todos os dias às 2h), cifradas'
+    $l.Save()
+  } catch { Write-Host "  (não foi possível criar o atalho no ambiente de trabalho: $($_.Exception.Message))" }
+  return ,$linhas
+}
+$linhas = CopiasVisiveis $linhas 'Pessoal'
 [IO.File]::WriteAllLines($EnvFicheiro, [string[]]$linhas, (New-Object Text.UTF8Encoding $false))
 $Caddyfile = Join-Path $Conf 'Caddyfile'
 if ((Test-Path $Caddyfile) -and -not (Select-String -Path $Caddyfile -Pattern '/certificado' -Quiet)) {
