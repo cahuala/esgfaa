@@ -21,8 +21,10 @@ export function identificacao(p) {
 
 const vencimento = (o, palavra = 'o vencimento mensal') => (o.valor ? [`, auferindo ${palavra} de `, { b: `${kwanzas(o.valor)} KZ (${kwanzasPorExtenso(o.valor)})` }] : [])
 
-// o número da declaração fica em branco no papel (escreve-se à mão); o sistema guarda o seu no controlo das declarações
+// o número da declaração: o do sistema (numeração automática) ou em branco no papel, para escrever à mão
 const NUMERO_EM_BRANCO = '______'
+// com a numeração automática, o número que o sistema deu («402»); senão, o espaço para o escrever à mão
+const numeroImpresso = (o) => (o.numeracao === 'automatica' && o.numero ? String(o.numero).padStart(3, '0') : NUMERO_EM_BRANCO)
 
 // «DECLARAÇÃO DE EFECTIVIDADE Nº402/26»: como no modelo, «RA» e o número em itálico
 function tituloDeclaracao(doc, nome, numero, y) {
@@ -49,7 +51,7 @@ function desenharDeclaracao(d, p, o, quem, k) {
   marcaDagua(d, 105, 192, 92, 0.06)
   let y = cabecalho(d)
   const nomes = { efectividade: 'EFECTIVIDADE', salario: 'SALÁRIO', servico: 'SERVIÇO' }
-  tituloDeclaracao(doc, nomes[o.tipo], `Nº${NUMERO_EM_BRANCO}/${ano2(o.ano ?? new Date().getFullYear())}`, y + 9)
+  tituloDeclaracao(doc, nomes[o.tipo], `Nº${numeroImpresso(o)}/${ano2(o.ano ?? new Date().getFullYear())}`, y + 9)
   y += g(24)
   const domiciliar = p.vinculo === 'domiciliar'
   let corpo
@@ -247,7 +249,7 @@ export function declaracaoBanco(d, p, o, quem) {
   const xb = Math.min(128, 210 - 28 - doc.getTextWidth(b.banco))
   doc.text('AO', xb, y + 4).text(b.banco, xb, y + 10.5).text('LUANDA', xb, y + 17)
   y += 24
-  doc.setFont('times', 'bolditalic').text(`Nº${NUMERO_EM_BRANCO}/${ano2(o.ano ?? new Date().getFullYear())}/RPQ/ESG/EMGFAA`, X, y)
+  doc.setFont('times', 'bolditalic').text(`Nº${numeroImpresso(o)}/${ano2(o.ano ?? new Date().getFullYear())}/RPQ/ESG/EMGFAA`, X, y)
   y += 9
   const mil = militar(p)
   const nasc = p.dataNascimento ? dataExtenso(p.dataNascimento) : '___/___/______'

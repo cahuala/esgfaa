@@ -117,6 +117,14 @@ faltas mensal.
 **Actor**: Repartição de Pessoal e Quadros. Ao marcar na ficha que a pessoa saiu da Escola, o sistema mostra os
 livros da biblioteca que ainda tem (pergunta à Biblioteca). A Biblioteca recebe a saída e bloqueia novos empréstimos.
 
+### UC-P6B Numeração das declarações e salário dos docentes
+**Actor**: Repartição de Pessoal e Quadros. Ao tirar declarações escolhe-se o número: **automático** ou **em branco**
+(para escrever à mão). Da primeira vez no ano, o sistema pergunta em que número começam (ex.: 402); depois segue
+sozinho e o número sai impresso («Nº402/26»); nunca se pode voltar a um número já usado. Se a pessoa for
+**docente**, o salário que vai na declaração é o registado para o seu posto e categoria de docente (oficiais) ou
+categoria (civis); da primeira vez pergunta-se e fica guardado para todos os iguais. «Salário dos docentes» mostra a
+grelha e o que falta preencher.
+
 ### UC-P7 Expediente e mensagens entre áreas
 **Actor**: qualquer conta. Envia documentos a outra área (com anexos), recebe, encaminha; mensagens internas;
 contadores no cabeçalho.
@@ -127,7 +135,8 @@ duração, local, ordem de trabalhos; «Todos os chefes» marca os chefes pela o
 convocatória e o contador no menu → respondem (presente, ausente com motivo, representado por quem) → juntam
 documentos para apreciação (PDF, Word, Excel, imagens), que todos lêem antes → depois da reunião, quem convocou regista
 a acta e a decisão sobre cada documento (ou cancela, com motivo). **Regras**: só os convocados e quem convocou vêem a
-reunião; mudar o dia volta a pedir as respostas; a convocatória imprime-se.
+reunião; mudar o dia volta a pedir as respostas; a convocatória imprime-se; quando chega uma convocatória nova, o
+computador do convocado toca e mostra um aviso do sistema.
 
 ### UC-P8 Dar e retirar permissões
 **Actor**: **Comandante**. «O que cada conta pode fazer»: escolhe as áreas (ver/alterar) de cada conta; vale logo.

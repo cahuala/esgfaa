@@ -24,6 +24,7 @@ export default function Reunioes() {
 function Lista() {
   const { dados, erro, recarregar } = useDados('/reunioes', null, { tempoReal: true })
   const [nova, setNova] = useState(false)
+  const [avisosPorAutorizar, setAvisosPorAutorizar] = useState(() => typeof Notification !== 'undefined' && Notification.permission === 'default')
   const navegar = useNavigate()
   // a hora de abrir a página (separa as próximas das anteriores)
   const [agora] = useState(() => Date.now())
@@ -42,6 +43,8 @@ function Lista() {
   return (
     <>
       <Cabecalho titulo="Reuniões" subtitulo="convocatórias do Comandante, presenças, documentos para apreciação e actas" migalhas={[['Comunicação'], ['Reuniões']]}>
+        {/* uma convocatória nova toca e mostra um aviso do sistema, mesmo com outro programa à frente */}
+        {avisosPorAutorizar && <button type="button" className="btn btn-white me-2" onClick={() => Notification.requestPermission().then(() => setAvisosPorAutorizar(false))}><i className="fa fa-bell me-1" />Avisar-me no computador</button>}
         {dados.podeConvocar && <button type="button" className="btn btn-theme" onClick={() => setNova(true)}><i className="fa fa-calendar-plus me-1" />Marcar reunião</button>}
       </Cabecalho>
       <Painel titulo={`Próximas (${proximas.length})`} icone="fa-calendar-check" corpo={false}>

@@ -19,10 +19,12 @@ export const vencimentoDaTabela = (p) => (militar(p) ? p.vencimentoTabela?.liqui
   Nas declarações de efectividade e de serviço pode escolher-se não falar do vencimento.
 */
 export const vencimentoPorDefeito = (p) => {
+  // o docente: o salário registado para o seu posto e categoria de docente (ou só a categoria, nos civis)
+  if (p.vencimentoDocente) return p.vencimentoDocente
   const tabela = vencimentoDaTabela(p)
   return (militar(p) ? tabela || p.vencimento : p.vencimento || tabela) || null
 }
-const origemVencimento = (p) => (vencimentoPorDefeito(p) === vencimentoDaTabela(p) ? 'da tabela salarial, líquido' : 'da ficha')
+const origemVencimento = (p) => (p.vencimentoDocente ? 'salário de docente registado' : vencimentoPorDefeito(p) === vencimentoDaTabela(p) ? 'da tabela salarial, líquido' : 'da ficha')
 const VALOR = (p) => {
   const v = vencimentoPorDefeito(p)
   return { campo: 'valor', rotulo: 'Vencimento mensal (KZ)', tipo: 'numero', inicial: '', ajuda: `Vazio = ${v ? `${kwanzas(v)} KZ (${origemVencimento(p)})` : 'sem vencimento (falta a tabela)'}.` }

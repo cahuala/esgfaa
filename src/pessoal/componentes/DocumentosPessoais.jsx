@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api } from '../api'
 import { sinteseBiografica } from '../documentos'
 import { CATALOGO, GRUPOS_DOC, documentosPara, gerarDocumentosPessoais, registarEmissao } from '../docPessoal'
 import { Modal } from './Ui'
+import { kwanzas } from '../docPessoal/base'
 
 /*
   Documentos pessoais da ficha: escolhem-se os que se querem (declarações, guias de marcha, fichas), cada um
@@ -26,13 +27,30 @@ function Opcao({ o, valor, valores, aoMudar }) {
   )
 }
 
-export default function DocumentosPessoais({ p, aoFechar, aoEmitir }) {
+export default function DocumentosPessoais({ p: ficha, aoFechar, aoEmitir }) {
+  // a numeração das declarações e o salário dos docentes (pelo posto e pela categoria de docente)
+  const [num, setNum] = useState(null)
+  const [modoNum, setModoNum] = useState('automatica')
+  const [inicio, setInicio] = useState('')
+  const [tabela, setTabela] = useState(null)
+  const [salario, setSalario] = useState('')
+  useEffect(() => {
+    api('/definicoes/numeracao-declaracoes').then(setNum).catch(() => setNum(null))
+    api('/definicoes/salarios-docentes').then(setTabela).catch(() => setTabela(null))
+  }, [])
+  const categoria = ficha.categoriaDocente || ''
+  const salarioRegistado = ficha.docente && categoria && tabela ? (ficha.tipo === 'militar' ? tabela.militar?.[categoria]?.[ficha.posto] : tabela.civil?.[categoria]) ?? null : null
+  const p = salarioRegistado ? { ...ficha, vencimentoDocente: salarioRegistado } : ficha
   const lista = documentosPara(p)
   const [sel, setSel] = useState(() => ({}))
   const [comSintese, setComSintese] = useState(false)
   const [erro, setErro] = useState('')
   const [aGerar, setAGerar] = useState(false)
   const escolhidos = lista.filter((c) => sel[c.tipo])
+  const declaracoes = escolhidos.filter((c) => c.grupo === 'declaracoes')
+  // o docente sem salário registado para o seu posto e categoria: pergunta-se uma vez e fica guardado para todos
+  const pedeSalario = Boolean(ficha.docente) && !salarioRegistado && declaracoes.some((c) => !c.semVencimento && c.opcoes(p).some((o) => o.campo === 'valor'))
+  const grupoSalario = `${ficha.tipo === 'militar' ? `${ficha.postoNome} · ` : 'civis · '}${categoria || 'sem categoria de docente'}`
 
   const alternar = (c) => setSel((s) => {
     if (s[c.tipo]) { const { [c.tipo]: _, ...r } = s; void _; return r }
@@ -54,16 +72,27 @@ export default function DocumentosPessoais({ p, aoFechar, aoEmitir }) {
       const falta = c.opcoes(p).find((o) => o.obrigatorio && !String(sel[c.tipo][o.campo] ?? '').trim())
       if (falta) { setErro(`${c.nome}: falta «${falta.rotulo}».`); return }
     }
+    const primeiraVez = declaracoes.length > 0 && modoNum === 'automatica' && num && !num.definida
+    if (primeiraVez && !(Number(inicio) >= 1)) { setErro(`Diga em que número começam as declarações de ${num.ano}.`); return }
+    if (pedeSalario && !(Number(salario) > 0)) { setErro(`Escreva o salário do docente (${grupoSalario}).`); return }
     setAGerar(true)
     try {
+      if (primeiraVez) setNum(await api('/definicoes/numeracao-declaracoes', { metodo: 'PUT', corpo: { inicio: Number(inicio) } }))
+      let pp = p
+      if (pedeSalario) {
+        // fica guardado para todos os do mesmo posto e categoria (só com a categoria de docente na ficha)
+        if (categoria) setTabela(await api('/definicoes/salarios-docentes', { metodo: 'PUT', corpo: { tipo: ficha.tipo === 'militar' ? 'militar' : 'civil', categoria, posto: ficha.tipo === 'militar' ? ficha.posto : '', valor: Number(salario) } }))
+        pp = { ...p, vencimentoDocente: Number(salario) }
+      }
       const escolhas = escolhidos.map((c) => {
         const ops = c.opcoes(p)
         const tipoDe = (k) => ops.find((o) => o.campo === k)?.tipo
-        return { tipo: c.tipo, dados: Object.fromEntries(Object.entries(sel[c.tipo]).filter(([k]) => !['aviso', 'calculado'].includes(tipoDe(k))).map(([k, v]) => [k, tipoDe(k) === 'numero' && v !== '' ? Number(v) : v])) }
+        const dados = Object.fromEntries(Object.entries(sel[c.tipo]).filter(([k]) => !['aviso', 'calculado'].includes(tipoDe(k))).map(([k, v]) => [k, tipoDe(k) === 'numero' && v !== '' ? Number(v) : v]))
+        return { tipo: c.tipo, dados: c.grupo === 'declaracoes' ? { ...dados, numeracao: modoNum } : dados }
       })
       if (escolhas.length) {
         const [emitidos, quem] = await Promise.all([registarEmissao(api, p.id, escolhas), api('/definicoes/assinaturas')])
-        await gerarDocumentosPessoais(p, escolhas, emitidos, quem)
+        await gerarDocumentosPessoais(pp, escolhas, emitidos, quem)
       }
       if (comSintese) await sinteseBiografica(p)
       aoEmitir?.(escolhas.length + (comSintese ? 1 : 0))
@@ -83,6 +112,32 @@ export default function DocumentosPessoais({ p, aoFechar, aoEmitir }) {
         <button type="button" className="btn btn-theme" disabled={!n || aGerar} onClick={gerar}><i className={`fa ${aGerar ? 'fa-spinner fa-spin' : 'fa-file-pdf'} me-1`} />Gerar {n || ''} documento(s)</button>
       </>}>
       {erro && <div className="alert alert-danger py-2">{erro}</div>}
+      {declaracoes.length > 0 && (
+        <div className="border rounded p-2 mb-3 bg-light">
+          <div className="d-flex flex-wrap align-items-center gap-3">
+            <b className="small">Número das declarações:</b>
+            <label className="form-check mb-0"><input type="radio" className="form-check-input" checked={modoNum === 'automatica'} onChange={() => setModoNum('automatica')} /> <span className="form-check-label">Automático{num?.definida ? ` (a seguinte: Nº${String(num.proximo).padStart(3, '0')}/${String(num.ano).slice(-2)})` : ''}</span></label>
+            <label className="form-check mb-0"><input type="radio" className="form-check-input" checked={modoNum === 'manual'} onChange={() => setModoNum('manual')} /> <span className="form-check-label">Em branco (escrever à mão)</span></label>
+          </div>
+          {modoNum === 'automatica' && num && !num.definida && (
+            <div className="d-flex flex-wrap align-items-center gap-2 mt-2">
+              <label className="small mb-0" htmlFor="num-inicio">É a primeira vez em {num.ano}: as declarações começam no número</label>
+              <input id="num-inicio" type="number" min={1} className="form-control form-control-sm" style={{ width: 110 }} value={inicio} onChange={(e) => setInicio(e.target.value)} placeholder="Ex.: 402" />
+              <span className="small text-muted">(depois segue sozinho)</span>
+            </div>
+          )}
+          {pedeSalario && (
+            <div className="mt-2">
+              <label className="small mb-0" htmlFor="sal-docente"><b>Salário do docente</b> — {grupoSalario}</label>
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <input id="sal-docente" type="number" min={0} step="0.01" className="form-control form-control-sm" style={{ width: 180 }} value={salario} onChange={(e) => setSalario(e.target.value)} placeholder="KZ" />
+                <span className="small text-muted">{categoria ? `Fica guardado para todos os docentes ${ficha.tipo === 'militar' ? `${ficha.postoNome} · ${categoria}` : `civis · ${categoria}`}: as próximas declarações já o trazem.` : 'A ficha não tem a categoria de docente: o salário vale só para estas declarações (indique a categoria na ficha para ficar guardado).'}</span>
+              </div>
+            </div>
+          )}
+          {salarioRegistado && ficha.docente && <div className="small text-muted mt-1">Salário de docente registado ({grupoSalario}): {kwanzas(salarioRegistado)} KZ.</div>}
+        </div>
+      )}
       <div className="row">
         {GRUPOS_DOC.map(([g, nome]) => {
           const doGrupo = lista.filter((c) => c.grupo === g)

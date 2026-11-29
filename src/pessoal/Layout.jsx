@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { API, api, comSessao, fila } from './api'
 import EstadoLigacao from '../components/EstadoLigacao/EstadoLigacao'
 import { ouvirTempoReal } from '../utils/tempoReal'
@@ -28,6 +28,32 @@ function Item({ para, icone, texto, fim, contador = 0, area }) {
 const obterPrivacidade = () => api('/eu/privacidade')
 const aceitarPrivacidade = () => api('/eu/privacidade', { metodo: 'POST' })
 
+/*
+  O alerta de uma reunião nova: três toques (WebAudio, sem ficheiro de som) e, se o navegador deixar, um aviso do
+  sistema (aparece mesmo com outro programa à frente). O navegador só toca depois de a pessoa ter clicado na página.
+*/
+function alertarReuniao() {
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext
+    const ctx = new Ctx()
+    ;[0, 0.35, 0.7].forEach((t, i) => {
+      const o = ctx.createOscillator()
+      const g = ctx.createGain()
+      o.frequency.value = i === 2 ? 1046 : 784
+      g.gain.setValueAtTime(0.0001, ctx.currentTime + t)
+      g.gain.exponentialRampToValueAtTime(0.35, ctx.currentTime + t + 0.02)
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.3)
+      o.connect(g).connect(ctx.destination)
+      o.start(ctx.currentTime + t)
+      o.stop(ctx.currentTime + t + 0.32)
+    })
+    setTimeout(() => ctx.close().catch(() => {}), 1500)
+  } catch { /* sem som neste navegador */ }
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') new Notification('Nova reunião convocada', { body: 'O Comandante convocou-o para uma reunião. Abra «Reuniões» para responder.', tag: 'esg-reuniao' })
+  } catch { /* sem avisos do sistema */ }
+}
+
 export default function Layout({ children }) {
   const { utilizador, pode, sair } = useSessao()
   const { pathname } = useLocation()
@@ -36,8 +62,15 @@ export default function Layout({ children }) {
   const menuMovel = menuEm === pathname
   // documentos por receber e mensagens por ler (de 30 em 30 segundos, e logo que se lê uma conversa)
   const [avisos, setAvisos] = useState({ porReceber: 0, mensagens: 0 })
+  // uma convocatória nova (o Comandante marcou uma reunião): o computador toca e mostra um aviso
+  const reunioesAntes = useRef(null)
   useEffect(() => {
-    const ver = () => api('/avisos').then(setAvisos).catch(() => {})
+    const ver = () => api('/avisos').then((a) => {
+      const antes = reunioesAntes.current
+      reunioesAntes.current = a.reunioes ?? 0
+      if (antes !== null && (a.reunioes ?? 0) > antes) alertarReuniao()
+      setAvisos(a)
+    }).catch(() => {})
     ver()
     const id = setInterval(ver, 30_000)
     window.addEventListener('pes-avisos', ver)
@@ -117,6 +150,7 @@ export default function Layout({ children }) {
               <Item para="/plano-ferias" area="licencas" icone="fa-umbrella-beach" texto="Plano de férias" />
               <Item para="/tabela-salarial" area="salarios" icone="fa-coins" texto="Tabela salarial (militares)" />
               <Item para="/tabela-salarial-civis" area="salarios" icone="fa-coins" texto="Tabela salarial (civis)" />
+              <Item para="/salarios-docentes" area="salarios" icone="fa-chalkboard-teacher" texto="Salário dos docentes" />
 
               {algum('documentos', 'relatorios') && <div className="menu-header">Documentos</div>}
               <Item para="/declaracoes" area="documentos" icone="fa-file-signature" texto="Declarações" />

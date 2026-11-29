@@ -37,6 +37,7 @@ import ListasSistema from './paginas/ListasSistema'
 import PermissoesContas from './paginas/PermissoesContas'
 import TabelaSalarial from './paginas/TabelaSalarial'
 import TabelaSalarialCivis from './paginas/TabelaSalarialCivis'
+import SalariosDocentes from './paginas/SalariosDocentes'
 import PlanoFerias from './paginas/PlanoFerias'
 import Declaracoes from './paginas/Declaracoes'
 import HistoricoEfectivos from './paginas/HistoricoEfectivos'
@@ -165,6 +166,7 @@ export default function App() {
           <Route path="/permissoes" element={<Area id="secretaria"><PermissoesContas /></Area>} />
           <Route path="/tabela-salarial" element={<Area id="salarios"><TabelaSalarial /></Area>} />
           <Route path="/tabela-salarial-civis" element={<Area id="salarios"><TabelaSalarialCivis /></Area>} />
+          <Route path="/salarios-docentes" element={<Area id="salarios"><SalariosDocentes /></Area>} />
           <Route path="/plano-ferias" element={<Area id="licencas"><PlanoFerias /></Area>} />
           <Route path="/declaracoes" element={<Area id="documentos"><Declaracoes /></Area>} />
           <Route path="/historico-efectivos" element={<Area id="relatorios"><HistoricoEfectivos /></Area>} />
