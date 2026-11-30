@@ -65,7 +65,7 @@ function FichaConta() {
   return (
     <>
       <div className="fc-hdr">
-        <span className="fc-avatar"><FotoConta id={c.id} nome={c.nome} temFoto={c.temFoto} tamanho={84} /></span>
+        <span className="fc-avatar"><FotoConta id={c.id} nome={c.nome} temFoto={c.temFoto} tamanho={76} /></span>
         <div className="fc-info">
           <div className="fc-nip">{d.nip ? `NIP ${d.nip}` : `N.º ${c.numero}`} · {docente ? 'Docente' : 'Discente'}</div>
           <div className="fc-nome">{c.nome}</div>

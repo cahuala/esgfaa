@@ -1,7 +1,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import { nomeDoPosto } from '../dominio/pessoal/hierarquia.js'
+import { abreviaturaDoPosto, nomeDoPosto } from '../dominio/pessoal/hierarquia.js'
 import { HABILITACOES } from '../dominio/pessoal/ficha.js'
 import { exigir } from './sessao.js'
 import { assinar } from './sincronizacao.js'
@@ -98,7 +98,7 @@ export class ServicoConsultaFichas {
     const hmac = (t) => crypto.createHmac('sha256', String(chave)).update(t).digest('hex')
     const ps = await this.bd.pessoa.findMany({
       where: { ativo: true, OR: [{ vinculo: { in: ['funcionario', 'agregado'] } }, { outrosVinculos: { has: 'funcionario' } }] },
-      select: { id: true, nome: true, nip: true, numeroAgente: true, bi: true, posto: true, ramo: true, tipo: true, vinculo: true, outrosVinculos: true, email: true, unidade: { select: { nome: true } }, cargo: { select: { nome: true } } },
+      select: { id: true, nome: true, nip: true, numeroAgente: true, bi: true, posto: true, ramo: true, tipo: true, vinculo: true, outrosVinculos: true, email: true, fotoId: true, unidade: { select: { nome: true } }, cargo: { select: { nome: true } } },
       orderBy: { nome: 'asc' },
     })
     const efectivo = ps.filter(efectivoDa).map((p) => {
@@ -109,7 +109,7 @@ export class ServicoConsultaFichas {
           : /^[0-9]{5,12}$/.test(nip) ? { entraCom: 'NIP', impressao: hmac(`nip:${nip}`) } : { entraCom: '', impressao: '' }
       return {
         ref: `pessoal-${p.id}`, nome: p.nome, nip: p.nip || p.numeroAgente || '', posto: p.posto ? nomeDoPosto(p.posto, p.ramo) : '',
-        tipo: p.tipo === 'civil' ? 'civil' : 'militar', agregado: p.vinculo === 'agregado', unidade: p.unidade?.nome ?? '', cargo: p.cargo?.nome ?? '', email: p.email ?? '', ...pelo,
+        tipo: p.tipo === 'civil' ? 'civil' : 'militar', agregado: p.vinculo === 'agregado', unidade: p.unidade?.nome ?? '', cargo: p.cargo?.nome ?? '', email: p.email ?? '', temFoto: Boolean(p.fotoId), postoAbreviatura: p.posto ? abreviaturaDoPosto(p.posto, p.ramo) : '', ...pelo,
       }
     })
     await this.auditoria.registar({ email: `sistema:${sistema || 'outro'}`, nome: sistema || 'outro sistema' }, 'consultar_fichas', `lista do efectivo para utilizadores (${efectivo.length})`, { sistema }, ip).catch(() => {})

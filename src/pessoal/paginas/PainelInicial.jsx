@@ -88,7 +88,7 @@ export default function PainelInicial() {
     <>
       <Cabecalho titulo="Painel do pessoal" subtitulo="militares dos três ramos e pessoal civil da Escola" />
       <div className="row">
-        <Cartao cor="teal" icone="fa-users" titulo="Efectivo total" valor={t.total} detalhe={`${t.militares} militares · ${t.civis} civis`} para="/pessoas" />
+        <Cartao cor="teal" icone="fa-users" titulo="Efectivo total" valor={t.total} detalhe={`${t.militares} militares · ${t.civis} civis${t.agregados ? ` (+ ${t.agregados} agregados = ${t.total + t.agregados})` : ''}`} para="/pessoas" />
         <Cartao cor="blue" icone="fa-chalkboard-teacher" titulo="Docentes" valor={t.docentes} detalhe={`${d.academicos?.docentesEfectivos ?? 0} efectivos · ${d.academicos?.colaboradores ?? 0} colaboradores`} para="/docentes" />
         <Cartao cor="indigo" icone="fa-star" titulo="Oficiais" valor={t.oficiais} detalhe={`${t.sargentos} sargentos · ${t.pracas} praças`} para={lista({ tipo: 'militar', grupo: 'oficiais' })} />
         <Cartao cor="orange" icone="fa-medal" titulo="Em condições de promoção" valor={t.elegiveis} detalhe="Ver quem cumpre a lei" para="/elegiveis" />

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import PermissoesConta from './PermissoesConta'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { api, comSessao } from '../api'
+import { API_URL } from '../../conteudo/api'
 import { useSessao } from '../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Confirmar, Erro, Painel, Janela } from '../componentes/Ui'
 import { dataHora } from '../formatar'
@@ -233,6 +234,24 @@ function Utilizadores() {
   )
 }
 
+// a fotografia da pessoa do efectivo (vem do Pessoal), pequena e redonda como no Pessoal; sem ela, as iniciais
+function AvatarEfectivo({ e, tamanho = 34 }) {
+  const [url, setUrl] = useState(null)
+  const id = Number(String(e.ref).replace('pessoal-', ''))
+  useEffect(() => {
+    if (!e.temFoto || !id) return undefined
+    let u = null
+    let vivo = true
+    fetch(`${API_URL}/api/admin/utilizadores/efectivo/${id}/foto`, comSessao()).then((x) => (x.ok ? x.blob() : null)).then((b) => { if (b && vivo) { u = URL.createObjectURL(b); setUrl(u) } }).catch(() => {})
+    return () => { vivo = false; if (u) URL.revokeObjectURL(u) }
+  }, [id, e.temFoto])
+  const iniciais = e.nome.split(/\s+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join('').toUpperCase()
+  const estilo = { width: tamanho, height: tamanho, flex: 'none', fontSize: Math.round(tamanho * 0.38) }
+  return url
+    ? <img src={url} alt="" className="rounded-circle object-fit-cover border" style={estilo} />
+    : <span className="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold" style={{ ...estilo, background: '#e8ecef', color: '#5b6670' }} aria-hidden="true">{iniciais}</span>
+}
+
 /*
   Novo utilizador como no Sistema de Pessoal: escolhe-se a pessoa do efectivo (vem do Pessoal: o nome, o posto, o
   NIP, a unidade) e o papel neste sistema; a conta entra com o NIP (os civis, com o BI) e a palavra-passe inicial
@@ -258,13 +277,14 @@ function NovoDoPessoal({ papeis, onFechar, onFeito, aMao }) {
       {erro && <div className="alert alert-danger py-2">{erro}</div>}
       {!pessoa ? (
         <>
-          <input className="form-control mb-2" autoFocus placeholder={tx('Procurar por nome, NIP, posto, unidade ou cargo…')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="form-control mb-2" autoFocus placeholder={tx('Procurar por nome, NIP, posto ou unidade…')} value={q} onChange={(e) => setQ(e.target.value)} />
           {lista === null && !erro ? <Carregando /> : (
             <div className="list-group">
               {achados.map((e) => (
-                <button key={e.ref} type="button" className="list-group-item list-group-item-action d-flex justify-content-between align-items-center" disabled={Boolean(e.conta) || !e.podeEntrar} onClick={() => setPessoa(e)}>
-                  <span><b>{e.posto ? `${e.posto} ` : ''}{e.nome}</b>{e.agregado && <span className="badge bg-secondary ms-2">{tx('agregado')}</span>}<div className="small text-muted">{[e.nip && `NIP ${e.nip}`, e.cargo || e.unidade].filter(Boolean).join(' · ')}</div></span>
-                  <span className="small text-muted">{e.conta ? tx('já tem conta') : !e.podeEntrar ? tx('sem NIP/BI no Pessoal') : ''}</span>
+                <button key={e.ref} type="button" className="list-group-item list-group-item-action d-flex align-items-center gap-2" disabled={Boolean(e.conta) || !e.podeEntrar} onClick={() => setPessoa(e)}>
+                  <AvatarEfectivo e={e} />
+                  <span className="flex-grow-1 text-truncate"><strong>{e.postoAbreviatura ? `${e.postoAbreviatura} ` : ''}{e.nome}</strong>{e.agregado && <span className="badge bg-secondary ms-2">{tx('agregado')}</span>}<div className="small text-muted text-truncate">{[e.nip && `NIP ${e.nip}`, e.cargo, e.unidade].filter(Boolean).join(' · ')}</div></span>
+                  {e.conta ? <span className="small text-muted">{tx('já tem conta')}</span> : !e.podeEntrar ? <span className="small text-muted">{tx('sem NIP/BI no Pessoal')}</span> : <i className="fa fa-chevron-right text-muted" />}
                 </button>
               ))}
               {lista && !achados.length && <div className="text-muted small p-2">{termos.length ? tx('Ninguém encontrado no efectivo.') : tx('Escreva para procurar ({0} no efectivo).', { 0: lista.length })}</div>}
@@ -274,6 +294,7 @@ function NovoDoPessoal({ papeis, onFechar, onFeito, aMao }) {
       ) : (
         <>
           <div className="d-flex align-items-center gap-3 p-2 mb-3 border rounded">
+            <AvatarEfectivo e={pessoa} tamanho={48} />
             <div className="flex-grow-1"><b>{pessoa.posto ? `${pessoa.posto} ` : ''}{pessoa.nome}</b><div className="small text-muted">{[pessoa.nip && `NIP ${pessoa.nip}`, pessoa.cargo, pessoa.unidade].filter(Boolean).join(' · ')}</div><div className="small">{pessoa.entraCom === 'BI' ? <>{tx('Entra com')} <b>{tx('o BI')}</b> {tx('e uma palavra-passe inicial gerada ao criar.')}</> : <>{tx('Entra com')} <b>{tx('o NIP')} {pessoa.nip}</b>{tx('; a palavra-passe inicial é o próprio NIP (como no Sistema de Pessoal).')}</>}</div></div>
             <button type="button" className="btn btn-sm btn-white" onClick={() => setPessoa(null)}>{tx('Mudar')}</button>
           </div>

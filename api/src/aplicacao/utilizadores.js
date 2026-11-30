@@ -41,6 +41,13 @@ export class ServicoUtilizadores {
     })
   }
 
+  // a fotografia da pessoa do efectivo (vem do Pessoal, só para mostrar na escolha)
+  async fotoDoEfectivo(ctx, pessoaId) {
+    ctx.actor.exigir('utilizadores.criar')
+    if (!this.fichasPessoal?.ligada) return null
+    return this.fichasPessoal.foto(pessoaId).catch(() => null)
+  }
+
   async criarDoPessoal(ctx, { ref, papel }) {
     ctx.actor.exigir('utilizadores.criar')
     await this.#garantirPapel(ctx, papel)

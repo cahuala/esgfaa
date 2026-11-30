@@ -60,7 +60,7 @@ export default function FichaLeitorPessoal() {
   return (
     <>
       <div className="fc-hdr">
-        <span className="fc-avatar">{retrato(84)}</span>
+        <span className="fc-avatar">{retrato(76)}</span>
         <div className="fc-info">
           <div className="fc-nip">{p.nip ? `NIP ${p.nip}` : p.numeroAgente ? `N.º de agente ${p.numeroAgente}` : ''} · Cartão de leitor {r.leitor.numero}</div>
           <div className="fc-nome">{p.nome}</div>
