@@ -44,19 +44,21 @@ export function outrosSistemas(caminho) {
 // o .bat leva os certificados dentro (cada linha do PEM escreve-se com echo; base64 não tem caracteres especiais)
 export function batPreparar({ pem, endereco, ip, url, outros = [] }) {
   const linhas = pem.trim().split(/\r?\n/).map((l) => `>>"%CRT%" echo ${l.trim()}`)
+  // o .bat corre na página de código do Windows: os nomes vão sem acentos (o ícone «Sistema de Gestao Escolar»)
+  const ascii = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e]/g, '')
   const deOutro = (o) => [
     'if exist "%CRT%" del "%CRT%"',
     ...o.pem.trim().split(/\r?\n/).map((l) => `>>"%CRT%" echo ${l.trim()}`),
     'certutil -addstore -f Root "%CRT%" >NUL',
-    `if %errorlevel% neq 0 ( echo [ERRO] O certificado de ${o.titulo} nao ficou instalado. ) else ( echo [ok] certificado de ${o.titulo} instalado )`,
+    `if %errorlevel% neq 0 ( echo [ERRO] O certificado de ${ascii(o.titulo)} nao ficou instalado. ) else ( echo [ok] certificado de ${ascii(o.titulo)} instalado )`,
     ...(ip ? [
       `findstr /v /c:"# esg-${o.id}" "%HOSTS%" > "%TEMP%\\hosts-esg.txt"`,
       `>>"%TEMP%\\hosts-esg.txt" echo ${ip} ${o.endereco} # esg-${o.id}`,
       'copy /y "%TEMP%\\hosts-esg.txt" "%HOSTS%" >NUL',
       `echo [ok] ${o.endereco} aponta para ${ip}`,
     ] : []),
-    `>"%PUBLIC%\\Desktop\\${o.titulo}.url" echo [InternetShortcut]`,
-    `>>"%PUBLIC%\\Desktop\\${o.titulo}.url" echo URL=${o.painel}`,
+    `>"%PUBLIC%\\Desktop\\${ascii(o.titulo)}.url" echo [InternetShortcut]`,
+    `>>"%PUBLIC%\\Desktop\\${ascii(o.titulo)}.url" echo URL=${o.painel}`,
   ]
   return [
     '@echo off',
