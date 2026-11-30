@@ -197,6 +197,7 @@ export class ServicoArquivoAcademico {
       }
       await this.anosLetivos.garantir(t.anoLetivo)
       await this.prisma.$transaction(async (tx) => this.#gravar(tx, t, curso, daqui, linhas, ctx), { timeout: 120_000 })
+      if (t.foraDaLista) r.foraDaLista = t.foraDaLista
       gravadas++
     }
     if (!simular && gravadas) await this.auditoria.registar(ctx, { acao: 'carregar_arquivo_academico', colecao: 'turmas', alvoTitulo: `${gravadas} turma(s) do arquivo`, detalhes: { turmas: resultado.filter((x) => x.estado === 'carregada').map((x) => x.turma) } })
@@ -216,8 +217,13 @@ export class ServicoArquivoAcademico {
     const turma = existente ?? await tx.turma.create({ data: { curso: curso.id, anoLetivo: t.anoLetivo, nome: t.nome, anoFinal: true, ativa: Boolean(t.emCurso) } })
     // sem pauta, e quem não está na pauta: só a matrícula (concluída nos anos anteriores; activa no ano em curso)
     const estado = t.emCurso ? 'ativa' : 'concluida'
-    // a turma sem pauta segue a lista: quem lá estava por engano (um NIP desfasado) sai da turma
-    if (t.semPauta && existente) await tx.matricula.deleteMany({ where: { turmaId: turma.id, estudanteId: { notIn: linhas.map((l) => l.conta.id) } } })
+    // a turma sem pauta que já existia: as matrículas que lá estão ficam (a Escola pode tê-las feito); só se acrescenta
+    // quem falta. Quem lá está e não vem na lista fica no relatório, para a Repartição ver
+    if (t.semPauta && existente) {
+      const naLista = new Set(linhas.map((l) => l.conta.id))
+      const fora = await tx.matricula.findMany({ where: { turmaId: turma.id, estudanteId: { notIn: [...naLista] } }, select: { estudante: { select: { nome: true } } } })
+      if (fora.length) t.foraDaLista = fora.map((m) => m.estudante.nome)
+    }
     for (const l of linhas.filter((x) => t.semPauta || x.soMatricula)) {
       await tx.matricula.upsert({ where: { estudanteId_turmaId: { estudanteId: l.conta.id, turmaId: turma.id } }, create: { estudanteId: l.conta.id, turmaId: turma.id, estado }, update: {} })
     }
@@ -324,8 +330,8 @@ export class ServicoArquivoAcademico {
       r.turma = `${nome} (${anoLetivo})`
       const modelo = MODELOS_PLANO[t?.modelo]
       let turma = await this.prisma.turma.findFirst({ where: { curso: curso.id, anoLetivo }, orderBy: { id: 'asc' } })
-      // o nome corrigido na lista (ex.: o COAMP de 2026/2027 é o 12.º, não o 18.º)
-      if (turma && !simular && t?.nome && turma.nome !== nome) turma = await this.prisma.turma.update({ where: { id: turma.id }, data: { nome } })
+      // a turma que já existe fica com o nome que tem (a Escola pode tê-lo escrito): a diferença só vai no relatório
+      if (turma && turma.nome !== nome) r.nomeNaLista = `a lista chama-lhe «${nome}»; fica «${turma.nome}» (mude em Turmas, se for preciso)`
       const ucs = turma ? await this.prisma.unidadeCurricular.findMany({ where: { turmaId: turma.id }, include: { docentes: true } }) : []
       const doModelo = modelo ? modelo.cadeiras.filter((c) => !ucs.some((u) => u.codigo === c.codigo)) : []
       const todas = [...ucs.map((u) => ({ codigo: u.codigo, nome: u.nome, departamento: u.departamento, docentes: u.docentes, existe: u })), ...doModelo.map((c) => ({ codigo: c.codigo, nome: c.nome, departamento: '', docentes: [], modelo: c }))]

@@ -68,6 +68,8 @@ export async function carregarInicial(contentor, pasta) {
       linhas.push(`${f}:`)
       for (const t of r.turmas) {
         linhas.push(`   ${t.turma}: ${t.estado}${t.motivo ? ` — ${t.motivo}` : ''}${t.discentes !== undefined ? ` · ${t.discentes} discente(s), ${t.comConta} com conta` : ''}${t.contasNovas?.length ? `, ${t.contasNovas.length} conta(s) criada(s)` : ''}`)
+        if (t.nomeNaLista) linhas.push(`      nome: ${t.nomeNaLista}`)
+        if (t.foraDaLista?.length) linhas.push(`      matriculados no sistema que não vêm na lista (ficam; a Repartição confere): ${t.foraDaLista.join('; ')}`)
         if (t.semConta?.length) linhas.push(`      sem conta (não se pôde criar): ${t.semConta.join('; ')}`)
       }
       if (j.avisos?.length) linhas.push('   Para conferir:', ...j.avisos.map((a) => `   - ${a}`))

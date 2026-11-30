@@ -105,4 +105,14 @@ describe('Arranque do ano lectivo (turmas, cadeiras, departamentos e docentes)',
     assert.equal(await p.contaPortal.count(), contas)
     assert.equal(await p.turma.count({ where: { anoLetivo: '2025/2026' } }), 1)
   })
+
+  it('na Escola com dados: a turma que já existe guarda o nome que a Escola lhe deu (só fica no relatório)', async () => {
+    const p = amb.contentor.prisma
+    const t = await p.turma.findFirst({ where: { anoLetivo: '2026/2027' } })
+    await p.turma.update({ where: { id: t.id }, data: { nome: 'CSCD 32 (nome da Escola)' } })
+    const r = (await adm.post('/api/admin/academico/arquivo/arrancar').send({ ...dados(), simular: false }).expect(200)).body
+    assert.equal((await p.turma.findUnique({ where: { id: t.id } })).nome, 'CSCD 32 (nome da Escola)')
+    assert.match(JSON.stringify(r), /fica «CSCD 32 \(nome da Escola\)»/)
+    assert.equal(await p.turma.count({ where: { anoLetivo: '2026/2027' } }), 1)
+  })
 })
