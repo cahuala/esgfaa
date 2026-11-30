@@ -52,7 +52,7 @@ describe('Pessoal: página do certificado e verificação em dois passos opciona
     const b2 = await amb.http().get('/certificado/preparar-computador.bat').expect(200)
     const bat2 = b2.text ?? b2.body.toString()
     assert.match(bat2, /Desktop\\Sistema de Ciberseguranca\.url" echo URL=https:\/\/ciberseguranca/)
-    assert.doesNotMatch(bat2, /[^\x00-\x7f]/)
+    assert.doesNotMatch(bat2, /[^\r\n\t -~]/)
     for (const f of ['esg-ciberseguranca-raiz.crt', 'esg-ciberseguranca.txt']) fs.rmSync(path.join(pasta, f))
     for (const f of ['esg-biblioteca-raiz.crt', 'esg-biblioteca.txt', 'esg-site-raiz.crt', 'esg-site.txt']) fs.rmSync(path.join(pasta, f))
   })
