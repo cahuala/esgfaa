@@ -726,8 +726,9 @@ if ($Sistema -eq 'ciberseguranca') {
   $chaveCiber = LerVar $EnvFicheiro 'CIBERSEGURANCA_CHAVE'
   if (-not $chaveCiber) { $chaveCiber = Aleatorio 64 }
   $destinos = @(); $online = @()
-  foreach ($svc in $OutrosEnv.Keys) {
-    $f = $OutrosEnv[$svc]
+  # (atenção: no PowerShell $svc e $Svc são a mesma variável — aqui usa-se $outro)
+  foreach ($outro in $OutrosEnv.Keys) {
+    $f = $OutrosEnv[$outro]
     if (-not (Test-Path $f)) { continue }
     $porta = LerVar $f 'PORT'
     if ($porta) { $destinos += "http://127.0.0.1:$porta" }
@@ -739,15 +740,7 @@ if ($Sistema -eq 'ciberseguranca') {
   $chaveRep = LerVar 'C:\ESG-Gestao-Escolar\config\escolar.env' 'REPLICACAO_CHAVE'
   [void](PorVar $EnvFicheiro @{ CIBERSEGURANCA_CHAVE = $chaveCiber; CIBERSEGURANCA_DESTINOS = ($destinos -join ','); INTEGRACAO_CHAVE = $chaveInt; REPLICACAO_CHAVE = $chaveRep })
   Ok "passagem da Cibersegurança: $($destinos.Count) destino(s) autorizado(s)"
-  # os outros sistemas deste servidor passam a enviar por aqui e a exigir o selo (só se reinicia o que mudou)
-  foreach ($svc in $OutrosEnv.Keys) {
-    $f = $OutrosEnv[$svc]
-    if (-not (Test-Path $f)) { continue }
-    if (PorVar $f @{ CIBERSEGURANCA_URL = "http://127.0.0.1:$PortaApi"; CIBERSEGURANCA_CHAVE = $chaveCiber }) {
-      if (Get-Service $svc -ErrorAction SilentlyContinue) { Restart-Service $svc -Force -ErrorAction SilentlyContinue }
-      Ok "$svc passa a comunicar pela Cibersegurança"
-    }
-  }
+  # os outros sistemas só passam a enviar por aqui DEPOIS de a Cibersegurança responder (mais abaixo)
 } elseif (Test-Path $CiberEnv) {
   # a Cibersegurança já está neste servidor: este sistema envia por ela, exige o selo e fica nos destinos dela
   $portaCiber = LerVar $CiberEnv 'PORT'; $chaveCiber = LerVar $CiberEnv 'CIBERSEGURANCA_CHAVE'
@@ -794,6 +787,18 @@ if (-not $ok) {
   Falha "O sistema não respondeu em http://127.0.0.1:$PortaApi/api/saude"
 }
 Ok 'o sistema responde'
+# a Cibersegurança já responde: os outros sistemas deste servidor passam a enviar por ela e a exigir o selo
+# (só se reinicia o que mudou). Antes disto, se ela falhasse, os sistemas ficariam sem se falar.
+if ($Sistema -eq 'ciberseguranca') {
+  foreach ($outro in $OutrosEnv.Keys) {
+    $f = $OutrosEnv[$outro]
+    if (-not (Test-Path $f)) { continue }
+    if (PorVar $f @{ CIBERSEGURANCA_URL = "http://127.0.0.1:$PortaApi"; CIBERSEGURANCA_CHAVE = $chaveCiber }) {
+      if (Get-Service $outro -ErrorAction SilentlyContinue) { Restart-Service $outro -Force -ErrorAction SilentlyContinue }
+      Ok "$outro passa a comunicar pela Cibersegurança"
+    }
+  }
+}
 # daqui em diante a versão nova fica (um erro num passo final já não a desfaz)
 $script:Pronto = $true
 $script:Parado = $false

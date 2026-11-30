@@ -37,7 +37,8 @@ L "Instalado (config ou base de dados): $instalado"
 if (Test-Path $Destino) {
   Cmd "Permissões de $Destino" { icacls $Destino }
   Cmd 'Dono da pasta' { (Get-Acl $Destino).Owner }
-  foreach ($f in "$Destino\node\node.exe", "$Destino\postgresql\bin\postgres.exe") { if (Test-Path $f) { Cmd "Permissões de $f" { icacls $f } } }
+  # (no PowerShell $f e $F são a mesma variável: $F é o ficheiro do relatório)
+  foreach ($programa in "$Destino\node\node.exe", "$Destino\postgresql\bin\postgres.exe") { if (Test-Path $programa) { Cmd "Permissões de $programa" { icacls $programa } } }
   Cmd 'O que está na pasta' { Get-ChildItem $Destino -Force | ForEach-Object { "$($_.Mode) $($_.Name)" } }
   Cmd 'Programas a correr desta pasta' { Get-Process | Where-Object { $_.Path -and $_.Path -like "$Destino\*" } | ForEach-Object { "$($_.Id) $($_.Path)" } }
   Cmd 'Teste: criar um ficheiro na pasta' { $t = Join-Path $Destino "teste-escrita-$Carimbo.txt"; try { [IO.File]::WriteAllText($t, 'x'); Remove-Item $t -Force; 'consegue escrever' } catch { "NÃO consegue escrever: $($_.Exception.Message)" } }
