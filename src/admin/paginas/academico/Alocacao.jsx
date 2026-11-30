@@ -314,7 +314,7 @@ function JanelaAlocar({ cadeira, onFechar, onFeito }) {
         <div className="list-group">
           {opcoes.map((d) => (
             <button key={d.id} type="button" className="list-group-item list-group-item-action py-1 d-flex justify-content-between" onClick={() => juntar(d)}>
-              <span>{d.dados?.posto ? `${d.dados.posto} ` : ''}{d.nome}{doAno.has(d.id) && <span className="badge bg-success-subtle text-success ms-2">{tx('deste ano')}</span>}{d.ativo === false && <span className="badge bg-secondary-subtle text-secondary ms-2">{tx('saiu')}</span>}</span><span className="text-muted small">{d.dados?.nip || d.numero}</span>
+              <span>{d.dados?.posto ? `${d.dados.posto} ` : ''}{d.nome}{doAno.has(d.id) && <span className="badge bg-success-subtle text-success ms-2">{tx('deste ano')}</span>}{d.ativo === false && <span className="badge bg-secondary-subtle text-secondary ms-2">{tx('saiu')}</span>}{d.dados?.docentePendente === 'sim' && <span className="badge bg-warning-subtle text-warning-emphasis ms-2" title={tx('Registado no Pessoal; o Comandante ainda não despachou')}>{tx('por despachar')}</span>}</span><span className="text-muted small">{d.dados?.nip || d.numero}</span>
             </button>
           ))}
         </div>

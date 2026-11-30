@@ -61,7 +61,9 @@ function resumoDocente(p) {
 }
 // o docente novo à espera do despacho do Comandante ainda não vai para o portal
 // também quem ainda não tem e-mail: a Gestão Escolar dá-lhe o e-mail de acesso (a mesma regra)
-const vaiParaPortal = (p) => p.ativo && vinculosDe(p).some((v) => (v === 'docente' && !p.docentePendente) || v === 'estudante')
+// também o docente à espera do despacho do Comandante (decisão da Escola, 30/11/2026: a fila leva sempre todos): chega à
+// Gestão Escolar assinalado «por despachar»; a conta do portal continua a ser dada lá (ficha de acesso)
+const vaiParaPortal = (p) => p.ativo && vinculosDe(p).some((v) => v === 'docente' || v === 'estudante')
 const eDocente = (p) => vinculosDe(p).includes('docente')
 
 export class ServicoPessoas {

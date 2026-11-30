@@ -74,6 +74,7 @@ function FichaConta() {
             {d.ramo && <span>{RAMOS[d.ramo] ?? d.ramo}</span>}
             {d.origem && d.origem !== 'faa' && <span>{ORIGENS[d.origem]}{d.pais ? ` — ${d.pais}` : ''}</span>}
             {docente && d.tipoDocente && <span>{d.tipoDocente === 'colaborador' ? 'Colaborador' : 'Efectivo'}</span>}
+            {docente && d.docentePendente === 'sim' && <span className="fc-outro">À espera do despacho do Comandante</span>}
             <span className={c.ativo ? 'fc-activo' : 'fc-outro'}>{c.ativo ? 'Conta activa' : 'Conta inactiva'}</span>
           </div>
         </div>

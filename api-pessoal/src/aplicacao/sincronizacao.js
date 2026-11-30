@@ -85,7 +85,8 @@ export class ServicoSincronizacao {
   #conteudo(p, contaId, fotoEnviada = '', posicoes = null) {
     // o militar que é funcionário e também docente ou aluno tem conta no portal (aluno, se estiver num curso)
     // o docente novo à espera do despacho do Comandante ainda não conta
-    const vs = [p.vinculo, ...(p.outrosVinculos ?? [])].filter((v) => !(v === 'docente' && p.docentePendente))
+    // o docente à espera do despacho do Comandante também vai (assinalado em dados.docentePendente)
+    const vs = [p.vinculo, ...(p.outrosVinculos ?? [])]
     const ativo = p.ativo && vs.some((v) => ['docente', 'estudante'].includes(v))
     const foto = ativo ? this.#foto(p, fotoEnviada) : undefined
     return {
@@ -99,6 +100,7 @@ export class ServicoSincronizacao {
         origem: origemDe(p), pais: origemDe(p) === 'estrangeiro' ? p.paisNascimento || p.nacionalidade || '' : '',
         ...(p.unidadeId && posicoes?.has(p.unidadeId) ? { ordemUnidade: posicoes.get(p.unidadeId) } : {}),
         tipoDocente: p.tipoDocente ?? '', categoriaDocente: p.categoriaDocente ?? '',
+        ...(vs.includes('docente') ? { docentePendente: p.docentePendente ? 'sim' : 'nao' } : {}),
         // só a identificação: os dados pessoais (telefone, nascimento, naturalidade, habilitação, função…) ficam só
         // aqui; a Gestão Escolar e a Biblioteca consultam-nos ao vivo (consultaFichas.js), sem os guardar
       },

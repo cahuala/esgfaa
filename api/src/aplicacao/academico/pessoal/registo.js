@@ -15,7 +15,8 @@ import { emailDaEscola, numeroConta, senhaInicial, TIPOS_CONTA } from '../../../
 const SO_NO_PESSOAL = 'Os estudantes e os docentes registam-se e mudam-se no Sistema de Gestão de Pessoal; o portal recebe-os de lá. Aqui pode imprimir a ficha de acesso.'
 
 // o que a Gestão Escolar guarda de cada pessoa: só a identificação (o resto consulta-se no Sistema de Pessoal)
-export const CAMPOS_IDENTIFICACAO = ['posto', 'ramo', 'nip', 'departamento', 'postoEquivalente', 'origem', 'pais', 'tipoDocente', 'categoriaDocente']
+// docentePendente: 'sim' enquanto o docente espera o despacho do Comandante no Pessoal ('nao' depois)
+export const CAMPOS_IDENTIFICACAO = ['posto', 'ramo', 'nip', 'departamento', 'postoEquivalente', 'origem', 'pais', 'tipoDocente', 'categoriaDocente', 'docentePendente']
 
 export class ServicoRegistoPessoal {
   constructor(dependencias) {
