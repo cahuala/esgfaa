@@ -30,6 +30,16 @@ export async function diagnosticoGestao(contentor, anoLetivo = '') {
     const est = contas.filter((c) => c.tipo === 'estudante' && (c.dados?.anosPessoal ?? []).some((a) => a.anoLetivo === ano))
     l.push(`  estudantes que o Pessoal diz estarem em ${ano}: ${est.length}`)
   }
+  // os docentes de cada ano lectivo (os anteriores também): pelos anos vindos do Pessoal e pelas cadeiras
+  const anos = (await prisma.anoLetivo.findMany({ select: { id: true }, orderBy: { id: 'desc' }, take: 8 })).map((x) => x.id)
+  if (anos.length) l.push('', 'DOCENTES POR ANO LECTIVO (como o ecrã os conta = do Pessoal ou com cadeiras)')
+  for (const a of anos) {
+    const doP = contas.filter((c) => c.tipo === 'docente' && (c.anosDocente ?? []).includes(a)).length
+    const comCad = await prisma.contaPortal.count({ where: { tipo: 'docente', docencias: { some: { cadeira: { turma: { anoLetivo: a } } } } } })
+    const total = await prisma.contaPortal.count({ where: { tipo: 'docente', OR: [{ docencias: { some: { cadeira: { turma: { anoLetivo: a } } } } }, { anosDocente: { has: a } }] } })
+    const turmas = await prisma.turma.count({ where: { anoLetivo: a } })
+    l.push(`  ${a}: ${total} (com o ano vindo do Pessoal ${doP} · com cadeiras ${comCad}) · ${turmas} turma(s)`)
+  }
   const ultima = contas.filter(doPessoal).map((c) => c.criadoEm).sort((a, b) => b - a)[0]
   l.push(`  última conta criada a partir do Pessoal: ${ultima ? new Date(ultima).toISOString().replace('T', ' ').slice(0, 19) : 'nenhuma'}`)
   return l

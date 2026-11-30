@@ -181,9 +181,17 @@ export class ServicoConclusaoCurso {
     if (!existente && !percurso.concluido) {
       // a classificação homologada sem a média final: o arquivo só trouxe a pauta parcial deste curso
       const semFinal = percurso.planoCurso?.homologado && (percurso.planoCurso.final === null || percurso.planoCurso.final === undefined)
-      throw new Conflito(semFinal
+      // quem fez outro curso noutro ano: o certificado desse curso pede-se na turma desse ano (diz-se qual)
+      const outras = []
+      for (const m of await this.percursos.academico.percursoDoEstudante(estudante.id)) {
+        if (m.turma.id === turma.id) continue
+        const p = await this.percursos.de(estudante.id, { publicadas: false, estudante, turmaId: m.turma.id }).catch(() => null)
+        outras.push(`${m.turma.nome} (${m.turma.anoLetivo})${p?.concluido ? ' — concluído' : ''}`)
+      }
+      const noutra = outras.length ? ` Este estudante está também em: ${outras.join('; ')}. O certificado de cada curso pede-se na turma desse ano (Turmas › escolher o ano lectivo › a turma).` : ''
+      throw new Conflito((semFinal
         ? 'A pauta deste curso no arquivo não tem a média final (só a pauta parcial): sem ela não se emitem o diploma nem o certificado. Carregue a pauta final assinada em Administração Escolar › Arquivo.'
-        : `O curso ainda não está concluído: ${percurso.emFalta.slice(0, 3).join('; ') || 'falta a média final'}.`)
+        : `O curso desta turma (${turma.nome}, ${turma.anoLetivo}) ainda não está concluído: ${percurso.emFalta.slice(0, 3).join('; ') || 'falta a média final'}.`) + noutra)
     }
     if (!existente && percurso.planoCurso && !percurso.planoCurso.homologado) throw new Conflito('A classificação final ainda não foi homologada pelo Comandante (Conselho de Curso).')
     // a primeira emissão do diploma e do certificado é directa (imprime-se logo, sem esperar pelo Comandante): a
