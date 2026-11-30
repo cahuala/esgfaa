@@ -144,6 +144,8 @@ def militar(origem, d, agregado=False):
     texto = d.get('cargo', '')
     if agregado:
         linha['observacoes'] = f'Militar agregado da ESG{": " + d["situacao"] if d.get("situacao") else ""}'
+        # agregado: registado no Pessoal, fora do efectivo até à nomeação
+        linha['vinculo'] = 'Agregado (aguarda nomeação)'
     if texto and not agregado:
         linha['funcaoActual'] = texto[:120]
         c = cargo_da_orgânica(texto)

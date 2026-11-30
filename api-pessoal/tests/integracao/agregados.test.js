@@ -1,6 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { criarAmbiente, militar } from '../apoio/ambiente.js'
+import { carregarRelacoes } from '../../scripts/carregar-relacoes.js'
 
 /*
   Militares agregados: estão na Escola e registados, mas não contam no efectivo até chegar a nomeação; com a
@@ -36,5 +37,11 @@ describe('Militares agregados (à espera da nomeação)', () => {
     const ev = await amb.contentor.bd.evento.findFirst({ where: { pessoaId: ag.id, tipo: 'colocacao' } })
     assert.match(ev.descricao, /Ordem de Serviço n\.º 12\/2026/)
     await adm.post(`/api/pessoas/${ag.id}/nomeacao`).send({ data: '2026-11-21' }).expect(400)
+  })
+
+  it('a relação nominal dos agregados entra como agregados (fora do efectivo)', async () => {
+    const r = (await carregarRelacoes(amb.contentor, { militares: [{ nip: 'NIPAGR9', nome: 'Major Agregado Da Relacao', tipo: 'militar', vinculo: 'Agregado (aguarda nomeação)', posto: 'Major', ramo: 'EXE', fps: 'QP', observacoes: 'Militar agregado da ESG' }] })).join('\n')
+    const p = await amb.contentor.bd.pessoa.findFirst({ where: { nip: 'NIPAGR9' } })
+    assert.equal(p?.vinculo, 'agregado', r)
   })
 })
