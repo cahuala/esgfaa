@@ -1,7 +1,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { exigir } from './sessao.js'
-import { VINCULOS } from '../dominio/pessoal/ficha.js'
+import { SO_EFECTIVO, VINCULOS } from '../dominio/pessoal/ficha.js'
+import { POSTOS, abreviaturaDoPosto, nomeDoPosto } from '../dominio/pessoal/hierarquia.js'
+import { ordenarLinhas } from './ordem.js'
 
 /*
   Estatísticas das alterações feitas nas fichas, num período (pela auditoria e pela história das fichas):
@@ -56,7 +58,32 @@ export class ServicoEstatisticasFichas {
     }
     const l = [...grupos.values()].sort((a, b) => b.total - a.total)
     const soma = (k) => l.reduce((n, x) => n + x[k], 0)
-    return { grupos: l, total: soma('total'), comFotografia: soma('comFotografia'), semFicheiro: soma('semFicheiro'), semFotografia: soma('semFotografia') }
+    return { grupos: l, total: soma('total'), comFotografia: soma('comFotografia'), semFicheiro: soma('semFicheiro'), semFotografia: soma('semFotografia'), ...(await this.#militaresPorPosto()) }
+  }
+
+  // tem mesmo fotografia: ligada à ficha e com o ficheiro guardado
+  #temFoto(fotoId) {
+    return Boolean(fotoId) && (!this.pastaFotos || fs.existsSync(path.join(this.pastaFotos, path.basename(fotoId))))
+  }
+
+  /*
+    Os militares da Escola (o efectivo e os agregados) por posto, do mais alto ao mais baixo: quantos têm e quantos
+    não têm fotografia; e quem não tem, pela ordem hierárquica (os agregados no fim), para se pôr.
+  */
+  async #militaresPorPosto() {
+    const ms = await this.bd.pessoa.findMany({ where: { ativo: true, tipo: 'militar', AND: [SO_EFECTIVO] }, select: { id: true, nome: true, nip: true, posto: true, ramo: true, vinculo: true, fotoId: true, unidade: { select: { nome: true } } } })
+    const porPosto = new Map()
+    const sem = []
+    for (const m of ms) {
+      const k = m.posto ?? ''
+      const x = porPosto.get(k) ?? { posto: k, postoNome: k ? nomeDoPosto(k) : 'Sem posto', grau: POSTOS[k]?.grau ?? -1, total: 0, comFotografia: 0, semFotografia: 0 }
+      x.total++
+      if (this.#temFoto(m.fotoId)) x.comFotografia++
+      else { x.semFotografia++; sem.push({ id: m.id, nome: m.nome, nip: m.nip, posto: m.posto, postoNome: m.posto ? nomeDoPosto(m.posto, m.ramo) : '', postoAbreviatura: m.posto ? abreviaturaDoPosto(m.posto, m.ramo) : '', vinculo: m.vinculo, unidade: m.unidade?.nome ?? '', semFicheiro: Boolean(m.fotoId) }) }
+      porPosto.set(k, x)
+    }
+    const postos = [...porPosto.values()].sort((a, b) => b.grau - a.grau).map(({ grau, ...x }) => (void grau, x))
+    return { militaresPorPosto: postos, militaresSemFotografia: await ordenarLinhas(this.bd, sem) }
   }
 
   async calcular(u, { de, ate } = {}) {
@@ -68,7 +95,7 @@ export class ServicoEstatisticasFichas {
     const idDe = (alvo) => { const m = /#(\d+)\)?/.exec(alvo ?? ''); return m ? Number(m[1]) : null }
     const ids = [...new Set(registos.map((r) => idDe(r.alvo)).filter(Boolean))]
     const [pessoas, utilizadores, eventos] = await Promise.all([
-      ids.length ? this.bd.pessoa.findMany({ where: { id: { in: ids } }, select: { id: true, nome: true, tipo: true, vinculo: true, ativo: true, unidade: { select: { nome: true } } } }) : [],
+      ids.length ? this.bd.pessoa.findMany({ where: { id: { in: ids } }, select: { id: true, nome: true, tipo: true, vinculo: true, ativo: true, nip: true, numeroAgente: true, posto: true, ramo: true, categoriaCivil: true, unidade: { select: { nome: true } } } }) : [],
       this.bd.utilizador.findMany({ select: { email: true, nome: true } }),
       this.bd.evento.findMany({ where: { data: { gte: inicio, lte: fim } }, select: { tipo: true, data: true } }),
     ])
@@ -86,6 +113,8 @@ export class ServicoEstatisticasFichas {
     const porUnidade = new Map()
     const porFicha = new Map()
     const fichas = new Set()
+    // cada ficha alterada no período: quantas vezes, quando foi a última, que dados mudaram e por quem
+    const alteradas = new Map()
     let criadas = 0
     let fotosPorPessoas = 0
 
@@ -107,6 +136,13 @@ export class ServicoEstatisticasFichas {
       if (!id) continue
       fichas.add(id)
       contar(porFicha, id)
+      const a = alteradas.get(id) ?? { id, vezes: 0, ultima: null, campos: new Set(), por: new Set() }
+      a.vezes++
+      a.ultima = r.quando
+      a.por.add(nomeUtilizador.get(r.utilizador) ?? r.utilizador)
+      if (r.acao === 'editar_ficha') for (const c of Array.isArray(r.detalhes?.campos) ? r.detalhes.campos : []) a.campos.add(nomeCampo(c))
+      else a.campos.add(r.acao === 'mudar_foto' ? 'Fotografia' : ACOES[r.acao] ?? r.acao)
+      alteradas.set(id, a)
       const p = porId.get(id)
       const tipo = !p ? 'Ficha já apagada' : p.vinculo === 'agregado' ? 'Militares agregados' : p.vinculo === 'domiciliar' ? 'Domiciliares' : p.vinculo === 'estudante' ? 'Estudantes' : p.vinculo === 'docente' ? 'Docentes de fora' : p.tipo === 'militar' ? 'Militares' : 'Civis'
       contar(porTipo, tipo)
@@ -114,6 +150,16 @@ export class ServicoEstatisticasFichas {
     }
     const porEvento = new Map()
     for (const e of eventos) contar(porEvento, e.tipo)
+    // as fichas alteradas pela ordem hierárquica (posto, unidade, função, antiguidade; agregados no fim dos militares)
+    const fichasAlteradas = await ordenarLinhas(this.bd, [...alteradas.values()].map((a) => {
+      const p = porId.get(a.id)
+      return {
+        id: a.id, nome: p?.nome ?? `Ficha #${a.id}`, nip: p?.nip || p?.numeroAgente || '', posto: p?.posto ?? null,
+        postoNome: p?.posto ? nomeDoPosto(p.posto, p.ramo) : p?.categoriaCivil || (p?.tipo === 'civil' ? 'Civil' : ''),
+        vinculo: p?.vinculo ?? '', vinculoNome: p ? VINCULOS[p.vinculo] ?? p.vinculo : '', unidade: p?.unidade?.nome ?? '', ativo: p?.ativo ?? false,
+        vezes: a.vezes, ultima: a.ultima.toISOString(), campos: [...a.campos].join(', '), por: [...a.por].join(', '),
+      }
+    }).filter((x) => porId.has(x.id)))
 
     return {
       periodo: { de: inicio.toISOString().slice(0, 10), ate: fim.toISOString().slice(0, 10) },
@@ -128,6 +174,7 @@ export class ServicoEstatisticasFichas {
       porUnidade: lista(porUnidade).slice(0, 30),
       maisAlteradas: lista(porFicha).slice(0, 15).map((x) => { const p = porId.get(x.chave); return { id: x.chave, nome: p?.nome ?? `Ficha #${x.chave}`, vinculo: p ? VINCULOS[p.vinculo] ?? p.vinculo : '', unidade: p?.unidade?.nome ?? '', valor: x.valor } }),
       movimentos: lista(porEvento, (k) => EVENTOS[k] ?? k),
+      fichasAlteradas,
     }
   }
 }

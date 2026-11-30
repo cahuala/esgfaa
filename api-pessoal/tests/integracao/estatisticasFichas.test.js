@@ -48,6 +48,17 @@ describe('Estatísticas das alterações das fichas', () => {
     assert.equal(r.totais.fotografiasDaCarga, 5)
     assert.equal(r.totais.fotografiasMudadas, 0)
     assert.equal(r.fotografias.grupos.find((g) => g.grupo === 'Militares agregados').semFicheiro, 1)
+    // por posto (do mais alto): o major agregado antes do capitão; o capitão tem a fotografia, o major não (sem ficheiro)
+    const postos = r.fotografias.militaresPorPosto
+    assert.ok(postos.findIndex((x) => x.posto === 'major') < postos.findIndex((x) => x.posto === 'capitao'))
+    assert.equal(postos.find((x) => x.posto === 'major').semFotografia, 1)
+    assert.ok(r.fotografias.militaresSemFotografia.some((x) => x.id === b.id && x.semFicheiro))
+    assert.ok(!r.fotografias.militaresSemFotografia.some((x) => x.id === a.id))
+    // as fichas alteradas: o que mudou, quantas vezes e por quem, pela ordem hierárquica
+    const fa = r.fichasAlteradas.find((x) => x.id === a.id)
+    assert.ok(fa.vezes >= 3)
+    assert.match(fa.campos, /Telefone/)
+    assert.ok(fa.hierarquia >= 1)
   })
 
   it('o período escolhido deixa de fora o resto', async () => {
