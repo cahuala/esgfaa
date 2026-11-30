@@ -1,4 +1,5 @@
 import { Conflito, ErroValidacao, NaoEncontrado } from '../../../dominio/comum/erros.js'
+import { postoOficial } from '../../../dominio/academico/pessoas/postos.js'
 import { NOMES_COMPONENTES } from '../../../dominio/academico/avaliacao/resultado.js'
 import { senhaInicial } from '../../../dominio/academico/pessoas/contas.js'
 import { ordenarPorHierarquia } from '../../../dominio/academico/pessoas/hierarquia.js'
@@ -52,7 +53,7 @@ export class ServicoAprovacoesComandante {
       for (const c of t.cadeiras) {
         if (!c.docentes.length) semDocente.push({ codigo: c.codigo, nome: c.nome, turma: t.nome })
         for (const d of c.docentes) {
-          const x = porDocente.get(d.docente.id) ?? { id: d.docente.id, nome: d.docente.nome, numero: d.docente.numero, dados: d.docente.dados, posto: d.docente.dados?.posto ?? '', cadeiras: [], horas: 0 }
+          const x = porDocente.get(d.docente.id) ?? { id: d.docente.id, nome: d.docente.nome, numero: d.docente.numero, nip: d.docente.dados?.nip ?? '', dados: d.docente.dados, posto: postoOficial(d.docente.dados?.posto, d.docente.dados?.ramo).posto, cadeiras: [], horas: 0 }
           x.cadeiras.push({ codigo: c.codigo, nome: c.nome, turma: t.nome, papel: PAPEIS[d.papel] ?? d.papel, horas: d.horas, estado: d.estado })
           x.horas += d.horas
           porDocente.set(x.id, x)

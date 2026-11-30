@@ -38,12 +38,11 @@ function DistribuicaoDocente() {
   const titulo = 'Distribuição de serviço docente'
   const cadeiras = d.docentes.reduce((s, x) => s + x.cadeiras.length, 0)
   const horas = d.docentes.reduce((s, x) => s + x.horas, 0)
-  const nomeCompleto = (x) => `${x.posto ? `${x.posto} ` : ''}${x.nome}`
   function exportar() {
     descarregarCsv(`distribuicao-docente-${ano.replace(/\W+/g, '-')}`, [
       [`${titulo} — ano lectivo ${ano}`], [],
-      ['N.º', 'Posto', 'Nome', 'Cadeira', 'Turma', 'Função', 'Horas', 'Estado'],
-      ...d.docentes.flatMap((x, i) => x.cadeiras.map((c) => [i + 1, x.posto, x.nome, `${c.codigo} ${c.nome}`, c.turma, c.papel, c.horas, c.estado === 'proposta' ? 'Proposto' : 'Aprovado'])),
+      ['N.º', 'NIP', 'Posto', 'Nome', 'Disciplina', 'Turma', 'Função', 'Horas', 'Estado'],
+      ...d.docentes.flatMap((x, i) => x.cadeiras.map((c) => [i + 1, x.nip, x.posto, x.nome, `${c.codigo} ${c.nome}`, c.turma, c.papel, c.horas, c.estado === 'proposta' ? 'Proposto' : 'Aprovado'])),
     ], { aprovado: true, assinaturas: ['O Director de Ensino'] })
   }
   const assinante = (a, cargo) => ({ cargo: a?.cargo || cargo, nome: a?.nome ?? '', posto: a?.posto ?? '' })
@@ -66,24 +65,17 @@ function DistribuicaoDocente() {
     >
       {d.docentes.length === 0 ? <p className="text-center">Ainda não há docentes nas cadeiras deste ano lectivo.</p> : (
         <table>
-          <thead><tr><th className="of-num">N.º</th><th>Docente / Cadeira</th><th>Turma</th><th>Função</th><th className="of-centro" style={{ width: 70 }}>Horas</th></tr></thead>
+          <thead><tr><th className="of-num">N.º</th><th>NIP</th><th>Posto</th><th>Nome</th><th>Disciplina</th></tr></thead>
           <tbody>
-            {d.docentes.map((x, i) => [
-              <tr key={x.id} className="of-docente">
+            {d.docentes.map((x, i) => (
+              <tr key={x.id}>
                 <td className="of-num">{i + 1}</td>
-                <td colSpan={3}>{nomeCompleto(x)}</td>
-                <td className="of-centro">{x.horas}</td>
-              </tr>,
-              ...x.cadeiras.map((c, k) => (
-                <tr key={`${x.id}-${k}`}>
-                  <td />
-                  <td>{c.codigo} — {c.nome}{c.estado === 'proposta' && ' *'}</td>
-                  <td>{c.turma}</td>
-                  <td>{c.papel === 'regente' ? 'Regente' : c.papel === 'assistente' ? 'Assistente' : c.papel}</td>
-                  <td className="of-centro">{c.horas}</td>
-                </tr>
-              )),
-            ])}
+                <td>{x.nip}</td>
+                <td>{x.posto}</td>
+                <td>{x.nome}</td>
+                <td>{x.cadeiras.map((c, k) => <div key={k}>{c.nome}{c.estado === 'proposta' && ' *'} <span className="small">({c.turma}{c.papel && c.papel !== 'regente' ? ` · ${c.papel === 'assistente' ? 'assistente' : c.papel}` : ''})</span></div>)}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       )}
