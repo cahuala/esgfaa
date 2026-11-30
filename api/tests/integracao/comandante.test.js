@@ -19,7 +19,7 @@ describe('o Comandante: avisos por e-mail e acontecimentos importantes', () => {
   })
   after(() => amb.fechar())
 
-  it('o que fica à espera dele chega-lhe por e-mail (e não ao Administrador)', async () => {
+  it('o que fica à espera dele chega-lhe por e-mail (e ao Administrador, que também aprova)', async () => {
     const n = correio.enviados.length
     const chefe = amb.com((await amb.criarUtilizador('editor_chefe')).token)
     // a notícia publica-se logo (não vai ao Comandante); um curso (institucional) espera por ele
@@ -30,7 +30,7 @@ describe('o Comandante: avisos por e-mail e acontecimentos importantes', () => {
     await esperarEnviados(correio, n + 1)
     await tique()
     const novos = correio.enviados.slice(n)
-    assert.deepEqual(novos.map((m) => m.para), [cmd.email])
+    assert.deepEqual(novos.map((m) => m.para).sort(), ['admin@teste.ao', cmd.email].sort())
     assert.match(novos[0].assunto, /Publicação do site por aprovar: Curso Novo da Escola/)
     assert.match(novos[0].texto, /«Por aprovar»/)
     // o e-mail não leva o endereço reservado do painel

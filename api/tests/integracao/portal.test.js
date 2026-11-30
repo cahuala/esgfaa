@@ -26,7 +26,7 @@ describe('portal académico', () => {
     amb = await criarAmbiente({ relogio: relogioFalso('2026-10-13T10:00:00Z') })
     admin = await amb.entrar()
     await amb.com(admin).post('/api/admin/colecoes/cursos').send({ nome: 'Curso de Estado-Maior' })
-    secretaria = await amb.criarUtilizador('administrador')
+    secretaria = await amb.criarUtilizador('ensino')
 
     turmaId = (await sec().post('/api/admin/academico/turmas').send({ curso: 'curso-de-estado-maior', anoLetivo: '2026/2027', nome: 'CEM 2026/2027' })).body.id
     outraTurmaId = (await sec().post('/api/admin/academico/turmas').send({ curso: 'curso-de-estado-maior', anoLetivo: '2026/2027', nome: 'CEM B' })).body.id

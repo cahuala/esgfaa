@@ -41,6 +41,38 @@ export class ServicoUtilizadores {
     })
   }
 
+  /*
+    A conta do Comandante nos sistemas que não a recebem do Pessoal (a Gestão do Site, a Biblioteca, a Cibersegurança;
+    a Gestão Escolar recebe-a pelo envio do Pessoal): quem ocupa o cargo de Comandante no Pessoal entra com o NIP e a
+    palavra-passe inicial é o NIP, que muda na primeira entrada. Quem deixa o cargo deixa de ser Comandante aqui.
+    Corre no arranque e de 10 em 10 minutos.
+  */
+  async garantirComandante() {
+    if (!this.fichasPessoal?.ligada) return { estado: 'sem_pessoal' }
+    const lista = (await this.fichasPessoal.efectivo()).efectivo ?? []
+    const c = lista.find((e) => e.comandante)
+    const sistema = { actor: { id: null, nome: 'Sistema de Pessoal (Comandante)' } }
+    const antigos = (await this.utilizadores.listar()).filter((u) => u.papel === 'comandante' && String(u.pessoalRef ?? '').startsWith('efectivo:') && u.ativo && (!c || u.pessoalRef !== `efectivo:${c.ref}`))
+    for (const u of antigos) { u.ativo = false; u.invalidarSessoes(); await this.utilizadores.guardar(u) }
+    if (!c || !c.impressao || c.entraCom !== 'NIP') return { estado: c ? 'sem_nip' : 'sem_comandante', desactivados: antigos.length }
+    const ja = await this.utilizadores.porBiHash(c.impressao)
+    if (ja) {
+      if (ja.papel !== 'comandante' || !ja.ativo) {
+        ja.papel = 'comandante'; ja.ativo = true; ja.aprovacao = null
+        await this.utilizadores.guardar(ja)
+        await this.auditoria.registar(sistema, { acao: 'conta_comandante_do_pessoal', colecao: 'utilizadores', alvoId: ja.id, alvoTitulo: ja.nome, detalhes: { promovida: true } })
+      }
+      return { estado: 'existe', id: ja.id }
+    }
+    const real = c.email ? normalizarEmail(c.email) : ''
+    const email = real && !(await this.utilizadores.emailEmUso(real)) ? real : `${c.ref}@pessoal.interno`
+    const novo = Utilizador.novo({ nome: c.nome, email, papel: 'comandante', senhaCifrada: await this.cifra.cifrar(String(c.nip)), deveMudarSenha: true })
+    Object.assign(novo, { pessoalRef: `efectivo:${c.ref}`, biHash: c.impressao, departamento: c.unidade ?? '', ...(c.cargo ? { cargo: c.cargo } : {}) })
+    const u = await this.utilizadores.criar(novo)
+    await this.auditoria.registar(sistema, { acao: 'conta_comandante_do_pessoal', colecao: 'utilizadores', alvoId: u.id, alvoTitulo: u.nome, detalhes: { criada: true } })
+    return { estado: 'criada', id: u.id }
+  }
+
   // a fotografia da pessoa do efectivo (vem do Pessoal, só para mostrar na escolha)
   async fotoDoEfectivo(ctx, pessoaId) {
     ctx.actor.exigir('utilizadores.criar')

@@ -30,8 +30,9 @@ export const RECURSOS = [
 
 export const TODAS = RECURSOS.flatMap((r) => r.acoes.map((a) => `${r.id}.${a}`))
 
-// permissões que nem o Administrador tem (a decisão é do Comandante, ou de quem ele indicar num papel)
-export const SO_DO_COMANDANTE = ['publicacoes.aprovar', 'utilizadores.aprovar', 'academico.homologar']
+// permissões só do Comandante: nenhuma — o Administrador pode fazer tudo o que o Comandante faz (decisão da Escola,
+// 30/11/2026: aprovar publicações e contas, homologar as classificações, aprovar a distribuição dos docentes)
+export const SO_DO_COMANDANTE = []
 export const DO_ADMINISTRADOR = TODAS.filter((p) => !SO_DO_COMANDANTE.includes(p))
 
 const conteudo = (recursos, acoes) => recursos.flatMap((r) => acoes.map((a) => `${r}.${a}`))
@@ -47,7 +48,7 @@ export const PAPEIS_PADRAO = [
   {
     id: 'administrador',
     nome: 'Administrador',
-    descricao: 'Acesso total, incluindo utilizadores, papéis e registo de actividades (a aprovação das publicações é do Comandante).',
+    descricao: 'Acesso total, incluindo utilizadores, papéis, registo de actividades e as aprovações do Comandante.',
     sistema: 1,
     permissoes: DO_ADMINISTRADOR,
   },

@@ -39,7 +39,7 @@ const verTudo = (excepto) => Object.fromEntries(Object.keys(AREAS).filter((a) =>
 
 // o ponto de partida de cada papel (dá as mesmas permissões que o papel sempre deu)
 export const MODELOS = {
-  administrador: todas('alterar', ['secretaria']),
+  administrador: todas('alterar'),
   chefe: { ...verTudo([]), ...Object.fromEntries(TRABALHO.map((a) => [a, 'alterar'])), decidirPropostas: 'alterar' },
   // o Comandante pode fazer tudo (todas as áreas, também a Secretária digital)
   comandante: todas('alterar'),

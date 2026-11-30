@@ -75,15 +75,16 @@ describe('cursos da ESG: documentos, datas, período de lançamento e notas publ
     assert.equal((await prof.get(`/api/portal/cadeiras/${uc.id}/pauta`)).body.prazos.TAI.aberto, true)
   })
 
-  it('nota publicada: nem o docente nem o administrador a mudam sem o Comandante; com a autorização, mesmo fora do prazo', async () => {
+  it('nota publicada: nem o docente nem o Ensino a mudam sem o Comandante; com a autorização, mesmo fora do prazo', async () => {
     await admin.put(`/api/admin/academico/cadeiras/${uc.id}/provas/${tai.id}/publicacao`).send({ publicar: true }).expect(200)
+    const ensino = amb.com((await amb.criarUtilizador('ensino')).token)
     assert.equal((await notas(prof, '/api/portal', 15)).status, 409)
-    assert.equal((await notas(admin, '/api/admin/academico', 15)).status, 409)
-    assert.equal((await admin.put(`/api/admin/academico/cadeiras/${uc.id}/provas/${tai.id}/publicacao`).send({ publicar: false })).status, 409)
-    // o administrador do sistema já não autoriza
+    assert.equal((await notas(ensino, '/api/admin/academico', 15)).status, 409)
+    assert.equal((await ensino.put(`/api/admin/academico/cadeiras/${uc.id}/provas/${tai.id}/publicacao`).send({ publicar: false })).status, 409)
+    // o Ensino não autoriza
     await prof.post(`/api/portal/cadeiras/${uc.id}/alteracoes-notas`).send({ avaliacaoId: tai.id, estudanteIds: [ana.id], motivo: 'Erro de soma na correcção da prova.' }).expect(201)
     const pedido = (await comandante.get('/api/admin/academico/alteracoes-notas?estado=pendente')).body[0]
-    assert.equal((await admin.post('/api/admin/academico/alteracoes-notas/decidir').send({ ids: [pedido.id], decisao: 'autorizar' })).status, 403)
+    assert.equal((await ensino.post('/api/admin/academico/alteracoes-notas/decidir').send({ ids: [pedido.id], decisao: 'autorizar' })).status, 403)
     await comandante.post('/api/admin/academico/alteracoes-notas/decidir').send({ ids: [pedido.id], decisao: 'autorizar' }).expect(200)
     relogio.avancar(40 * 24 * 60) // o período já fechou
     assert.equal((await notas(prof, '/api/portal', 15)).status, 200)

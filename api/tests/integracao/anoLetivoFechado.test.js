@@ -18,7 +18,7 @@ describe('Ano lectivo fechado e reaberto por ordem do Comandante', () => {
     amb = await criarAmbiente({ env: { APROVACAO_COMANDANTE: 'sim' } })
     const admin = await amb.entrar()
     await amb.com(admin).post('/api/admin/colecoes/cursos').send({ nome: 'Curso de Estado-Maior' })
-    ensino = amb.com((await amb.criarUtilizador('administrador')).token)
+    ensino = amb.com((await amb.criarUtilizador('ensino')).token)
     comandante = amb.com((await amb.oComandante()).token)
     turma = (await ensino.post('/api/admin/academico/turmas').send({ curso: 'curso-de-estado-maior', anoLetivo: '2025/2026', nome: 'CEM Fechado' }).expect(201)).body
     cadeira = (await ensino.post(`/api/admin/academico/turmas/${turma.id}/cadeiras`).send({ codigo: 'FEC101', nome: 'Estratégia' })).body

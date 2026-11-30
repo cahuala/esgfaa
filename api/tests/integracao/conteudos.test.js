@@ -132,7 +132,7 @@ describe('conteúdos e páginas (painel)', () => {
     // um curso (institucional): só com o Comandante; nem o Administrador aprova
     const c = (await chefe.post('/api/admin/colecoes/cursos').send({ nome: 'Curso de Teste Institucional', _estado: 'publicado' })).body
     assert.deepEqual([c._estado, c._aprovacao.estado], ['rascunho', 'pendente'])
-    assert.equal((await api().post(`/api/admin/publicacoes/cursos/${c.id}/decisao`).send({ decisao: 'aprovar' })).status, 403)
+    assert.equal((await chefe.post(`/api/admin/publicacoes/cursos/${c.id}/decisao`).send({ decisao: 'aprovar' })).status, 403)
     const lista = (await cmd.get('/api/admin/publicacoes')).body
     assert.ok(lista.some((p) => p.id === c.id && p.tipo === 'publicar' && p.pedidoPor === 'Utilizador editor_chefe'))
     assert.ok((await cmd.get('/api/admin/publicacoes/contagem')).body.pendentes >= 1)

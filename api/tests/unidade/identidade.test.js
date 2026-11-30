@@ -80,11 +80,11 @@ describe('utilizador', () => {
 })
 
 describe('papéis e permissões', () => {
-  it('o administrador tem sempre todas as permissões, menos aprovar publicações e contas e homologar (é do Comandante)', () => {
+  it('o administrador tem sempre todas as permissões, também as do Comandante (aprovar e homologar)', () => {
     const p = new Papel({ id: 'administrador', nome: 'Admin', permissoes: [] }).permissoes
-    assert.deepEqual(p, TODAS.filter((x) => !['publicacoes.aprovar', 'utilizadores.aprovar', 'academico.homologar'].includes(x)))
-    assert.ok(!p.includes('publicacoes.aprovar'))
-    assert.ok(!p.includes('utilizadores.aprovar'))
+    assert.deepEqual(p, TODAS)
+    assert.ok(p.includes('publicacoes.aprovar'))
+    assert.ok(p.includes('academico.homologar'))
   })
 
   it('limparPermissoes descarta lixo e acrescenta "ver"', () => {

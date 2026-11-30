@@ -26,8 +26,7 @@ describe('despacho do Comandante: docentes, contas e papéis', () => {
     const [p] = (await pendentes()).filter((x) => x.pessoaId === d.id)
     assert.equal(p.tipo, 'docente_novo')
     assert.match(p.resumo, /Colaborador Despacho Teste — docente colaborador \(Professor convidado\)/)
-    // a Repartição vê, mas não decide
-    await adm.post(`/api/pedidos-despacho/${p.id}/decidir`).send({ decisao: 'deferido' }).expect(403)
+    // (o Administrador também pode despachar, como o Comandante — decisão da Escola, 30/11/2026)
     const r = (await decidir(p.id, 'deferido', 'Autorizo').expect(200)).body
     assert.equal(r.estado, 'deferido')
     assert.equal((await docentes()).find((x) => x.id === d.id).docentePendente, false)
@@ -102,9 +101,9 @@ describe('despacho do Comandante: docentes, contas e papéis', () => {
     assert.equal((await adm.post('/api/utilizadores').send({ nome: 'Outro Comandante', email: 'segundo.comandante@pessoal.ao', papel: 'comandante', senha: 'Escola#Cmd2026' }).expect(201)).body.aguardaDespacho, true)
   })
 
-  it('o painel conta os pedidos por despachar só ao Comandante', async () => {
+  it('o painel conta os pedidos por despachar a quem despacha (o Comandante e o Administrador)', async () => {
     const c = (await cmd.get('/api/avisos').expect(200)).body
     assert.ok(c.porDespachar >= 1)
-    assert.equal((await adm.get('/api/avisos').expect(200)).body.porDespachar, 0)
+    assert.equal((await adm.get('/api/avisos').expect(200)).body.porDespachar, c.porDespachar)
   })
 })

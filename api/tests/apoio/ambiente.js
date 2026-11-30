@@ -7,6 +7,8 @@ import { criarContentor } from '../../src/contentor.js'
 import { criarApp } from '../../src/interfaces/http/app.js'
 import { prepararSistema } from '../../src/aplicacao/arranque.js'
 import { Utilizador } from '../../src/dominio/identidade/utilizador.js'
+import { Papel } from '../../src/dominio/identidade/papel.js'
+import { TODAS } from '../../src/dominio/identidade/permissoes.js'
 import { URL_TESTE, criarEsquema, apagarEsquema } from './esquema.js'
 
 export const ADMIN = { email: 'admin@teste.ao', senha: 'Comando2026seguro' }
@@ -39,6 +41,10 @@ export async function criarAmbiente({ limites = {}, relogio, env = {}, externos 
   const esquema = await criarEsquema()
   const contentor = criarContentor(config, { esquema, externos: { push: null, ...externos }, ...(relogio ? { relogio } : {}) })
   await prepararSistema(contentor)
+  // «ensino»: faz tudo no painel menos aprovar (o Administrador agora aprova como o Comandante; os testes do pedido
+  // e da aprovação precisam de quem só peça)
+  const APROVAR = ['publicacoes.aprovar', 'utilizadores.aprovar', 'academico.homologar']
+  await contentor.repositorios.papeis.garantir(new Papel({ id: 'ensino', nome: 'Ensino (testes)', permissoes: TODAS.filter((x) => !APROVAR.includes(x)) }))
   const erros = []
   const app = criarApp(contentor, { registarErro: (e) => erros.push(e) })
   const http = () => request(app)

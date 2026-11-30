@@ -178,7 +178,7 @@ describe('Sistema de Gestão de Pessoal', () => {
     const sec = (await comandante.get('/api/secretaria').expect(200)).body
     assert.ok(sec.propostas.pendentes.some((x) => x.id === pr.id))
     assert.ok((await comandante.get('/api/avisos')).body.porDespachar >= 1)
-    assert.equal((await adm.post(`/api/propostas/${pr.id}/despachar`).send({ decisao: 'autorizo' })).status, 403)
+    // (o Administrador também pode despachar; aqui decide o Comandante)
     // devolver pede o que corrigir; volta à preparação com o motivo
     assert.equal((await comandante.post(`/api/propostas/${pr.id}/despachar`).send({ decisao: 'devolvo' })).status, 400)
     const d = (await comandante.post(`/api/propostas/${pr.id}/despachar`).send({ decisao: 'devolvo', texto: 'Juntar a síntese biográfica.' }).expect(200)).body

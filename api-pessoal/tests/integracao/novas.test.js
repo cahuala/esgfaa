@@ -355,7 +355,7 @@ describe('Expediente, mensagens e contas de utente', () => {
     const visto = (await ana.get(`/api/expediente/${d.id}`)).body.despacho
     assert.deepEqual([visto.estado, visto.decisaoNome, visto.texto, visto.despachadoPor], ['despachado', 'Autorizo', 'Autorizo. Viatura da Logística.', 'Comandante Teste'])
     assert.equal((await cmd.get('/api/avisos')).body.porDespachar, 0)
-    assert.equal((await adm.get('/api/secretaria')).status, 403) // é só do Comandante
+    assert.equal((await adm.get('/api/secretaria')).status, 200) // o Administrador também despacha (decisão da Escola)
   })
 
   it('protecção de dados: aviso, a própria ficha para descarregar e pedidos respondidos pela RPQ', async () => {

@@ -25,7 +25,7 @@ describe('Aprovações do Comandante: distribuição dos docentes e publicação
     amb = await criarAmbiente({ env: { APROVACAO_COMANDANTE: 'sim' } })
     const admin = await amb.entrar()
     await amb.com(admin).post('/api/admin/colecoes/cursos').send({ nome: 'Curso de Estado-Maior' })
-    ensino = amb.com((await amb.criarUtilizador('administrador')).token)
+    ensino = amb.com((await amb.criarUtilizador('ensino')).token)
     comandante = amb.com((await amb.oComandante()).token)
     turma = (await ensino.post('/api/admin/academico/turmas').send({ curso: 'curso-de-estado-maior', anoLetivo: '2026/2027', nome: 'CEM A' })).body
     contas.prof = (await ensino.post('/api/admin/academico/contas').send({ tipo: 'docente', nome: 'Docente Prof Teste', email: 'prof@esgfaa.gov.ao' })).body

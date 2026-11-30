@@ -5,6 +5,7 @@ import { abreviaturaDoPosto, nomeDoPosto } from '../dominio/pessoal/hierarquia.j
 import { HABILITACOES } from '../dominio/pessoal/ficha.js'
 import { exigir } from './sessao.js'
 import { assinar } from './sincronizacao.js'
+import { ASSINANTES } from './assinantes.js'
 
 /*
   Só o Sistema de Pessoal guarda os dados pessoais (decisão da Escola). Os outros sistemas da rede interna guardam
@@ -101,6 +102,10 @@ export class ServicoConsultaFichas {
       select: { id: true, nome: true, nip: true, numeroAgente: true, bi: true, posto: true, ramo: true, tipo: true, vinculo: true, outrosVinculos: true, email: true, fotoId: true, unidade: { select: { nome: true } }, cargo: { select: { nome: true } } },
       orderBy: { nome: 'asc' },
     })
+    // o Comandante: quem ocupa o cargo de Comandante (o das assinaturas, ou o do quadro orgânico pelo nome)
+    const guardado = (await this.bd.definicao.findUnique({ where: { chave: 'assinaturas' } }).catch(() => null))?.valor?.comandante ?? {}
+    const cargoCmd = guardado.cargoId ? await this.bd.cargo.findUnique({ where: { id: guardado.cargoId } }) : (await this.bd.cargo.findMany({ select: { id: true, nome: true } })).find((c) => ASSINANTES.comandante.cargo.test(c.nome))
+    const comandanteId = cargoCmd ? (await this.bd.pessoa.findFirst({ where: { cargoId: cargoCmd.id, ativo: true }, orderBy: [{ dataCargo: 'desc' }, { id: 'asc' }], select: { id: true } }))?.id : null
     const efectivo = ps.filter(efectivoDa).map((p) => {
       const nip = String(p.nip ?? '').trim()
       const bi = String(p.bi ?? '').trim().toUpperCase()
@@ -109,7 +114,7 @@ export class ServicoConsultaFichas {
           : /^[0-9]{5,12}$/.test(nip) ? { entraCom: 'NIP', impressao: hmac(`nip:${nip}`) } : { entraCom: '', impressao: '' }
       return {
         ref: `pessoal-${p.id}`, nome: p.nome, nip: p.nip || p.numeroAgente || '', posto: p.posto ? nomeDoPosto(p.posto, p.ramo) : '',
-        tipo: p.tipo === 'civil' ? 'civil' : 'militar', agregado: p.vinculo === 'agregado', unidade: p.unidade?.nome ?? '', cargo: p.cargo?.nome ?? '', email: p.email ?? '', temFoto: Boolean(p.fotoId), postoAbreviatura: p.posto ? abreviaturaDoPosto(p.posto, p.ramo) : '', ...pelo,
+        tipo: p.tipo === 'civil' ? 'civil' : 'militar', agregado: p.vinculo === 'agregado', comandante: p.id === comandanteId, unidade: p.unidade?.nome ?? '', cargo: p.cargo?.nome ?? '', email: p.email ?? '', temFoto: Boolean(p.fotoId), postoAbreviatura: p.posto ? abreviaturaDoPosto(p.posto, p.ramo) : '', ...pelo,
       }
     })
     await this.auditoria.registar({ email: `sistema:${sistema || 'outro'}`, nome: sistema || 'outro sistema' }, 'consultar_fichas', `lista do efectivo para utilizadores (${efectivo.length})`, { sistema }, ip).catch(() => {})

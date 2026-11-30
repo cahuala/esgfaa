@@ -18,7 +18,8 @@ import { AREAS, MODELOS, areasDe, limparAreas, permissoesDe } from '../dominio/s
 */
 const COMUNS = ['expediente', 'mensagens']
 export const PAPEIS = {
-  administrador: { nome: 'Administrador', permissoes: ['ver', 'supervisionar', 'editar', 'registar', 'emitir', 'propor', 'decidir', 'administrar', ...COMUNS] },
+  // o Administrador pode fazer tudo o que o Comandante faz, também despachar (decisão da Escola, 30/11/2026)
+  administrador: { nome: 'Administrador', permissoes: ['ver', 'supervisionar', 'editar', 'registar', 'emitir', 'propor', 'decidir', 'administrar', 'despachar', ...COMUNS] },
   // supervisionar: ver tudo o que é do Pessoal (utilizadores, auditoria, livro de expediente), sem alterar
   chefe: { nome: 'Chefe de Pessoal e Quadros', permissoes: ['ver', 'supervisionar', 'editar', 'registar', 'emitir', 'propor', 'decidir', ...COMUNS] },
   // despachar: a Secretária digital (os documentos submetidos a despacho do Comandante)

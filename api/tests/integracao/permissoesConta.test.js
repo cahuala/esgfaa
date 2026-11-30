@@ -17,8 +17,8 @@ describe('o Comandante escolhe o que cada conta do painel pode fazer', () => {
     await r.get('/api/admin/biblioteca/obras').expect((x) => assert.equal(x.status, 403))
     const eu = (await r.get('/api/admin/eu').expect(200)).body
     const novas = [...eu.permissoes.filter((p) => !p.startsWith('eventos.')), 'biblioteca.ver', 'biblioteca.gerir']
-    // o Administrador não usa este ecrã (é do Comandante)
-    await admin.put(`/api/admin/utilizadores/${eu.id}/permissoes`).send({ permissoes: novas }).expect(403)
+    // o Administrador também pode (faz tudo o que o Comandante faz)
+    await admin.put(`/api/admin/utilizadores/${eu.id}/permissoes`).send({ permissoes: novas }).expect(200)
     const d = (await amb.com(cmd.token).put(`/api/admin/utilizadores/${eu.id}/permissoes`).send({ permissoes: [...novas, 'nao.existe'] }).expect(200)).body
     assert.ok(d.permissoesEfectivas.includes('biblioteca.gerir'))
     assert.ok(!d.permissoesEfectivas.includes('nao.existe'))

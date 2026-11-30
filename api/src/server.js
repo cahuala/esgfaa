@@ -76,6 +76,12 @@ tarefa('conservacao', () => contentor.servicos.privacidade.aplicarConservacao())
 conservacao.unref()
 lembretes.unref()
 limpeza.unref()
+// a conta do Comandante vinda do Pessoal (entra com o NIP) nos sistemas que não a recebem por envio: no arranque e de 10 em 10 minutos
+if (['site', 'biblioteca', 'ciberseguranca'].includes(config.sistema)) {
+  const comandante = tarefa('comandante', () => contentor.servicos.utilizadores.garantirComandante())
+  setTimeout(comandante, 20_000).unref()
+  setInterval(comandante, 10 * 60_000).unref()
+}
 if (!contentor.correio.real) console.warn('[aviso] SMTP_URL não definido — as notificações ficam só no portal (sem e-mail).')
 
 // desligar com cuidado: termina os pedidos em curso e fecha a base de dados

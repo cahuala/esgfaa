@@ -53,8 +53,8 @@ describe('dar e tirar tarefas a uma conta (ecrã a ecrã): o administrador e o C
   it('o Comandante escolhe ele próprio o que a conta pode fazer (vale logo; o pedido pendente fica sem efeito)', async () => {
     await adm.put(`/api/utilizadores/${conta.id}`).send({ permissoes: { fichas: 'ver', auditoria: 'ver' } }).expect(200)
     const comandante = await entrarComoComandante()
-    // o administrador não usa o ecrã do Comandante
-    await adm.put(`/api/utilizadores/${conta.id}/permissoes`).send({ permissoes: { fichas: 'ver' } }).expect(403)
+    // o administrador também pode (faz tudo o que o Comandante faz — decisão da Escola, 30/11/2026)
+    await adm.put(`/api/utilizadores/${conta.id}/permissoes`).send({ permissoes: { fichas: 'ver' } }).expect(200)
     const r = (await comandante.put(`/api/utilizadores/${conta.id}/permissoes`).send({ permissoes: { fichas: 'ver', ausencias: 'alterar' } }).expect(200)).body
     assert.deepEqual(r.areas, { fichas: 'ver', ausencias: 'alterar' })
     assert.equal((await op.get('/api/eu')).body.areas.ausencias, 'alterar')
