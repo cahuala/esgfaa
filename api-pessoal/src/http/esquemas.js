@@ -21,7 +21,7 @@ export const editarUtilizador = z.object({ nome: txt(150, 3).optional(), email: 
 
 export const pessoa = z.object({
   tipo: z.enum(['militar', 'civil']),
-  vinculo: z.enum(['docente', 'estudante', 'funcionario', 'domiciliar']).default('funcionario'),
+  vinculo: z.enum(['docente', 'estudante', 'funcionario', 'agregado', 'domiciliar']).default('funcionario'),
   militarAlocadoId: idOpc,
   nome: txt(150, 5), nomeGuerra: opc(60),
   nip: identificador, numeroAgente: identificador, bi: z.union([txt(20).regex(/^[A-Z0-9]*$/i, 'O BI só tem letras e números.'), z.null()]).optional(),

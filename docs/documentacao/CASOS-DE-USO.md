@@ -102,6 +102,13 @@ fotografia e os cursos que já fez → escreve o ano lectivo e o curso novo → 
 se faz segunda ficha; quem já não estava na Escola volta como estudante; quem serve cá fica também estudante.
 **Resultado**: a Gestão Escolar recebe-o e mostra-o em Matrículas › «Por matricular» (UC-E2).
 
+### UC-P1B Militar agregado (à espera da nomeação)
+**Actor**: Repartição de Pessoal e Quadros. **Fluxo**: Nova ficha → «Função principal na Escola» = **Agregado (aguarda
+nomeação)** → a ficha completa, como a de qualquer militar. Quando chega a nomeação: na ficha, «Chegou a nomeação:
+passar a efectivo» → data e documento (ordem ou despacho). **Regras**: só militares; enquanto agregado **não conta no
+efectivo** (lista do pessoal, mapas, antiguidade, promoções, efectivo da Biblioteca); vê-se em menu «Agregados» e no
+cartão do Painel. **Resultado**: a nomeação fica na história da ficha e o militar passa a contar no efectivo.
+
 ### UC-P1A Trocar as fotografias de duas pessoas (militares ou civis)
 **Actor**: Repartição de Pessoal e Quadros (quem altera fichas). **Fluxo**: Trocar fotografias → procura uma pessoa
 (militar ou civil) em cada coluna → «Trocar» mostra como fica → «Guardar». **Regras**: fica na auditoria; a fotografia nova segue para

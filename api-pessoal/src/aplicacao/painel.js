@@ -75,6 +75,8 @@ export class ServicoPainel {
     const mulheres = todos.filter((p) => p.genero === 'F')
     const milF = mil.filter((p) => p.genero === 'F')
     const domiciliares = await this.bd.pessoa.count({ where: { ativo: true, vinculo: 'domiciliar' } })
+    // os militares agregados (na Escola, à espera da nomeação): não contam no efectivo
+    const agregados = await this.bd.pessoa.count({ where: { ativo: true, vinculo: 'agregado' } })
     const civ = todos.filter((p) => p.tipo === 'civil')
     const hoje = this.agora()
     const anoAtual = hoje.getUTCFullYear()
@@ -119,7 +121,7 @@ export class ServicoPainel {
         docentes: academicos.filter((p) => vinculosDe(p).includes('docente')).length, estudantes: academicos.filter((p) => vinculosDe(p).includes('estudante')).length, funcionarios: todos.filter((p) => p.vinculo === 'funcionario').length,
         oficiais: mil.filter((p) => p.grupo === 'oficiais').length, sargentos: mil.filter((p) => p.grupo === 'sargentos').length, pracas: mil.filter((p) => p.grupo === 'pracas').length,
         mulheres: mulheres.length, mulheresMilitares: milF.length, mulheresOficiais: milF.filter((p) => p.grupo === 'oficiais').length,
-        domiciliares,
+        domiciliares, agregados,
         elegiveis: todos.filter((p) => p.elegivelPromocao && (p.tipo === 'civil' || p.situacao === 'activo')).length,
         emLicenca: emLicenca.size,
         graduados: mil.filter((p) => p.graduacoes?.length).length,

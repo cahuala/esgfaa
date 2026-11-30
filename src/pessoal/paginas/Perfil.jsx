@@ -164,6 +164,12 @@ export default function Perfil() {
             </Grelha>
             {utilizador.pessoaId === p.id && <div className="mt-3"><OsMeusDados /></div>}
             {p.militarAlocado && <Bloco titulo="Empregada(o) domiciliar de" icone="fa-house-user"><Link to={`/pessoas/${p.militarAlocado.id}`}>{p.militarAlocado.postoNome} {p.militarAlocado.nome}</Link><p className="small text-muted mb-0 mt-1">Não conta como trabalhador civil da Escola.</p></Bloco>}
+            {p.vinculo === 'agregado' && p.ativo && (
+              <Bloco titulo="Agregado — à espera da nomeação" icone="fa-user-clock">
+                <p className="small mb-2">Está na Escola e registado, mas <b>não conta no efectivo</b> (mapas, antiguidade, efectivo da Biblioteca) até chegar a nomeação.</p>
+                {editar && <button type="button" className="btn btn-sm btn-theme" onClick={() => setModal({ nomeacao: true })}><i className="fa fa-file-signature me-1" />Chegou a nomeação: passar a efectivo</button>}
+              </Bloco>
+            )}
             {p.sincronizacao && (
               <Bloco titulo="Conta no Portal Académico" icone="fa-exchange-alt">
                 <Estado estado={p.sincronizacao.estado} texto={{ pendente: 'Por enviar', enviado: 'Enviada', erro: 'Erro no envio' }[p.sincronizacao.estado]} />
@@ -416,6 +422,7 @@ export default function Perfil() {
       )}
 
       {modal?.ficha && <FichaAcessoPortal p={p} aoFechar={fechar} />}
+      {modal?.nomeacao && <Nomeacao p={p} aoFechar={fechar} aoGuardar={() => depois(`${p.nome} passou a efectivo da Escola.`)} />}
       {modal?.licenca && <NovaLicenca pessoa={p} aoFechar={fechar} aoGuardar={() => depois('Licença registada.')} />}
       {modal?.evento && <NovoEvento p={p} aoFechar={fechar} aoGuardar={() => depois('Registado no histórico.')} />}
       {modal?.curso && <FormCurso p={p} curso={modal.curso} aoFechar={fechar} aoGuardar={(m) => depois(m)} />}
@@ -621,5 +628,31 @@ function DocumentosEmitidos({ pessoaId }) {
         </table>
       )}
     </Bloco>
+  )
+}
+
+/*
+  O militar agregado passa a efectivo quando chega a nomeação: a data e o documento (ordem ou despacho) ficam na
+  história da ficha; a partir daí conta no efectivo.
+*/
+function Nomeacao({ p, aoFechar, aoGuardar }) {
+  const [d, setD] = useState({ data: new Date().toISOString().slice(0, 10), documento: '' })
+  const [erro, setErro] = useState('')
+  const [aGravar, setAGravar] = useState(false)
+  async function gravar() {
+    if (!d.data) return setErro('Indique a data da nomeação.')
+    setAGravar(true)
+    try { await api(`/pessoas/${p.id}/nomeacao`, { metodo: 'POST', corpo: { data: d.data, documento: d.documento } }); aoGuardar() } catch (e) { setErro(e.message) } finally { setAGravar(false) }
+  }
+  return (
+    <Modal titulo="Nomeação do militar agregado" aoFechar={aoFechar}
+      rodape={<><button type="button" className="btn btn-white" onClick={aoFechar}>Cancelar</button><button type="button" className="btn btn-theme" disabled={aGravar} onClick={gravar}><i className="fa fa-check me-1" />{aGravar ? 'A gravar…' : 'Passar a efectivo'}</button></>}>
+      {erro && <div className="alert alert-danger py-2">{erro}</div>}
+      <p><b>{p.postoNome} {p.nome}</b> deixa de estar agregado e passa a contar no efectivo da Escola.</p>
+      <div className="row gx-3">
+        <Campo rotulo="Data da nomeação" obrigatorio col="col-md-5"><InputData value={d.data} onChange={(e) => setD({ ...d, data: e.target.value })} /></Campo>
+        <Campo rotulo="Documento" col="col-md-7" ajuda="Ordem ou despacho de nomeação (n.º e data)."><input className="form-control form-control-sm" value={d.documento} maxLength={200} onChange={(e) => setD({ ...d, documento: e.target.value })} placeholder="ex.: Ordem de Serviço n.º 12/2026" /></Campo>
+      </div>
+    </Modal>
   )
 }

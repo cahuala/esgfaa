@@ -663,6 +663,22 @@ export class ServicoPessoas {
   }
 
   /*
+    O militar agregado (está na Escola, registado, à espera da nomeação) passa a efectivo quando a nomeação chega:
+    o vínculo muda e fica na história da ficha a data e o documento (ordem ou despacho) da nomeação.
+  */
+  async nomearAgregado(u, pessoaId, { data, documento = '' }) {
+    exigir(u, 'editar')
+    const p = await this.bd.pessoa.findUnique({ where: { id: pessoaId } })
+    if (!p) throw naoEncontrado('Ficha não encontrada.')
+    if (p.vinculo !== 'agregado') throw invalido('Esta ficha não está agregada.', 'vinculo')
+    await this.editar(u, pessoaId, { vinculo: 'funcionario', outrosVinculos: (p.outrosVinculos ?? []).filter((v) => v !== 'funcionario') }, { silencioso: true })
+    const doc = String(documento ?? '').trim()
+    await this.bd.evento.create({ data: { pessoaId, tipo: 'colocacao', data: new Date(data), descricao: `Nomeado para a Escola (deixa de estar agregado)${doc ? ` — ${doc}` : ''}.`, criadoPor: u.email } })
+    await this.auditoria.registar(u, 'editar_ficha', `${p.nome} (#${p.id}): agregado → efectivo${doc ? ` (${doc})` : ''}`)
+    return this.perfil(u, pessoaId)
+  }
+
+  /*
     Troca as fotografias de duas fichas (quando se puseram trocadas): cada uma fica com a da outra. Vai também
     para o Portal Académico das que lá estão.
   */

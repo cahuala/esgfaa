@@ -391,6 +391,8 @@ export function rotas({ servicos: s, config }) {
   // quem já tem ficha (BI, NIP ou n.º de agente) e o estudante que já fez um curso e entra noutro
   r.get('/pessoas-existente', validar({ query: z.object({ bi: z.string().max(20).optional(), nip: z.string().max(20).optional(), numeroAgente: z.string().max(20).optional() }) }), async (req, res) => res.json({ pessoa: await s.pessoas.existente(u(req), req.dados.query) }))
   r.post('/pessoas/:id/novo-curso', validar({ params: E.pId, body: z.object({ anoLetivo: ANO_LETIVO, curso: z.string().trim().min(1).max(200) }) }), async (req, res) => res.json(await s.pessoas.novoCursoDeEstudante(u(req), req.dados.params.id, req.dados.body)))
+  // o militar agregado passa a efectivo quando chega a nomeação
+  r.post('/pessoas/:id/nomeacao', validar({ params: E.pId, body: z.object({ data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), documento: z.string().trim().max(200).optional() }) }), async (req, res) => res.json(await s.pessoas.nomearAgregado(u(req), req.dados.params.id, req.dados.body)))
   // trocar as fotografias de duas fichas (postas trocadas)
   r.post('/fotos/trocar', validar({ body: z.object({ a: z.number().int().positive(), b: z.number().int().positive() }) }), async (req, res) => res.json(await s.pessoas.trocarFotos(u(req), req.dados.body.a, req.dados.body.b)))
   // anoLetivo: só os docentes (ou estudantes) desse ano lectivo — também os que já saíram ou que hoje têm outro vínculo

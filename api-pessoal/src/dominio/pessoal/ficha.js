@@ -7,7 +7,7 @@ import { problemaPostoExterno } from './forcas.js'
 export const TIPOS = { militar: 'Militar', civil: 'Civil' }
 // a função principal e as outras (sem repetir); a domiciliar não acumula
 export const vinculosDe = (p) => (p.vinculo === 'domiciliar' ? ['domiciliar'] : [...new Set([p.vinculo, ...(p.outrosVinculos ?? [])].filter(Boolean))])
-export const VINCULOS = { docente: 'Docente', estudante: 'Estudante', funcionario: 'Efectivo', domiciliar: 'Empregada(o) domiciliar' }
+export const VINCULOS = { docente: 'Docente', estudante: 'Estudante', funcionario: 'Efectivo', agregado: 'Agregado (aguarda nomeação)', domiciliar: 'Empregada(o) domiciliar' }
 /*
   O efectivo da Escola: os funcionários (militares e civis que lá servem). Os estudantes dos cursos e os docentes
   colaboradores vêm de fora: têm ficha, mas não contam no efectivo, nas promoções, na reserva, no ponto nem nos
@@ -153,6 +153,8 @@ export const BI_ANGOLANO = /^[0-9]{9}[A-Z]{2}[0-9]{3}$/
 // impedir de gravar fichas antigas (BI noutro formato, categorias que já não estão na lista).
 export function problemaNaFicha(p, antes = null, listas = {}) {
   const mudou = (k) => !antes || String(antes[k] ?? '') !== String(p[k] ?? '')
+  // o agregado é um militar que está na Escola à espera da nomeação: não conta como efectivo até lá
+  if (p.vinculo === 'agregado' && p.tipo !== 'militar') return ['vinculo', 'Só os militares ficam agregados (à espera da nomeação).']
   if (p.tipo === 'militar') {
     if (p.vinculo === 'domiciliar') return ['vinculo', 'Empregados domiciliares são pessoal civil.']
     if (!RAMOS[p.ramo]) return ['ramo', 'Indique o ramo (Exército, Força Aérea ou Marinha).']

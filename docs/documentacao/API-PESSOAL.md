@@ -1,6 +1,6 @@
 # Referência da API do Sistema de Gestão de Pessoal (`api-pessoal/`)
 
-> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 218 rotas.
+> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 219 rotas.
 
 Servidor próprio, só na rede interna, com base de dados própria. Respostas em JSON; erros como `{ "erro": "mensagem", "codigo": "..." }`. Validação com zod (`api-pessoal/src/http/esquemas.js`).
 
@@ -8,7 +8,7 @@ Servidor próprio, só na rede interna, com base de dados própria. Respostas em
 
 Só na rede interna. Sessão em cookie HttpOnly; depois de autenticar, `podeNaRota(papel, método, caminho)` decide antes de chegar ao serviço (por área: ver nas leituras, alterar nas escritas), e os serviços voltam a confirmar o que é sensível. Todas as alterações ficam na auditoria.
 
-Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 210 rotas.
+Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 211 rotas.
 
 #### Desafio
 
@@ -112,6 +112,7 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 | `POST` | `/api/pessoas/:id/anos-academicos` | params: pId, body: esquema na rota | `pessoas.marcarAnoAcademico` |  |
 | `DELETE` | `/api/pessoas/:id/anos-academicos/:sub` | params: pIdSub | `pessoas.tirarAnoAcademico` |  |
 | `POST` | `/api/pessoas/:id/novo-curso` | params: pId, body: esquema na rota | `pessoas.novoCursoDeEstudante` |  |
+| `POST` | `/api/pessoas/:id/nomeacao` | params: pId, body: esquema na rota | `pessoas.nomearAgregado` | o militar agregado passa a efectivo quando chega a nomeação |
 | `POST` | `/api/pessoas/:id/ficha-acesso` | params: pId | `sincronizacao.fichaAcesso` | ficha de acesso ao portal (palavra-passe inicial nova, só para imprimir) |
 
 #### Bi
