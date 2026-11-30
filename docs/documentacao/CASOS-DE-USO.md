@@ -102,9 +102,9 @@ fotografia e os cursos que já fez → escreve o ano lectivo e o curso novo → 
 se faz segunda ficha; quem já não estava na Escola volta como estudante; quem serve cá fica também estudante.
 **Resultado**: a Gestão Escolar recebe-o e mostra-o em Matrículas › «Por matricular» (UC-E2).
 
-### UC-P1A Trocar as fotografias de dois militares
-**Actor**: Repartição de Pessoal e Quadros (quem altera fichas). **Fluxo**: Trocar fotografias → procura um militar
-em cada coluna → «Trocar» mostra como fica → «Guardar». **Regras**: fica na auditoria; a fotografia nova segue para
+### UC-P1A Trocar as fotografias de duas pessoas (militares ou civis)
+**Actor**: Repartição de Pessoal e Quadros (quem altera fichas). **Fluxo**: Trocar fotografias → procura uma pessoa
+(militar ou civil) em cada coluna → «Trocar» mostra como fica → «Guardar». **Regras**: fica na auditoria; a fotografia nova segue para
 o Portal Académico de quem lá está.
 
 ### UC-P3 Proposta de promoção, nomeação ou reforma
