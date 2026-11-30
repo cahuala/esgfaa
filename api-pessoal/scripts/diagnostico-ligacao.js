@@ -38,13 +38,18 @@ export async function diagnosticoLigacao(contentor, anoLetivo = '') {
   const ultima = await bd.sincronizacao.findFirst({ where: { ultimaTentativa: { not: null } }, orderBy: { ultimaTentativa: 'desc' }, select: { ultimaTentativa: true } })
   l.push(`  última tentativa de envio: ${ultima?.ultimaTentativa ? new Date(ultima.ultimaTentativa).toISOString().replace('T', ' ').slice(0, 19) : 'nunca'}`)
   // um envio de teste, vazio e assinado (directamente à Gestão Escolar)
-  l.push('', 'ENVIO DE TESTE (vazio, assinado, directamente à Gestão Escolar)')
+  const ciber = config.ciberseguranca?.url
+  l.push('', `ENVIO DE TESTE (vazio, assinado, ${ciber ? 'pela Cibersegurança, como os envios verdadeiros' : 'directamente à Gestão Escolar'})`)
   if (!portal.url || !portal.chave) l.push('  não se pode testar: falta o endereço ou a chave')
   else {
     const corpo = JSON.stringify({ pessoas: [] })
     const data = String(Math.floor(Date.now() / 1000))
     try {
-      const r = await fetch(`${portal.url}/api/integracao/pessoal/contas`, { method: 'POST', body: corpo, signal: AbortSignal.timeout(15_000), headers: { 'Content-Type': 'application/json', 'X-Pessoal-Data': data, 'X-Pessoal-Assinatura': assinar(portal.chave, data, corpo) } })
+      const destino = `${portal.url}/api/integracao/pessoal/contas`
+      const cab = { 'Content-Type': 'application/json', 'X-Pessoal-Data': data, 'X-Pessoal-Assinatura': assinar(portal.chave, data, corpo) }
+      const r = ciber
+        ? await fetch(`${ciber.replace(/\/$/, '')}/api/passagem`, { method: 'POST', body: corpo, signal: AbortSignal.timeout(15_000), headers: { ...cab, 'X-Esg-Destino': destino } })
+        : await fetch(destino, { method: 'POST', body: corpo, signal: AbortSignal.timeout(15_000), headers: cab })
       const j = await r.json().catch(() => ({}))
       l.push(`  resposta ${r.status}: ${r.ok ? 'a Gestão Escolar aceitou (endereço e chave certos)' : j.erro || j.codigo || 'recusado'}`)
       if (r.status === 401) l.push('  → a chave do Pessoal não é a mesma da Gestão Escolar (INTEGRACAO_CHAVE diferente)')

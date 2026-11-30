@@ -59,7 +59,26 @@ export async function carregarRelacoes(contentor, dados, u = QUEM, { pastaFotos 
   if (dados.ramos?.length) linhas.push(...await carregarRamos(contentor, dados.ramos))
   // 5. fotografias
   if (pastaFotos && fs.existsSync(pastaFotos)) linhas.push(...await carregarFotos(contentor, pastaFotos, u))
+  // 6. os docentes e os estudantes que nunca entraram na fila de envio para a Gestão Escolar
+  linhas.push(...await garantirFilaDoPortal(contentor))
   return linhas
+}
+
+/*
+  Os docentes e os estudantes (activos ou não: os antigos ligam-se às contas do arquivo da Gestão Escolar) que nunca
+  entraram na fila de envio para a Gestão Escolar — as cargas de antes de 30/11/2026 acrescentavam a função e o ano
+  lectivo a quem já tinha ficha sem a pôr na fila: na Gestão Escolar faltavam os docentes e os estudantes. Entram
+  como «por enviar» e seguem sozinhos (pela Cibersegurança, se estiver ligada). Corre em todas as actualizações.
+*/
+export async function garantirFilaDoPortal(contentor) {
+  const { bd } = contentor
+  const faltam = await bd.pessoa.findMany({
+    where: { sincronizacao: null, OR: [{ vinculo: { in: ['docente', 'estudante'] } }, { outrosVinculos: { hasSome: ['docente', 'estudante'] } }] },
+    select: { id: true },
+  })
+  if (!faltam.length) return []
+  await bd.sincronizacao.createMany({ data: faltam.map((p) => ({ pessoaId: p.id })), skipDuplicates: true })
+  return ['', `Envio para a Gestão Escolar: ${faltam.length} docente(s) e estudante(s) que nunca tinham sido enviados entraram na fila (seguem sozinhos nos próximos minutos).`]
 }
 
 /*
@@ -212,7 +231,8 @@ export async function carregarAcademicos(contentor, ac, u = QUEM) {
     const r = await bd.anoAcademico.createMany({ data: anos.map((a) => ({ pessoaId: p.id, anoLetivo: a.anoLetivo, papel: a.papel, curso: a.curso ?? '', tipoDocente: a.tipoDocente ?? null, concluido: a.concluido ?? null })), skipDuplicates: true })
     n.anos += r.count
     // um ano novo (de estudante ou de docente): a ficha volta a ir para a Gestão Escolar (matricula-o, ou põe-no no ano)
-    if (r.count) await bd.sincronizacao.updateMany({ where: { pessoaId: p.id }, data: { estado: 'pendente', tentativas: 0, erro: '' } })
+    // o ano novo vai para a Gestão Escolar: também quem ainda não estava na fila de envio (upsert, não só update)
+    if (r.count) await bd.sincronizacao.upsert({ where: { pessoaId: p.id }, create: { pessoaId: p.id }, update: { estado: 'pendente', tentativas: 0, erro: '' } })
   }
   const juntarCursos = async (p, cursos = []) => {
     for (const c of cursos) {
