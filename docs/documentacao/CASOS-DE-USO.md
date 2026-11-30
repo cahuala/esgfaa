@@ -113,7 +113,7 @@ se faz segunda ficha; quem já não estava na Escola volta como estudante; quem 
 nomeação)** → a ficha completa, como a de qualquer militar. Quando chega a nomeação: na ficha, «Chegou a nomeação:
 passar a efectivo» → data e documento (ordem ou despacho). **Regras**: só militares; enquanto agregado aparece em
 **todas as listas, no fim dos militares, sob o título «Agregados»** (pela hierarquia só entre eles; também nos PDF e
-Excel), fica no seu cargo (ou na unidade, se o cargo não estiver na orgânica) com a observação «aguarda nomeação», **sem ocupar o lugar do quadro** (não conta nos cargos ocupados nem alarga as vagas), tem declarações e os outros documentos e é leitor da Biblioteca, mas **não conta nos mapas estatísticos** nem
+Excel), fica no seu cargo (ou na unidade, se o cargo não estiver na orgânica) com a observação «aguarda nomeação», **sem ocupar o lugar do quadro** (não conta nos cargos ocupados nem alarga as vagas), tem declarações e os outros documentos individuais (iguais aos de qualquer militar, sem a palavra «agregado») e é leitor da Biblioteca, mas **não conta nos mapas estatísticos** nem
 nos totais do Painel (tem o seu cartão e o menu «Agregados»). **Resultado**: a nomeação (para o cargo em que já estava) fica na história da ficha e o militar passa a contar no efectivo.
 
 ### UC-P1A Trocar as fotografias de duas pessoas (militares ou civis)

@@ -118,13 +118,14 @@ const MASCULINOS = /^(centro|comando|gabinete|departamento|sector|serviço|núcl
 const daUnidade = (u) => (MASCULINOS.test(u.trim()) ? 'DO' : 'DA')
 
 // «Sr. – 2º SARGENTO – EXE – QP – INF – 100253568 – NOME – SERRALHEIRO DA SECÇÃO …/ESG/EMGFAA.»
+// (o militar agregado sai como qualquer outro: o título «Agregados» só vai nas listas)
 export function linhaPessoa(p, cursoDiscente) {
   const sr = p.genero === 'F' ? 'Srª.' : 'Sr.'
   // o discente: «DISCENTE DO 31º CURSO SUPERIOR DE COMANDO E DIRECÇÃO» (o curso em curso, ou a unidade do curso)
   const curso = cursoDiscente || (p.vinculo === 'estudante' ? (p.cursos ?? []).find((c) => !c.fim)?.nome || p.unidadeNome : '')
   const funcao = curso ? `DISCENTE DO ${curso}` : [p.cargoNome, p.unidadeNome && `${daUnidade(p.unidadeNome)} ${p.unidadeNome}`].filter(Boolean).join(' ')
   // nas guias o posto vai abreviado («1.º SARG.», «TEN.-COR.»)
-  if (militar(p)) return [`${sr} – `, { b: [M(p.postoAbreviatura || p.postoNome), p.ramo, p.fps, p.quadroEspecial, p.nip].filter(Boolean).map(M).join(' – ') }, ' – ', { b: M(p.nome) }, ' – ', { b: `${M(funcao || (p.vinculo === 'agregado' ? 'AGREGADO' : 'EFECTIVO'))}/ESG/EMGFAA.` }]
+  if (militar(p)) return [`${sr} – `, { b: [M(p.postoAbreviatura || p.postoNome), p.ramo, p.fps, p.quadroEspecial, p.nip].filter(Boolean).map(M).join(' – ') }, ' – ', { b: M(p.nome) }, ' – ', { b: `${M(funcao || 'EFECTIVO')}/ESG/EMGFAA.` }]
   return [`${sr} – `, { b: 'CIVIL' }, ' – ', { b: M(p.nome) }, ' – ', { b: `${M(funcao || p.categoriaCivil || 'FUNCIONÁRIO')} DA ESCOLA SUPERIOR DE GUERRA/EMGFAA.` }]
 }
 
@@ -258,7 +259,7 @@ export function declaracaoBanco(d, p, o, quem) {
     ? ['o (a) Senhor(a) ', { b: `${M(p.postoNome)} – ${M(p.nip)} – ${M(p.nome)}` }]
     : ['o (a) Senhor(a) ', { b: M(p.nome) }]
   const efectivo = mil
-    ? [`, é efectivo do ${p.fpsNome || 'Quadro Permanente'} das `, { b: 'FORÇAS ARMADAS ANGOLANAS' }, p.vinculo === 'agregado' ? ', agregado na Escola Superior de Guerra/EMG/FAA (a aguardar nomeação),' : ', em serviço na Escola Superior de Guerra/EMG/FAA,']
+    ? [`, é efectivo do ${p.fpsNome || 'Quadro Permanente'} das `, { b: 'FORÇAS ARMADAS ANGOLANAS' }, ', em serviço na Escola Superior de Guerra/EMG/FAA,']
     : [', é efectivo do Quadro das ', { b: 'FORÇAS ARMADAS ANGOLANAS' }, ', em serviço na Escola Superior de Guerra/EMG/FAA, com a categoria de ', { b: M(p.categoriaCivil || p.carreiraNome || '') }, ',']
   const bpc = b.sigla === 'BPC'
   const iban = { b: M(p.iban || '____________________________') }
