@@ -69,9 +69,17 @@ def main(docs, saida, carga=None):
         c.font = Font(bold=True, color='FFFFFF'); c.fill = PatternFill('solid', fgColor='861D0C'); c.alignment = Alignment(wrap_text=True)
     n = 0
     para_carga = []
+    # o mesmo horário copiado para a pasta de outro ano (a pasta «ARQUIVO 2024-2025» tem cópias exactas dos de
+    # 2025-2026: 31.º CSCD e 1.º CEMC): conta uma só vez, no ano mais recente
+    import hashlib
+    por_conteudo = {}
     for f in sorted(glob.glob(os.path.join(docs, 'ARQUIVO *', 'HORÁRIO MENSAL', '*.xlsx'))):
         if os.path.basename(f).startswith('~$'):
             continue
+        h = hashlib.sha256(open(f, 'rb').read()).hexdigest()
+        if h in por_conteudo: print('repetido (fica o do ano mais recente):', os.path.relpath(por_conteudo[h], docs), '=', os.path.relpath(f, docs))
+        por_conteudo[h] = f if h not in por_conteudo or f > por_conteudo[h] else por_conteudo[h]
+    for f in sorted(por_conteudo.values()):
         ano = re.search(r'ARQUIVO (\d{4})-(\d{4})', f)
         ano = f'{ano.group(1)}/{ano.group(2)}' if ano else ''
         try:
