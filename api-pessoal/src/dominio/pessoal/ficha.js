@@ -13,7 +13,8 @@ export const VINCULOS = { docente: 'Docente', estudante: 'Estudante', funcionari
   colaboradores vêm de fora: têm ficha, mas não contam no efectivo, nas promoções, na reserva, no ponto nem nos
   mapas (como as domiciliares). O funcionário que também é estudante ou docente continua no efectivo.
 */
-export const SO_EFECTIVO = { vinculo: 'funcionario' }
+// as listas do pessoal da Escola: o efectivo e os militares agregados (estes no fim dos militares, numa secção à parte)
+export const SO_EFECTIVO = { vinculo: { in: ['funcionario', 'agregado'] } }
 /*
   Docente efectivo ou colaborador: quem não pertence à Escola (o docente que só é docente) é sempre colaborador;
   o funcionário da Escola que também dá aulas é efectivo. Devolve o tipo certo (ou o que está, se não é docente).

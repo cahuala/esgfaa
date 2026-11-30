@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { exportarExcel, exportarPdf } from '../exportar'
+import { Fragment, useMemo, useState } from 'react'
+import { exportarExcel, exportarPdf, inicioAgregados } from '../exportar'
 import { useSessao } from '../sessao'
 
 const normalizar = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -58,6 +58,8 @@ export default function Tabela({ titulo, ficheiro, subtitulo, colunas: todas, li
   const paginas = Math.max(1, Math.ceil(filtradas.length / tamanho))
   const atual = Math.min(pagina, paginas)
   const visiveis = filtradas.slice((atual - 1) * tamanho, atual * tamanho)
+  // os militares agregados no fim, sob o título «Agregados» (na ordem hierárquica)
+  const ag = !ordem || ordem.chave === 'posto' ? inicioAgregados(filtradas) : -1
   const exportaveis = colunas.filter((c) => c.exportar !== false).map((c) => ({ titulo: c.titulo, valor: (l) => valor(c, l) }))
 
   async function exportar(formato) {
@@ -130,10 +132,13 @@ export default function Tabela({ titulo, ficheiro, subtitulo, colunas: todas, li
             </tr>
           </thead>
           <tbody>
-            {visiveis.map((l) => (
-              <tr key={chave(l)} className={classeLinha?.(l) || undefined} onClick={aoClicar ? () => aoClicar(l) : undefined} tabIndex={aoClicar ? 0 : undefined} onKeyDown={aoClicar ? (e) => { if (e.key === 'Enter') aoClicar(l) } : undefined}>
+            {visiveis.map((l, k) => (
+              <Fragment key={chave(l)}>
+              {(atual - 1) * tamanho + k === ag && <tr className="pes-tabela-grupo"><td colSpan={colunas.length} className="fw-bold small text-uppercase bg-light"><i className="fa fa-user-clock me-2" />Agregados <span className="text-muted fw-normal text-lowercase">(à espera da nomeação)</span></td></tr>}
+              <tr className={classeLinha?.(l) || undefined} onClick={aoClicar ? () => aoClicar(l) : undefined} tabIndex={aoClicar ? 0 : undefined} onKeyDown={aoClicar ? (e) => { if (e.key === 'Enter') aoClicar(l) } : undefined}>
                 {colunas.map((c) => <td key={c.chave} className={c.alinhar ? `text-${c.alinhar}` : ''}>{c.mostrar ? c.mostrar(l) : valor(c, l) ?? '—'}</td>)}
               </tr>
+              </Fragment>
             ))}
             {!visiveis.length && <tr><td colSpan={colunas.length} className="text-center text-muted py-4">{pesquisa ? 'Nada corresponde à pesquisa.' : vazio}</td></tr>}
           </tbody>

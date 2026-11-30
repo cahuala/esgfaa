@@ -12,15 +12,18 @@ describe('Militares agregados (à espera da nomeação)', () => {
   before(async () => {
     amb = await criarAmbiente()
     adm = amb.com(await amb.entrar())
-    ag = (await adm.post('/api/pessoas').send(militar({ nome: 'Tenente Agregado Espera', nip: 'NIPAGR1', vinculo: 'agregado' })).expect(201)).body
+    ag = (await adm.post('/api/pessoas').send(militar({ nome: 'Tenente Agregado Espera', nip: 'NIPAGR1', vinculo: 'agregado', posto: 'coronel' })).expect(201)).body
     await adm.post('/api/pessoas').send(militar({ nome: 'Capitão Efectivo Normal', nip: 'NIPAGR2' })).expect(201)
   })
   after(() => amb.fechar())
 
-  it('regista-se, mas fica fora do efectivo (lista e painel); vê-se pelo filtro e pela pesquisa', async () => {
-    const efectivo = (await adm.get('/api/pessoas').expect(200)).body
-    assert.ok(!efectivo.some((p) => p.id === ag.id))
-    assert.ok(efectivo.some((p) => p.nome === 'Capitão Efectivo Normal'))
+  it('aparece nas listas no fim dos militares (mesmo com posto mais alto), fora dos totais do painel', async () => {
+    const lista = (await adm.get('/api/pessoas').expect(200)).body
+    const militares = lista.filter((p) => p.tipo === 'militar')
+    assert.equal(militares.at(-1).id, ag.id)
+    assert.ok(militares.findIndex((p) => p.nome === 'Capitão Efectivo Normal') < militares.findIndex((p) => p.id === ag.id))
+    const antig = (await adm.get('/api/carreira/antiguidade').expect(200)).body
+    assert.equal(antig.at(-1).id, ag.id)
     assert.deepEqual((await adm.get('/api/pessoas').query({ vinculo: 'agregado' }).expect(200)).body.map((p) => p.id), [ag.id])
     assert.ok((await adm.get('/api/pessoas').query({ q: 'Agregado Espera' }).expect(200)).body.some((p) => p.id === ag.id))
     assert.equal((await adm.get('/api/painel').expect(200)).body.totais.agregados, 1)
@@ -33,7 +36,8 @@ describe('Militares agregados (à espera da nomeação)', () => {
   it('com a nomeação passa a efectivo, com a data e o documento na história', async () => {
     const r = (await adm.post(`/api/pessoas/${ag.id}/nomeacao`).send({ data: '2026-11-20', documento: 'Ordem de Serviço n.º 12/2026' }).expect(200)).body
     assert.equal(r.vinculo, 'funcionario')
-    assert.ok((await adm.get('/api/pessoas').expect(200)).body.some((p) => p.id === ag.id))
+    const militares = (await adm.get('/api/pessoas').expect(200)).body.filter((p) => p.tipo === 'militar')
+    assert.equal(militares[0].id, ag.id) // já efectivo, o coronel passa à frente
     const ev = await amb.contentor.bd.evento.findFirst({ where: { pessoaId: ag.id, tipo: 'colocacao' } })
     assert.match(ev.descricao, /Ordem de Serviço n\.º 12\/2026/)
     await adm.post(`/api/pessoas/${ag.id}/nomeacao`).send({ data: '2026-11-21' }).expect(400)

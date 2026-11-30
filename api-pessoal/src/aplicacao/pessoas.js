@@ -418,7 +418,7 @@ export class ServicoPessoas {
     const posicoes = await posicoesUnidades(this.bd)
     const oficiais = await this.bd.pessoa.findMany({ where: { tipo: 'militar', ativo: true, situacao: { not: 'reforma' }, AND: [SO_EFECTIVO] }, include: { cargo: { select: { funcao: true } }, domiciliares: { where: { ativo: true }, select: { id: true, nome: true, numeroAgente: true, telefone: true, bi: true, dataAdmissao: true, fotoId: true } } } })
     return ordenarPorHierarquia(oficiais.filter(temDireitoDomiciliar).map((m) => ({
-      unidadeId: m.unidadeId, funcao: m.cargo?.funcao, dataAntiguidadePosto: m.dataAntiguidadePosto,
+      unidadeId: m.unidadeId, funcao: m.cargo?.funcao, dataAntiguidadePosto: m.dataAntiguidadePosto, vinculo: m.vinculo,
       id: m.id, nome: m.nome, nip: m.nip, ramo: m.ramo, postoNome: nomeDoPosto(m.posto, m.ramo), grau: comDerivados(m).grau, fotoId: m.fotoId,
       limite: limiteDomiciliares(m.posto), alocados: m.domiciliares.length, livres: Math.max(0, limiteDomiciliares(m.posto) - m.domiciliares.length),
       domiciliares: m.domiciliares.map((x) => ({ ...x, dataAdmissao: x.dataAdmissao?.toISOString().slice(0, 10) ?? null })),
@@ -720,7 +720,7 @@ export class ServicoPessoas {
     return ordenarPorHierarquia(lista.map((p) => {
       const v = tipo === 'militar' ? verificarPromocao({ ...p, historico: p.eventos }, { hoje }) : verificarProgressaoCivil(p, { hoje })
       const f = comDerivados(p, hoje)
-      return { id: p.id, nome: p.nome, fotoId: p.fotoId, nip: p.nip, numeroAgente: p.numeroAgente, ramo: p.ramo, postoNome: f.postoNome, postoAbreviatura: f.postoAbreviatura, categoriaCivil: p.categoriaCivil, unidadeId: p.unidadeId, unidadeNome: f.unidadeNome, cargoId: p.cargoId, cargoNome: f.cargoNome, grau: f.grau, tempoNoPosto: f.tempoNoPosto ?? f.tempoNaCategoria, elegivel: v.elegivel, proposto: v.postoProposto ? nomeDoPosto(v.postoProposto, p.ramo) : v.categoriaProposta, modalidade: v.modalidade ?? null, emProposta: emPropostaAberta.has(p.id), estado: p.estado, faltas: v.condicoes.filter((c) => c.estado === 'falta').map((c) => c.texto), alertas: v.condicoes.filter((c) => c.estado === 'alerta').map((c) => c.texto), confirmar: v.condicoes.filter((c) => c.estado === 'confirmar').map((c) => c.texto), funcao: p.cargo?.funcao, dataAntiguidadePosto: p.dataAntiguidadePosto }
+      return { id: p.id, nome: p.nome, vinculo: p.vinculo, fotoId: p.fotoId, nip: p.nip, numeroAgente: p.numeroAgente, ramo: p.ramo, postoNome: f.postoNome, postoAbreviatura: f.postoAbreviatura, categoriaCivil: p.categoriaCivil, unidadeId: p.unidadeId, unidadeNome: f.unidadeNome, cargoId: p.cargoId, cargoNome: f.cargoNome, grau: f.grau, tempoNoPosto: f.tempoNoPosto ?? f.tempoNaCategoria, elegivel: v.elegivel, proposto: v.postoProposto ? nomeDoPosto(v.postoProposto, p.ramo) : v.categoriaProposta, modalidade: v.modalidade ?? null, emProposta: emPropostaAberta.has(p.id), estado: p.estado, faltas: v.condicoes.filter((c) => c.estado === 'falta').map((c) => c.texto), alertas: v.condicoes.filter((c) => c.estado === 'alerta').map((c) => c.texto), confirmar: v.condicoes.filter((c) => c.estado === 'confirmar').map((c) => c.texto), funcao: p.cargo?.funcao, dataAntiguidadePosto: p.dataAntiguidadePosto }
     }).filter((x) => x.proposto), posicoes)
   }
 
@@ -735,7 +735,7 @@ export class ServicoPessoas {
     for (const p of lista) {
       const rr = reservaEReforma(p, hoje)
       const f = comDerivados(p, hoje)
-      const base = { id: p.id, nome: p.nome, fotoId: p.fotoId, nip: p.nip, ramo: p.ramo, posto: p.posto, postoNome: f.postoNome, postoAbreviatura: f.postoAbreviatura, idade: f.idade, tempoServico: rr?.tempoServico ?? null, dataNascimento: p.dataNascimento ? p.dataNascimento.toISOString().slice(0, 10) : null, situacao: p.situacao, estado: p.estado, unidadeId: p.unidadeId, unidadeNome: f.unidadeNome, cargoNome: f.cargoNome, funcao: p.cargo?.funcao, dataAntiguidadePosto: p.dataAntiguidadePosto }
+      const base = { id: p.id, nome: p.nome, vinculo: p.vinculo, fotoId: p.fotoId, nip: p.nip, ramo: p.ramo, posto: p.posto, postoNome: f.postoNome, postoAbreviatura: f.postoAbreviatura, idade: f.idade, tempoServico: rr?.tempoServico ?? null, dataNascimento: p.dataNascimento ? p.dataNascimento.toISOString().slice(0, 10) : null, situacao: p.situacao, estado: p.estado, unidadeId: p.unidadeId, unidadeNome: f.unidadeNome, cargoNome: f.cargoNome, funcao: p.cargo?.funcao, dataAntiguidadePosto: p.dataAntiguidadePosto }
       // com a data já passada fica marcado «em atraso»: a situação na ficha ainda não foi mudada
       const hojeTxt = hoje.toISOString().slice(0, 10)
       if (p.situacao === 'activo' && rr?.reserva && rr.reserva.data <= limite) r.push({ ...base, passagem: 'reserva', data: rr.reserva.data, artigo: rr.reserva.artigo, idadeLimite: rr.reserva.idadeLimite, motivo: `${rr.reserva.idadeLimite} anos de idade (limite do posto)`, atrasado: rr.reserva.data <= hojeTxt })

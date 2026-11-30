@@ -39,7 +39,8 @@ const camposDe = (p) => ({
   // a função: a escrita na ficha ou, nos efectivos da Escola, o cargo que ocupam na orgânica
   funcaoActual: (p.funcaoActual || p.cargo?.nome || '').slice(0, 120), especialidade: p.especialidade ?? '',
 })
-const efectivoDa = (p) => p.vinculo === 'funcionario' || (p.outrosVinculos ?? []).includes('funcionario')
+// o efectivo e os militares agregados (estão na Escola, à espera da nomeação)
+const efectivoDa = (p) => ['funcionario', 'agregado'].includes(p.vinculo) || (p.outrosVinculos ?? []).includes('funcionario')
 
 export class ServicoConsultaFichas {
   constructor({ bd, auditoria, config, pessoas = null, enviar = fetch, agora = () => new Date() }) {
@@ -90,7 +91,7 @@ export class ServicoConsultaFichas {
   async enviarEfectivo() {
     if (!this.bibliotecaLigada) return { enviado: false, ligada: false }
     const ps = await this.bd.pessoa.findMany({
-      where: { OR: [{ vinculo: 'funcionario' }, { outrosVinculos: { has: 'funcionario' } }] },
+      where: { OR: [{ vinculo: { in: ['funcionario', 'agregado'] } }, { outrosVinculos: { has: 'funcionario' } }] },
       select: { id: true, nome: true, nip: true, numeroAgente: true, posto: true, ramo: true, tipo: true, ativo: true, vinculo: true, outrosVinculos: true, unidade: { select: { nome: true } } },
       orderBy: { id: 'asc' },
     })

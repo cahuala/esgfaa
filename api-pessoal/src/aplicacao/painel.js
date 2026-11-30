@@ -69,7 +69,8 @@ export class ServicoPainel {
     const projecaoPedida = this.pessoas.projecaoReserva(u, { anos: 5 })
     projecaoPedida.catch(() => {})
     // o efectivo da Escola (a lista sem filtro já deixa de fora os estudantes e os docentes colaboradores)
-    const todos = await this.pessoas.listar(u, {})
+    // os agregados (à espera da nomeação) contam à parte, no seu cartão
+    const todos = (await this.pessoas.listar(u, {})).filter((p) => p.vinculo !== 'agregado')
     const academicos = await this.bd.pessoa.findMany({ where: { ativo: true, OR: [{ vinculo: { in: ['docente', 'estudante'] } }, { outrosVinculos: { hasSome: ['docente', 'estudante'] } }] }, select: { id: true, tipo: true, ramo: true, nacionalidade: true, unidadeOrigem: true, situacao: true, genero: true, vinculo: true, outrosVinculos: true } })
     const mil = todos.filter((p) => p.tipo === 'militar')
     const mulheres = todos.filter((p) => p.genero === 'F')

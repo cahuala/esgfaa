@@ -90,7 +90,7 @@ const AGREGADOS_MOD3 = [
 // cada pessoa entra numa só linha: no primeiro agregado em que cabe; senão, na unidade onde está colocada
 function repartir(ctx, agregados = []) {
   const { arvore } = ctx
-  const pessoas = ctx.pessoas.filter((p) => p.vinculo !== 'estudante')
+  const pessoas = ctx.pessoas.filter((p) => !['estudante', 'agregado'].includes(p.vinculo))
   const raiz = ctx.base ? arvore.porId.get(ctx.base) : null
   const unidades = raiz ? arvore.lista.filter((u) => u.paiId === raiz.id) : arvore.lista.filter((u) => u.nivel === 1)
   const ag = agregados.map(([rotulo]) => ({ rotulo, l: [] }))
@@ -214,7 +214,7 @@ const RAMOS_MOD4 = [['EXE', 'Exército'], ['FAN', 'Força Aérea'], ['MGA', 'Mar
 function mod4(ctx, o) {
   const per = periodo(o.mes)
   const nos = grausSimples(true)
-  const mil = ctx.pessoas.filter((p) => militar(p) && p.vinculo !== 'estudante')
+  const mil = ctx.pessoas.filter((p) => militar(p) && !['estudante', 'agregado'].includes(p.vinculo))
   const linhas = []
   const subtotais = []
   for (const [ramo, nome] of RAMOS_MOD4) {
@@ -241,7 +241,7 @@ const NIVEIS = [['Não declarados', (p) => !p.habilitacao], ['Sem instrução', 
 function mod5(ctx, o) {
   const per = periodo(o.mes)
   const nos = grausSimples(generais(ctx))
-  const mil = ctx.pessoas.filter((p) => militar(p) && p.vinculo !== 'estudante')
+  const mil = ctx.pessoas.filter((p) => militar(p) && !['estudante', 'agregado'].includes(p.vinculo))
   const ls = NIVEIS.map(([rotulo, f]) => ({ rotulo: rotulo.toUpperCase(), valores: contar(nos, mil.filter(f)) }))
   return {
     titulo: 'Mapa de controlo estatístico por habilitações literárias do(a) ESG/EMG', subtitulo: per.texto, orientacao: 'landscape', modelo: { numero: 'MOD.5/DPQ' },
@@ -299,7 +299,7 @@ const FAIXAS_IDADE = [['Menos de 20', 0, 19], ['20 - 24', 20, 24], ['25 - 29', 2
 const FAIXAS_TEMPO = [['0 - 3', 0, 3], ['4 - 7', 4, 7], ['8 - 11', 8, 11], ['12 - 15', 12, 15], ['16 - 19', 16, 19], ['20 - 23', 20, 23], ['24 - 27', 24, 27], ['28 - 31', 28, 31], ['32 - 35', 32, 35], ['36 - 39', 36, 39], ['40 e mais', 40, 200]]
 function idadeTempo(ctx, o) {
   const per = periodo(o.mes)
-  const mil = ctx.pessoas.filter((p) => militar(p) && p.vinculo !== 'estudante')
+  const mil = ctx.pessoas.filter((p) => militar(p) && !['estudante', 'agregado'].includes(p.vinculo))
   const quadro = (titulo, primeira, faixas, anos, semData) => {
     const nos = grausIdade(titulo !== 'Por idade')
     const ls = faixas.map(([rotulo, a, b]) => ({ rotulo, valores: contar(nos, mil.filter((p) => { const x = anos(p); return x !== null && x >= a && x <= b })) }))

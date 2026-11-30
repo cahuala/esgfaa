@@ -6,6 +6,23 @@ const nomeFicheiro = (titulo, ext) => `${titulo.normalize('NFD').replace(/[̀-ͯ
 // cada exportação fica registada na auditoria (quem levou que dados)
 const registar = (tabela, formato, linhas) => api('/auditoria/exportacao', { metodo: 'POST', corpo: { tabela: tabela.slice(0, 120), formato, linhas } }).catch(() => {})
 
+/*
+  Os militares agregados (à espera da nomeação) vão em todas as listas, mas no fim, sob o título «Agregados» e pela
+  hierarquia só entre eles. inicioAgregados: onde começam (-1 se não estão todos juntos no fim).
+*/
+export const eAgregado = (l) => l?.vinculo === 'agregado'
+export function inicioAgregados(linhas) {
+  const i = linhas.findIndex(eAgregado)
+  return i > 0 && linhas.slice(i).every(eAgregado) ? i : -1
+}
+// cada secção com agregados e outros passa a duas: a dos outros e a dos «Agregados» (os mapas com totais ficam como estão)
+function separarAgregados(seccoes) {
+  return seccoes.flatMap((s) => {
+    if (s.totais || !s.linhas.some(eAgregado) || s.linhas.every(eAgregado) || s.linhas.some((l) => l?.faixa)) return [s]
+    return [{ ...s, linhas: s.linhas.filter((l) => !eAgregado(l)) }, { ...s, titulo: 'Agregados', linhas: s.linhas.filter(eAgregado) }]
+  })
+}
+
 // colunas: [{ titulo, valor(linha) }] — o valor já em texto/número/data, como deve aparecer no ficheiro
 export async function exportarExcel(titulo, colunas, linhas, { filtro = '' } = {}) {
   const { default: writeXlsxFile } = await import('write-excel-file/browser')
@@ -17,6 +34,8 @@ export async function exportarExcel(titulo, colunas, linhas, { filtro = '' } = {
     if (typeof v === 'boolean') return { value: v ? 'Sim' : 'Não', type: String }
     return { value: String(v), type: String }
   }))
+  const ag = inicioAgregados(linhas)
+  if (ag > 0) corpo.splice(ag, 0, [{ value: 'AGREGADOS', fontWeight: 'bold', backgroundColor: '#e9ecef' }, ...colunas.slice(1).map(() => ({ value: '', backgroundColor: '#e9ecef' }))])
   const largura = colunas.map((c, i) => ({ width: Math.min(50, Math.max(c.titulo.length, ...linhas.slice(0, 200).map((l) => String(colunas[i].valor(l) ?? '').length)) + 2) }))
   const topo = [[{ value: `${titulo} — ${hoje()}`, fontWeight: 'bold', fontSize: 14 }], ...(filtro ? [[{ value: `${linhas.length} registo(s) · ${filtro}`, type: String }]] : []), []]
   await writeXlsxFile([...topo, cab, ...corpo], { columns: largura, sheet: titulo.slice(0, 31).replace(/[\\/?*[\]:]/g, ' '), stickyRowsCount: topo.length + 1 }).toFile(nomeFicheiro(titulo, 'xlsx'))
@@ -48,7 +67,8 @@ function centrado(doc, t, x, y, largura) {
   return doc.text(t, x, y, { align: 'center' }).setFontSize(tam)
 }
 
-export async function documentoPdf(d) {
+export async function documentoPdf(documento) {
+  const d = { ...documento, seccoes: separarAgregados(documento.seccoes) }
   const [{ jsPDF }, { autoTable }] = await Promise.all([import('jspdf'), import('jspdf-autotable')])
   const doc = new jsPDF({ orientation: d.orientacao ?? 'landscape', unit: 'mm', format: 'a4' })
   const w = doc.internal.pageSize.getWidth()
@@ -191,7 +211,8 @@ export async function documentoPdf(d) {
 }
 
 // o mesmo documento em Excel: uma folha, com a secção na primeira coluna (para filtrar e contar)
-export async function documentoExcel(d) {
+export async function documentoExcel(documento) {
+  const d = { ...documento, seccoes: separarAgregados(documento.seccoes) }
   const comSeccao = d.seccoes.length > 1
   const linhas = d.seccoes.flatMap((s) => s.linhas.map((l, i) => ({ s, l, i })))
   const base = d.seccoes[0]?.colunas ?? []

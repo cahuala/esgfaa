@@ -233,7 +233,8 @@ export function verificarLicenca(p, { tipo, inicio, fim }, anteriores = [], hoje
 */
 export function ordenarAntiguidade(lista) {
   const t = (d) => (d ? new Date(d).getTime() : Infinity)
-  return [...lista].sort((a, b) => (POSTOS[b.posto]?.grau || 0) - (POSTOS[a.posto]?.grau || 0)
+  // os militares agregados (à espera da nomeação) no fim, pela mesma ordem entre eles
+  return [...lista].sort((a, b) => (a.vinculo === 'agregado') - (b.vinculo === 'agregado') || (POSTOS[b.posto]?.grau || 0) - (POSTOS[a.posto]?.grau || 0)
     || t(a.dataAntiguidadePosto) - t(b.dataAntiguidadePosto)
     || (b.graduacoes?.length || 0) - (a.graduacoes?.length || 0)
     || t(a.dataIngresso) - t(b.dataIngresso)

@@ -10,7 +10,8 @@ import { CARREIRAS_CIVIS } from './civis.js'
   3. a função do cargo (comando, direcção/chefia, estado-maior, execução);
   4. a antiguidade no posto (a mais antiga primeiro) e, por fim, o nome.
   Os militares em «Missão de serviço» (indicados para um cargo sem nomeação efectiva) ficam no fim dos militares
-  (antes dos civis), seja qual for o posto, e entre eles pela mesma ordem.
+  (antes dos civis), seja qual for o posto, e entre eles pela mesma ordem. Depois deles, os militares agregados (à
+  espera da nomeação), também pela hierarquia só entre eles; as listas mostram-nos sob o título «Agregados».
 */
 const FUNCAO = { comando: 0, direccao_chefia: 1, estado_maior: 2, execucao: 3 }
 
@@ -41,9 +42,9 @@ export function comparadorHierarquico(posicoes) {
   // missaoServico vem dado quando «estado» é outra coisa (ex.: o estado do processo individual)
   const militar = (x) => Boolean(x.posto || x.grau || x.grauEfectivo)
   const emMissao = (x) => Boolean(x.missaoServico ?? x.estado === 'missao_servico')
-  // 0: militares; 1: militares em missão de serviço; 2: civis
+  // 0: militares; 1: militares em missão de serviço; 2: militares agregados; 3: civis
   const chave = (x) => [
-    !militar(x) ? 2 : emMissao(x) ? 1 : 0,
+    !militar(x) ? 3 : x.vinculo === 'agregado' ? 2 : emMissao(x) ? 1 : 0,
     -(x.grauEfectivo ?? x.grau ?? (x.posto ? POSTOS[x.posto]?.grau : null) ?? -1),
     x.posto || x.grau || x.grauEfectivo ? 0 : x.vinculo === 'domiciliar' ? 99 : CARREIRAS_CIVIS[x.carreiraCivil]?.nivel ?? 50,
     posicoes.get(x.unidadeId) ?? 1e6,

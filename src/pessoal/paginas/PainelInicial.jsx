@@ -98,7 +98,7 @@ export default function PainelInicial() {
         <Cartao cor="dark" icone="fa-sitemap" titulo="Cargos ocupados" valor={`${t.lugaresOcupados}/${t.lugares}`} detalhe={`${pct(t.lugaresOcupados, t.lugares)}% do quadro orgânico`} para="/organica" />
         <Cartao cor="pink" icone="fa-venus" titulo="Mulheres" valor={t.mulheres} detalhe={`${t.mulheresMilitares} militares · ${t.mulheresOficiais} oficiais (${pct(t.mulheres, t.total)}%)`} para={lista({ genero: 'F' })} />
         <Cartao cor="lime" icone="fa-house-user" titulo="Empregados domiciliares" valor={t.domiciliares} detalhe="Não contam como civis" para="/domiciliares" />
-        <Cartao cor="gray" icone="fa-user-clock" titulo="Agregados" valor={t.agregados ?? 0} detalhe="À espera da nomeação: não contam no efectivo" para={lista({ vinculo: 'agregado' })} />
+        <Cartao cor="gray" icone="fa-user-clock" titulo="Agregados" valor={t.agregados ?? 0} detalhe="À espera da nomeação: no fim das listas" para={lista({ vinculo: 'agregado' })} />
       </div>
 
       {d.academicos && <Academicos a={d.academicos} />}
