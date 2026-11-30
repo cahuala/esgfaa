@@ -193,7 +193,7 @@ function QuemUsa($porta) {
   if ($urls.Count) { "$quem ($($urls -join ', '))" } else { $quem }
 }
 # valor guardado na configuração de uma instalação anterior
-function Guardado($nome) { if ($Atualizar) { (Select-String -Path (Join-Path $Conf 'pessoal.env') -Pattern "^$nome=(.+)$" -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }
+function Guardado($nome) { if ($Atualizar) { (Select-String -Path (Join-Path $Conf 'pessoal.env') -Pattern "^$nome=(.+)$" -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }
 function EmNumero($x) { $b = ([Net.IPAddress]$x).GetAddressBytes(); [Array]::Reverse($b); [BitConverter]::ToUInt32($b, 0) }
 # alguém está na porta neste IP (ou em todos os IP)?
 function OcupadaEm($porta, $ipx) { [bool](Get-NetTCPConnection -State Listen -LocalPort $porta -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -in @($ipx, '0.0.0.0', '::') }) }
@@ -430,8 +430,8 @@ $FicheiroPortal = Join-Path $Pen 'ligacao-portal.txt'
 # (se a Gestão Escolar estiver instalada neste servidor — C:\ESG-Gestao-Escolar — a ligação é a ela, e o ficheiro do pendrive não conta)
 $PortalLocal = 'C:\ESG-Gestao-Escolar\config\escolar.env'
 if (Test-Path $PortalLocal) {
-  $chaveLocal = (Select-String -Path $PortalLocal -Pattern '^INTEGRACAO_CHAVE=(.+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
-  $portaLocal = (Select-String -Path $PortalLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  $chaveLocal = (Select-String -Path $PortalLocal -Pattern '^INTEGRACAO_CHAVE=(.+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
+  $portaLocal = (Select-String -Path $PortalLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
   if ($chaveLocal) { $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^(PORTAL_API_URL|INTEGRACAO_CHAVE)=' }) + "PORTAL_API_URL=http://127.0.0.1:$(if ($portaLocal) { $portaLocal } else { 3001 })" + "INTEGRACAO_CHAVE=$chaveLocal"; Ok 'ligação à Gestão Escolar instalada neste servidor' }
 } elseif (Test-Path $FicheiroPortal) {
   $novas = @(Get-Content $FicheiroPortal -Encoding UTF8 | Where-Object { $_ -match '^(PORTAL_API_URL|INTEGRACAO_CHAVE)=.+' })
@@ -441,8 +441,8 @@ if (Test-Path $PortalLocal) {
 # (verifica cada pedido e só então o entrega) e o Pessoal só aceita as consultas que trazem o selo dela
 $CiberLocal = 'C:\ESG-Ciberseguranca\config\ciberseguranca.env'
 if (Test-Path $CiberLocal) {
-  $portaCiber = (Select-String -Path $CiberLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
-  $chaveCiber = (Select-String -Path $CiberLocal -Pattern '^CIBERSEGURANCA_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
+  $portaCiber = (Select-String -Path $CiberLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  $chaveCiber = (Select-String -Path $CiberLocal -Pattern '^CIBERSEGURANCA_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
   $portaPessoal = ($linhasEnv | Where-Object { $_ -match '^PORT=(\d+)$' } | Select-Object -First 1) -replace '^PORT=', ''
   if ($portaCiber -and $chaveCiber) {
     $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^CIBERSEGURANCA_(URL|CHAVE)=' }) + "CIBERSEGURANCA_URL=http://127.0.0.1:$portaCiber" + "CIBERSEGURANCA_CHAVE=$chaveCiber"
@@ -460,7 +460,7 @@ if (Test-Path $CiberLocal) {
 # a Biblioteca neste servidor (C:\ESG-Biblioteca): o Pessoal envia-lhe o efectivo da Escola e pergunta-lhe o «nada consta»
 $BibliotecaLocal = 'C:\ESG-Biblioteca\config\biblioteca.env'
 if (Test-Path $BibliotecaLocal) {
-  $portaBib = (Select-String -Path $BibliotecaLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  $portaBib = (Select-String -Path $BibliotecaLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
   if ($portaBib) { $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^BIBLIOTECA_API_URL=' }) + "BIBLIOTECA_API_URL=http://127.0.0.1:$portaBib"; Ok 'ligação à Biblioteca deste servidor (o efectivo da Escola)' }
 }
 [IO.File]::WriteAllLines($EnvFicheiro, [string[]]$linhasEnv, (New-Object Text.UTF8Encoding $false))

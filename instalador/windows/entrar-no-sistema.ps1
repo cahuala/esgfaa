@@ -12,7 +12,7 @@ $Sistemas = @(
   @{ n = 3; nome = 'Sistema de Biblioteca'; pasta = 'C:\ESG-Biblioteca'; env = 'biblioteca.env'; svc = 'ESG-Biblioteca' },
   @{ n = 4; nome = 'Sistema de Cibersegurança'; pasta = 'C:\ESG-Ciberseguranca'; env = 'ciberseguranca.env'; svc = 'ESG-Ciberseguranca' }
 )
-function LerVar($f, $k) { (Select-String -Path $f -Pattern "^$k=(.*)$" -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 }
+function LerVar($f, $k) { (Select-String -Path $f -Pattern "^$k=(.*)$" -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 }
 $ip = (Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1).IPv4Address.IPAddress | Select-Object -First 1
 
 Write-Host ''

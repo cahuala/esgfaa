@@ -225,7 +225,7 @@ if ($Atualizar) {
   Write-Host '    O sistema continua a funcionar enquanto se prepara a versão nova; só pára alguns segundos para trocar.' -ForegroundColor Yellow
   Write-Host '    Antes de trocar faz-se uma cópia da base de dados; se alguma coisa falhar, volta sozinho à versão anterior.' -ForegroundColor Yellow
 }
-function Guardado($nome) { if ($Atualizar) { (Select-String -Path $EnvFicheiro -Pattern "^$nome=(.*)$" -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }
+function Guardado($nome) { if ($Atualizar) { (Select-String -Path $EnvFicheiro -Pattern "^$nome=(.*)$" -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }
 
 Passo 'portas' 'A verificar as portas'
 function Livre($p) { -not (Get-NetTCPConnection -State Listen -LocalPort $p -ErrorAction SilentlyContinue) }
@@ -431,7 +431,7 @@ if (-not $Atualizar) {
   # a chave da ligação ao Sistema de Pessoal: a mesma dos dois lados (se o Pessoal já estiver neste servidor e
   # tiver uma, usa-se essa; senão cria-se e o Pessoal fica ligado abaixo)
   $ChaveIntegracao = $null
-  if (Test-Path $PessoalEnv) { $ChaveIntegracao = (Select-String -Path $PessoalEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 }
+  if (Test-Path $PessoalEnv) { $ChaveIntegracao = (Select-String -Path $PessoalEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 }
   if (-not $ChaveIntegracao) { $ChaveIntegracao = Aleatorio 64 }
   $env_ = @(
     "# $Titulo da ESG — criado pelo instalador em $(Get-Date -Format 'yyyy-MM-dd HH:mm')",
@@ -568,7 +568,7 @@ $Caddyfile = Join-Path $Conf 'Caddyfile'
 # interno passa a incluí-los; assim os outros computadores entram mesmo sem o nome no DNS da Escola
 $PorIp = @()
 if ($Tls -eq 'interno') {
-  $PorIp = @($ip, $(if (Test-Path $PessoalEnv) { (Select-String -Path $PessoalEnv -Pattern '^IP_SISTEMA=(\d+\.\d+\.\d+\.\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } }) | Where-Object { $_ } | Select-Object -Unique)
+  $PorIp = @($ip, $(if (Test-Path $PessoalEnv) { (Select-String -Path $PessoalEnv -Pattern '^IP_SISTEMA=(\d+\.\d+\.\d+\.\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } }) | Where-Object { $_ } | Select-Object -Unique)
 }
 $Enderecos = (@($Endereco) + $PorIp) -join ', '
 $storage = ("$Dados\caddy" -replace '\\', '/')
@@ -663,8 +663,8 @@ $extra
 # a consulta das fichas no Sistema de Pessoal (só o Pessoal guarda os dados pessoais): a Gestão Escolar e a Biblioteca
 # perguntam-lhe o telefone, o nascimento, a habilitação… quando abrem uma ficha ou imprimem uma lista que os pede
 if ($Sistema -in @('escolar', 'biblioteca') -and (Test-Path $PessoalEnv)) {
-  $portaPessoal = (Select-String -Path $PessoalEnv -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
-  $chavePessoal = (Select-String -Path $PessoalEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
+  $portaPessoal = (Select-String -Path $PessoalEnv -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  $chavePessoal = (Select-String -Path $PessoalEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
   if ($portaPessoal -and $chavePessoal) {
     $linhasEnv = @(Get-Content $EnvFicheiro -Encoding UTF8)
     # a Gestão Escolar mantém a sua chave (o Pessoal alinha-se por ela, abaixo); a Biblioteca usa a do Pessoal
@@ -682,7 +682,7 @@ if ($Sistema -in @('escolar', 'biblioteca') -and (Test-Path $PessoalEnv)) {
 $EscolarEnv = 'C:\ESG-Gestao-Escolar\config\escolar.env'
 $BibliotecaEnv = 'C:\ESG-Biblioteca\config\biblioteca.env'
 if ($Sistema -eq 'escolar' -and (Test-Path $BibliotecaEnv)) {
-  $portaBib = (Select-String -Path $BibliotecaEnv -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
+  $portaBib = (Select-String -Path $BibliotecaEnv -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
   if ($portaBib) {
     $linhasEnv = @(Get-Content $EnvFicheiro -Encoding UTF8)
     if ($linhasEnv -notcontains "BIBLIOTECA_API_URL=http://127.0.0.1:$portaBib") {
@@ -695,7 +695,7 @@ if ($Sistema -eq 'escolar' -and (Test-Path $BibliotecaEnv)) {
 if ($Sistema -eq 'biblioteca' -and (Test-Path $EscolarEnv)) {
   # sem o Pessoal neste servidor, a Biblioteca usa a chave da Gestão Escolar (a que ela assina)
   if (-not (Test-Path $PessoalEnv)) {
-    $chaveEscolar = (Select-String -Path $EscolarEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
+    $chaveEscolar = (Select-String -Path $EscolarEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
     $linhasEnv = @(Get-Content $EnvFicheiro -Encoding UTF8)
     if ($chaveEscolar -and $linhasEnv -notcontains "INTEGRACAO_CHAVE=$chaveEscolar") {
       $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^INTEGRACAO_CHAVE=' }) + "INTEGRACAO_CHAVE=$chaveEscolar"
@@ -715,7 +715,7 @@ if ($Sistema -eq 'biblioteca' -and (Test-Path $EscolarEnv)) {
 # que verifica cada pedido e só então o entrega; os sistemas só aceitam o que traz o selo dela (CIBERSEGURANCA_CHAVE)
 $CiberEnv = 'C:\ESG-Ciberseguranca\config\ciberseguranca.env'
 $OutrosEnv = @{ 'ESG-Escolar' = 'C:\ESG-Gestao-Escolar\config\escolar.env'; 'ESG-Site' = 'C:\ESG-Gestao-Site\config\site.env'; 'ESG-Biblioteca' = 'C:\ESG-Biblioteca\config\biblioteca.env'; 'ESG-Pessoal' = $PessoalEnv }
-function LerVar($f, $n) { if (Test-Path $f) { (Select-String -Path $f -Pattern "^$n=(.*)$" -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }
+function LerVar($f, $n) { if (Test-Path $f) { (Select-String -Path $f -Pattern "^$n=(.*)$" -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }
 function PorVar($f, [hashtable]$v) {
   $l = @(Get-Content $f -Encoding UTF8); $mudou = $false
   foreach ($k in $v.Keys) { if ($v[$k]) { $q = "$k=$($v[$k])"; if ($l -notcontains $q) { $l = @($l | Where-Object { $_ -notmatch "^$k=" }) + $q; $mudou = $true } } }
