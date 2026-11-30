@@ -201,7 +201,7 @@ export class ServicoSessao {
 
   async eu(u) {
     const doisFatores = this.doisFatores ? await this.doisFatores.ativo(u.id) : false
-    return { ...publico(u), doisFatores, deveAtivar2fa: Boolean(this.doisFatores?.obrigatorio(u) && !doisFatores), inactividadeMin: this.inactividadeMin }
+    return { ...publico(u), doisFatores, doisFatoresDisponivel: Boolean(this.doisFatores), deveAtivar2fa: Boolean(this.doisFatores?.obrigatorio(u) && !doisFatores), inactividadeMin: this.inactividadeMin }
   }
 
   async mudarSenha(u, { atual, nova }, ip = '', navegador = '') {

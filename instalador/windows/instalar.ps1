@@ -381,6 +381,8 @@ if (-not $Atualizar) {
 # numa actualização de uma instalação antiga (aberta pelo IP), passa a ser pelo nome
 $linhasEnv = @((Get-Content $EnvFicheiro -Encoding UTF8) -replace '^ENDERECO=.*', "ENDERECO=$Dominio" -replace '^CORS_ORIGINS=.*', "CORS_ORIGINS=$Origens" -replace '^PORTA_WEB=.*', "PORTA_WEB=$PortaWeb")
 $linhasEnv = @($linhasEnv -replace '^IP_SISTEMA=.*', "IP_SISTEMA=$IpSistema")
+# sem verificação em dois passos (decisão da Escola, 30/11/2026)
+$linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^DOIS_FATORES=' }) + 'DOIS_FATORES=nao'
 if (-not ($linhasEnv -match '^PORTA_WEB=')) { $linhasEnv += "PORTA_WEB=$PortaWeb" }
 if (-not ($linhasEnv -match '^IP_SISTEMA=')) { $linhasEnv += "IP_SISTEMA=$IpSistema" }
 # as cópias de segurança numa pasta à vista (C:\ESG-Copias-de-Seguranca\<sistema>), com um atalho no ambiente de

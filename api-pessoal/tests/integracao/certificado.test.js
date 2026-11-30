@@ -65,7 +65,18 @@ describe('Pessoal: página do certificado e verificação em dois passos opciona
 
   it('por omissão a verificação em dois passos não é exigida', async () => {
     const adm = amb.com(await amb.entrar())
-    assert.equal((await adm.get('/api/eu').expect(200)).body.deveAtivar2fa, false)
+    const eu = (await adm.get('/api/eu').expect(200)).body
+    assert.equal(eu.deveAtivar2fa, false)
+    // retirada em todos os sistemas: nem a opção aparece na conta
+    assert.equal(eu.doisFatoresDisponivel, false)
+    await adm.get('/api/pessoas').expect(200)
+  })
+
+  it('quem a tinha ligado entra só com a palavra-passe (o código já não se pede)', async () => {
+    const bd = amb.contentor.bd
+    const u = await bd.utilizador.findFirst({ where: { papel: 'administrador' } })
+    await bd.doisFatores.upsert({ where: { utilizadorId: u.id }, create: { utilizadorId: u.id, segredo: 'SEGREDOTESTE', ativo: true }, update: { ativo: true } })
+    const adm = amb.com(await amb.entrar())
     await adm.get('/api/pessoas').expect(200)
   })
 })

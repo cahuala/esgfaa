@@ -35,9 +35,11 @@ robô» → (se o papel o exigir) código da verificação em dois passos → en
 a mensagem de erro não diz se o e-mail existe; na primeira entrada, ou com senha dada por outra pessoa, obriga a
 mudá-la; o painel só abre a partir da rede interna. **Resultado**: sessão em cookie HttpOnly.
 
-### UC-C2 Ligar a verificação em dois passos
-**Actor**: utilizador de um papel que a exige. Ler o QR com uma aplicação de autenticação → confirmar um código →
-guardar os códigos de recuperação. Até ligar, só o perfil funciona. O Administrador pode repô-la.
+### UC-C2 Verificação em dois passos (retirada)
+**Retirada em todos os sistemas** por decisão da Escola (30/11/2026): entra-se só com a palavra-passe, também quem a
+tinha ligado, e a opção não aparece na conta. A função fica no código, desligada: volta só com `DOIS_FATORES=sim` na
+configuração de um sistema (ler o QR com uma aplicação de autenticação → confirmar um código → guardar os códigos de
+recuperação).
 
 ### UC-C3 Fazer, descarregar e restaurar cópias de segurança
 **Actor**: Administrador. **Fluxo**: Cópias de segurança → «Fazer agora» / descarregar / carregar uma cópia de outro

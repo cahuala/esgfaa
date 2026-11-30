@@ -30,7 +30,7 @@ describe('Painel: verificação em dois passos', () => {
   let amb, relogio
   before(async () => {
     relogio = relogioFalso()
-    amb = await criarAmbiente({ relogio, env: { DOIS_FATORES_PAPEIS: 'administrador' } })
+    amb = await criarAmbiente({ relogio, env: { DOIS_FATORES: 'sim', DOIS_FATORES_PAPEIS: 'administrador' } })
   })
   after(() => amb.fechar())
   const passo = () => relogio.avancar(1) // um código novo (intervalo seguinte)

@@ -462,8 +462,8 @@ if (-not $Atualizar) {
 $linhasEnv = @(Get-Content $EnvFicheiro -Encoding UTF8)
 $linhasEnv = @($linhasEnv -replace '^PORTA_WEB=.*', "PORTA_WEB=$PortaWeb" -replace '^PUBLIC_URL=.*', "PUBLIC_URL=$Url" -replace '^PORTAL_URL=.*', "PORTAL_URL=$Url/portal/" -replace '^PAINEL_URL=.*', "PAINEL_URL=$Url/painel/" -replace '^CORS_ORIGINS=.*', "CORS_ORIGINS=$Origens")
 if (-not ($linhasEnv -match '^SISTEMA=')) { $linhasEnv += "SISTEMA=$Sistema" }
-# a Gestão Escolar não usa a verificação em dois passos (decisão da Escola): também nas instalações já feitas
-if ($Sistema -eq 'escolar' -and -not ($linhasEnv -match '^DOIS_FATORES=')) { $linhasEnv += 'DOIS_FATORES=nao' }
+# sem verificação em dois passos em nenhum sistema (decisão da Escola, 30/11/2026): também nas instalações já feitas
+$linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^DOIS_FATORES=' }) + 'DOIS_FATORES=nao'
 if (-not ($linhasEnv -match '^REPLICACAO_CHAVE=.{32,}')) { $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^REPLICACAO_CHAVE=' }) + "REPLICACAO_CHAVE=$(if ($Lig.REPLICACAO_CHAVE) { $Lig.REPLICACAO_CHAVE } else { Aleatorio 64 })" }
 # o endereço do servidor online: o que se indicou (ou veio do pendrive) se ainda não havia
 if ($Lig.REPLICACAO_URL -and -not ($linhasEnv -match '^REPLICACAO_URL=.+')) { $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch '^REPLICACAO_URL=' }) + "REPLICACAO_URL=$($Lig.REPLICACAO_URL)" }

@@ -176,6 +176,8 @@ if (Test-Path $Relacoes) {
 $raiz = "$Dados\caddy\pki\authorities\local\root.crt"
 if (Test-Path $raiz) { New-Item -ItemType Directory -Force "$Destino\certificado" | Out-Null; Copy-Item $raiz "$Destino\certificado\esg-pessoal-raiz.crt" -Force }
 $linhas = @(Get-Content $EnvFicheiro -Encoding UTF8)
+# sem verificação em dois passos (decisão da Escola, 30/11/2026)
+$linhas = @($linhas | Where-Object { $_ -notmatch '^DOIS_FATORES=' }) + 'DOIS_FATORES=nao'
 if (-not ($linhas -match '^CERTIFICADO_RAIZ=')) { $linhas += "CERTIFICADO_RAIZ=$Destino\certificado\esg-pessoal-raiz.crt" }
 if (-not ($linhas -match '^SERVIDOR_IP=')) {
   $ip = if ($Cfg.IP_SISTEMA) { $Cfg.IP_SISTEMA } else { (Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1).IPv4Address.IPAddress | Select-Object -First 1 }

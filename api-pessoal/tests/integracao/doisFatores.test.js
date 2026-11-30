@@ -7,7 +7,7 @@ const HOJE = '2026-10-17T10:00:00Z'
 
 describe('Pessoal: verificação em dois passos', () => {
   let amb
-  before(async () => { amb = await criarAmbiente({ hoje: HOJE, env: { DOIS_FATORES_PAPEIS: 'administrador' } }) })
+  before(async () => { amb = await criarAmbiente({ hoje: HOJE, env: { DOIS_FATORES: 'sim', DOIS_FATORES_PAPEIS: 'administrador' } }) })
   after(() => amb.fechar())
 
   it('exigida ao administrador: sem ela só o perfil; liga-se com o QR e o código; ao entrar pede o código', async () => {

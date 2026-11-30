@@ -24,6 +24,9 @@ const ESQUEMA = z.object({
   DADOS_CHAVE: z.string().default(''),
   // papéis que têm de usar a verificação em dois passos (por omissão nenhum: cada um liga-a se quiser)
   DOIS_FATORES_PAPEIS: z.string().optional(),
+  // nao = sem verificação em dois passos (nem pedida na entrada, nem a opção na conta). Retirada em todos os sistemas
+  // (decisão da Escola, 30/11/2026): só volta com DOIS_FATORES=sim
+  DOIS_FATORES: z.enum(['sim', 'nao']).default('nao'),
   SESSION_TTL: z.string().regex(/^\d+[smhd]$/).default('8h'),
   // minutos sem uso ao fim dos quais a sessão termina
   SESSION_IDLE_MIN: inteiro(30, 5, 480),
@@ -89,6 +92,7 @@ export function criarConfig(env = process.env) {
     ligacoesBd: e.DB_POOL,
     segredoJwt: segredo,
     doisFatoresPapeis: (e.DOIS_FATORES_PAPEIS ?? '').split(',').map((x) => x.trim()).filter(Boolean),
+    doisFatoresDesligado: e.DOIS_FATORES === 'nao',
     // em desenvolvimento e testes, uma chave fixa (os dados de demonstração não são reais)
     chaveDados: e.DADOS_CHAVE || crypto.createHash('sha256').update('pessoal-desenvolvimento-dados').digest('hex'),
     duracaoSessao: e.SESSION_TTL,

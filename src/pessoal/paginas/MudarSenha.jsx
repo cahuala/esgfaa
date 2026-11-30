@@ -40,7 +40,7 @@ function Sessoes() {
 }
 
 export default function MudarSenha({ obrigatoria = false }) {
-  const { mudouSenha, avisar, sair } = useSessao()
+  const { mudouSenha, avisar, sair, utilizador } = useSessao()
   const [d, setD] = useState({ atual: '', nova: '', repetir: '' })
   const [erro, setErro] = useState('')
   const [aGuardar, setAGuardar] = useState(false)
@@ -78,5 +78,5 @@ export default function MudarSenha({ obrigatoria = false }) {
     </form>
   )
   if (obrigatoria) return <div className="container py-5"><Painel titulo="Mudar a palavra-passe" icone="fa-key">{form}</Painel></div>
-  return <><Cabecalho titulo="Segurança da conta" subtitulo="palavra-passe, verificação em dois passos e sessões abertas" migalhas={[['Segurança da conta']]} /><div className="row"><div className="col-xl-5"><Painel titulo="Mudar a palavra-passe" icone="fa-key">{form}</Painel></div><div className="col-xl-7"><DoisFatores /></div></div><Sessoes /></>
+  return <><Cabecalho titulo="Segurança da conta" subtitulo="palavra-passe, verificação em dois passos e sessões abertas" migalhas={[['Segurança da conta']]} /><div className="row"><div className="col-xl-5"><Painel titulo="Mudar a palavra-passe" icone="fa-key">{form}</Painel></div><div className="col-xl-7">{utilizador?.doisFatoresDisponivel !== false && <DoisFatores />}</div></div><Sessoes /></>
 }
