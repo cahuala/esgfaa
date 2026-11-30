@@ -42,6 +42,15 @@ A ORDEM (podem ficar todos no mesmo servidor; cada um tem a sua pasta, a sua bas
    segurança, a comunicação entre os sistemas e as actualizações do site e do Portal. A partir daqui, toda a
    comunicação entre os sistemas deste servidor passa por ela (verifica cada pedido antes de o entregar).
 
+ENTRAR NOS PAINÉIS (o endereço certo e a palavra-passe do administrador)
+   Cada sistema tem o seu painel em /painel/ e a sua porta HTTPS (443, 8443, 9443 ou 10443: o primeiro instalado
+   fica com a 443). As portas 3001, 3003, 3004 e 3005 são internas: não se abrem no navegador. Sem a porta certa
+   e sem /painel/ no fim abre-se outro sistema (por exemplo o site).
+   ESG-GESTAO\ENTRAR-NO-SISTEMA-WINDOWS.bat (no servidor): mostra o endereço do painel de cada sistema instalado
+   (também pelo IP, enquanto o nome não estiver no DNS da Escola), o e-mail do administrador e se os serviços
+   estão a correr; e, se ninguém conseguir entrar, dá uma palavra-passe nova ao administrador (só no ecrã).
+   A seguir, no painel: Administração › Utilizadores › Novo utilizador — por exemplo o papel «Bibliotecário».
+
 PARA ACTUALIZAR MAIS TARDE (uma versão nova no pendrive)
   Gestão Escolar já instalada: ESG-GESTAO\ACTUALIZAR-GESTAO-ESCOLAR-WINDOWS.bat (só actualiza; se não estiver instalada, não faz nada).
   Os mesmos .bat, pela mesma ordem (o Pessoal sempre com ACTUALIZAR-WINDOWS.bat). Cada um vê que já está

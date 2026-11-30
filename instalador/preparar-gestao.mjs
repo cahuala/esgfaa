@@ -6,6 +6,8 @@
     INSTALAR-GESTAO-DO-SITE-WINDOWS.bat  — Sistema de Gestão do Site (notícias, páginas, cursos, eventos, comentários);
     INSTALAR-BIBLIOTECA-WINDOWS.bat      — Sistema de Biblioteca (catálogo, exemplares, empréstimos; os livros leem-se no portal).
     INSTALAR-CIBERSEGURANCA-WINDOWS.bat  — Sistema de Cibersegurança (vigia todos os sistemas, a comunicação e as actualizações).
+    ENTRAR-NO-SISTEMA-WINDOWS.bat        — o endereço certo do painel de cada sistema e, se preciso, uma palavra-passe nova
+                                           para o administrador (quando ninguém consegue entrar).
   Cada um troca os dados com o servidor online (o site público e o Portal dos estudantes e docentes, noutro servidor).
 
     node instalador/preparar-gestao.mjs [--destino <pasta ou pendrive>] [--ligacao-online <ligacao-online.txt>]
@@ -71,7 +73,7 @@ function api(sis) {
   fs.cpSync(path.join(origem, 'prisma'), path.join(destino, 'prisma'), { recursive: true })
   fs.mkdirSync(path.join(destino, 'scripts'), { recursive: true })
   // só o que corre na Escola: migrações, conteúdos iniciais do site, troca de chave; nada de demonstração
-  for (const f of ['migrar.js', 'semear.js', 'carregador-dados.js', 'nomes.js', 'trocar-chave.js', 'carregar-inicial.js']) fs.copyFileSync(path.join(origem, 'scripts', f), path.join(destino, 'scripts', f))
+  for (const f of ['migrar.js', 'semear.js', 'carregador-dados.js', 'nomes.js', 'trocar-chave.js', 'carregar-inicial.js', 'repor-administrador.js']) fs.copyFileSync(path.join(origem, 'scripts', f), path.join(destino, 'scripts', f))
   // os conteúdos actuais do site (entram na base no 1.º arranque) e o package.json da raiz (módulos ES)
   fs.copyFileSync(path.join(RAIZ, 'package.json'), path.join(sis, 'package.json'))
   fs.mkdirSync(path.join(sis, 'src'), { recursive: true })
@@ -117,8 +119,8 @@ async function main() {
 
   passo('A copiar o instalador…')
   fs.mkdirSync(path.join(DESTINO, 'windows'), { recursive: true })
-  for (const f of ['instalar-gestao.ps1', 'diagnostico-gestao.ps1']) fs.copyFileSync(path.join(AQUI, 'windows', f), path.join(DESTINO, 'windows', f))
-  for (const f of ['INSTALAR-GESTAO-ESCOLAR-WINDOWS.bat', 'INSTALAR-GESTAO-DO-SITE-WINDOWS.bat', 'INSTALAR-BIBLIOTECA-WINDOWS.bat', 'INSTALAR-CIBERSEGURANCA-WINDOWS.bat', 'DIAGNOSTICAR-E-LIMPAR-GESTAO-ESCOLAR.bat', 'ACTUALIZAR-GESTAO-ESCOLAR-WINDOWS.bat']) fs.copyFileSync(path.join(AQUI, f), path.join(DESTINO, f))
+  for (const f of ['instalar-gestao.ps1', 'diagnostico-gestao.ps1', 'entrar-no-sistema.ps1']) fs.copyFileSync(path.join(AQUI, 'windows', f), path.join(DESTINO, 'windows', f))
+  for (const f of ['INSTALAR-GESTAO-ESCOLAR-WINDOWS.bat', 'INSTALAR-GESTAO-DO-SITE-WINDOWS.bat', 'INSTALAR-BIBLIOTECA-WINDOWS.bat', 'INSTALAR-CIBERSEGURANCA-WINDOWS.bat', 'DIAGNOSTICAR-E-LIMPAR-GESTAO-ESCOLAR.bat', 'ACTUALIZAR-GESTAO-ESCOLAR-WINDOWS.bat', 'ENTRAR-NO-SISTEMA-WINDOWS.bat']) fs.copyFileSync(path.join(AQUI, f), path.join(DESTINO, f))
   fs.copyFileSync(path.join(AQUI, 'LEIA-ME-GESTAO.txt'), path.join(DESTINO, 'LEIA-ME.txt'))
   fs.copyFileSync(path.join(AQUI, 'LEIA-PRIMEIRO-ORDEM.txt'), path.join(DESTINO, 'LEIA-PRIMEIRO-ORDEM.txt'))
   // a ligação ao servidor online (endereço e chaves partilhadas), se se deu
