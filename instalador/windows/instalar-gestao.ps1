@@ -741,10 +741,18 @@ if ($Sistema -eq 'ciberseguranca') {
   [void](PorVar $EnvFicheiro @{ CIBERSEGURANCA_CHAVE = $chaveCiber; CIBERSEGURANCA_DESTINOS = ($destinos -join ','); INTEGRACAO_CHAVE = $chaveInt; REPLICACAO_CHAVE = $chaveRep })
   Ok "passagem da Cibersegurança: $($destinos.Count) destino(s) autorizado(s)"
   # os outros sistemas só passam a enviar por aqui DEPOIS de a Cibersegurança responder (mais abaixo)
+} elseif ($Sistema -ne 'ciberseguranca' -and -not (& { $p = LerVar $CiberEnv 'PORT'; $p -and (& { try { (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$p/api/saude" -TimeoutSec 5).Content -match '"ok":true' } catch { $false } }) })) {
+  # a Cibersegurança não está a funcionar (não instalada, ou uma instalação dela que falhou): fala-se directamente
+  $l = @(Get-Content $EnvFicheiro -Encoding UTF8)
+  if ($l -match '^CIBERSEGURANCA_(URL|CHAVE)=.') {
+    [IO.File]::WriteAllLines($EnvFicheiro, [string[]]@($l | Where-Object { $_ -notmatch '^CIBERSEGURANCA_(URL|CHAVE)=' }), (New-Object Text.UTF8Encoding $false))
+    Ok 'a Cibersegurança não responde: este sistema volta a falar directamente com os outros'
+  }
 } elseif (Test-Path $CiberEnv) {
   # a Cibersegurança já está neste servidor: este sistema envia por ela, exige o selo e fica nos destinos dela
   $portaCiber = LerVar $CiberEnv 'PORT'; $chaveCiber = LerVar $CiberEnv 'CIBERSEGURANCA_CHAVE'
-  if ($portaCiber -and $chaveCiber) {
+  # só se ela estiver a funcionar: ligar a uma Cibersegurança parada deixaria os sistemas sem se falarem
+  if ($portaCiber -and $chaveCiber -and (& { try { (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$portaCiber/api/saude" -TimeoutSec 5).Content -match '"ok":true' } catch { $false } })) {
     [void](PorVar $EnvFicheiro @{ CIBERSEGURANCA_URL = "http://127.0.0.1:$portaCiber"; CIBERSEGURANCA_CHAVE = $chaveCiber })
     $d = @((LerVar $CiberEnv 'CIBERSEGURANCA_DESTINOS') -split ',' | Where-Object { $_ }) + "http://127.0.0.1:$PortaApi"
     $rep = LerVar $EnvFicheiro 'REPLICACAO_URL'; if ($rep) { $d += $rep.TrimEnd('/') }

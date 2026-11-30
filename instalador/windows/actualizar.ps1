@@ -198,11 +198,19 @@ if (Test-Path $PortalLocal) {
 # a Cibersegurança neste servidor (C:\ESG-Ciberseguranca): toda a comunicação com os outros sistemas passa por ela
 # (verifica cada pedido e só então o entrega) e o Pessoal só aceita as consultas que trazem o selo dela
 $CiberLocal = 'C:\ESG-Ciberseguranca\config\ciberseguranca.env'
+# sem a Cibersegurança a funcionar (não instalada, ou uma instalação dela que falhou), o Pessoal fala directamente
+$portaC = if (Test-Path $CiberLocal) { (Select-String -Path $CiberLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1 } else { $null }
+$ciberResponde = $portaC -and (& { try { (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$portaC/api/saude" -TimeoutSec 5).Content -match '"ok":true' } catch { $false } })
+if (-not $ciberResponde -and ($linhas -match '^CIBERSEGURANCA_(URL|CHAVE)=.')) {
+  $linhas = @($linhas | Where-Object { $_ -notmatch '^CIBERSEGURANCA_(URL|CHAVE)=' })
+  Ok 'a Cibersegurança não responde: o Pessoal volta a falar directamente com os outros sistemas'
+}
 if (Test-Path $CiberLocal) {
   $portaCiber = (Select-String -Path $CiberLocal -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
   $chaveCiber = (Select-String -Path $CiberLocal -Pattern '^CIBERSEGURANCA_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
   $portaPessoal = ($linhas | Where-Object { $_ -match '^PORT=(\d+)$' } | Select-Object -First 1) -replace '^PORT=', ''
-  if ($portaCiber -and $chaveCiber) {
+  # só se ela estiver a funcionar: ligar a uma Cibersegurança parada deixaria os sistemas sem se falarem
+  if ($portaCiber -and $chaveCiber -and (& { try { (Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$portaCiber/api/saude" -TimeoutSec 5).Content -match '"ok":true' } catch { $false } })) {
     $linhas = @($linhas | Where-Object { $_ -notmatch '^CIBERSEGURANCA_(URL|CHAVE)=' }) + "CIBERSEGURANCA_URL=http://127.0.0.1:$portaCiber" + "CIBERSEGURANCA_CHAVE=$chaveCiber"
     # o Pessoal fica nos destinos autorizados da Cibersegurança (reinicia-se só ela, e só se mudou)
     $lc = @(Get-Content $CiberLocal -Encoding UTF8)

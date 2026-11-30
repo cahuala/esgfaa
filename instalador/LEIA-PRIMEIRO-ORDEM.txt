@@ -51,6 +51,12 @@ ENTRAR NOS PAINÉIS (o endereço certo e a palavra-passe do administrador)
    estão a correr; e, se ninguém conseguir entrar, dá uma palavra-passe nova ao administrador (só no ecrã).
    A seguir, no painel: Administração › Utilizadores › Novo utilizador — por exemplo o papel «Bibliotecário».
 
+SE OS SISTEMAS DEIXAREM DE SE FALAR (a Gestão Escolar ou a Biblioteca não lêem as fichas do Pessoal)
+   Quase sempre: estão ligados à Cibersegurança e ela não está a funcionar. No servidor:
+   ESG-GESTAO\RELIGAR-SISTEMAS-SEM-CIBERSEGURANCA-WINDOWS.bat — se ela não responder, volta a ligar os sistemas
+   directamente (como antes) e reinicia-os; não mexe em dados. O ACTUALIZAR e os INSTALAR também o fazem sozinhos.
+   Quando a Cibersegurança ficar bem instalada, ela volta a ligá-los.
+
 OS OUTROS COMPUTADORES DA REDE (todos os sistemas, como o Pessoal)
    Cada sistema instalado neste servidor entrega o seu certificado e o seu endereço à página do Pessoal.
    Em cada computador, uma única vez: abrir http://<IP do servidor>:8085/certificado › «Preparar este
