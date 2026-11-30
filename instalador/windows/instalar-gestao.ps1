@@ -96,7 +96,7 @@ function Causas {
     'sistema' { '- Este instalador é para Windows 10/11 ou Windows Server 2016+ de 64 bits.' }
     'pendrive' { '- A cópia no pendrive está incompleta ou estragada (um ficheiro não confere com o MANIFESTO.txt).'; '- Volte a copiar a pasta ESG-GESTAO para o pendrive e repita.' }
     'espaco' { '- Falta espaço no disco C:. São precisos pelo menos 5 GB livres (os vídeos e os materiais das aulas ocupam espaço).' }
-    'portas' { "- Outro programa está a usar uma porta de que o sistema precisa ($PortaBd, $PortaApi; para o HTTPS usa-se a 443 ou, se estiver ocupada, a 8443, 9443 ou 10443)."; '- O instalador não pára nenhum serviço do servidor. Veja quem usa as portas com:  netstat -ano | findstr LISTENING' }
+    'portas' { "- Outro programa está a usar uma porta de que o sistema precisa ($PortaBd, $PortaApi; para o HTTPS usa-se a 443 ou, se estiver ocupada, a 8443, 9443, 10443, 11443, 12443 ou 13443)."; '- O instalador não pára nenhum serviço do servidor. Veja quem usa as portas com:  netstat -ano | findstr LISTENING' }
     'programas' { "- O Windows não deixou correr um dos programas do sistema (Node.js, PostgreSQL ou Caddy): quase sempre o antivírus (Windows Defender) ou uma política de segurança do servidor."; "- Peça ao responsável de informática para permitir a pasta $Destino no antivírus (no Windows Defender, numa janela do PowerShell como administrador: Add-MpPreference -ExclusionPath '$Destino') e volte a correr o mesmo .bat."; '- O diagnóstico (permissões, assinatura, o que o Defender detectou) está nas últimas linhas abaixo.' }
     'copiar' { "- Não foi possível descompactar os componentes. O antivírus pode ter bloqueado (permita a pasta $Destino) ou o pendrive está estragado." }
     'bd' { "- O PostgreSQL não arrancou. Veja o registo em $Dados\bd\log e no Visualizador de Eventos (Aplicação, origem PostgreSQL)."; '- Causas comuns: antivírus a bloquear postgres.exe, porta ocupada, o Visual C++ Redistributable não instalou.' }
@@ -231,18 +231,18 @@ Passo 'portas' 'A verificar as portas'
 function Livre($p) { -not (Get-NetTCPConnection -State Listen -LocalPort $p -ErrorAction SilentlyContinue) }
 function QuemUsa($p) { (@(Get-NetTCPConnection -State Listen -LocalPort $p -ErrorAction SilentlyContinue | ForEach-Object { (Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }) | Select-Object -Unique) -join ', ' }
 # o HTTPS fica na 443; se estiver ocupada (p. ex. pela VPN ou pelo Sistema de Pessoal), na primeira livre de
-# 8443, 9443, 10443. Nenhum serviço do servidor é desligado.
+# 8443, 9443, 10443, 11443, 12443, 13443 (um servidor com vários sistemas). Nenhum serviço do servidor é desligado.
 $PortaWeb = $null
 # numa actualização, as portas são as deste sistema (estão ocupadas por ele próprio, que está a funcionar): ficam
 $PortaGuardada = Guardado 'PORTA_WEB'
 if ($Atualizar -and $PortaGuardada) { $PortaWeb = [int]$PortaGuardada; Write-Host "    HTTPS na porta $PortaWeb (a deste sistema; fica)" }
 else {
-  foreach ($c in @(@($PortaGuardada) + 443, 8443, 9443, 10443 | Where-Object { $_ } | Select-Object -Unique)) {
+  foreach ($c in @(@($PortaGuardada) + 443, 8443, 9443, 10443, 11443, 12443, 13443 | Where-Object { $_ } | Select-Object -Unique)) {
     if (Livre $c) { $PortaWeb = [int]$c; break }
     Write-Host "    a porta $c está ocupada por: $(QuemUsa $c) — fica como está" -ForegroundColor Yellow
   }
 }
-if (-not $PortaWeb) { Falha 'As portas 443, 8443, 9443 e 10443 estão todas ocupadas: não há porta para o HTTPS.' }
+if (-not $PortaWeb) { Falha 'As portas 443, 8443, 9443, 10443, 11443, 12443 e 13443 estão todas ocupadas: não há porta para o HTTPS.' }
 $PortaHttp = if (Livre 80) { 80 } else { $null }
 if (-not $PortaHttp) { Write-Host "    a porta 80 está ocupada por: $(QuemUsa 80) — fica como está (escreve-se o endereço completo, https://…)" -ForegroundColor Yellow }
 if (-not $Atualizar) { foreach ($p in $PortaApi, $PortaBd) { if (-not (Livre $p)) { Falha "A porta $p já está ocupada por: $(QuemUsa $p)" } } }
@@ -564,6 +564,13 @@ try {
 
 Passo 'servicos' 'A ligar os serviços (sistema, HTTPS, cópias de segurança diárias e troca com o servidor online)'
 $Caddyfile = Join-Path $Conf 'Caddyfile'
+# o painel abre-se também pelo IP do servidor (e pelo do Sistema de Pessoal, se tiver um próprio): o certificado
+# interno passa a incluí-los; assim os outros computadores entram mesmo sem o nome no DNS da Escola
+$PorIp = @()
+if ($Tls -eq 'interno') {
+  $PorIp = @($ip, $(if (Test-Path $PessoalEnv) { (Select-String -Path $PessoalEnv -Pattern '^IP_SISTEMA=(\d+\.\d+\.\d+\.\d+)$' -ErrorAction SilentlyContinue).Matches | ForEach-Object { $_.Groups[1].Value } }) | Where-Object { $_ } | Select-Object -Unique)
+}
+$Enderecos = (@($Endereco) + $PorIp) -join ', '
 $storage = ("$Dados\caddy" -replace '\\', '/')
 $App = ("$Destino\sistema\app" -replace '\\', '/')
 $global_ = if ($Tls -eq 'interno') { "`tskip_install_trust" } else { '' }
@@ -578,7 +585,7 @@ $global_
 	https_port $PortaWeb
 	auto_https disable_redirects
 }
-$Endereco {
+$Enderecos {
 $tlsLinha
 	encode zstd gzip
 	header {
@@ -811,6 +818,14 @@ if ($Tls -eq 'interno') {
     Copy-Item $raiz (Join-Path $Reg "esg-$Sistema-raiz.crt") -Force -ErrorAction SilentlyContinue
     Import-Certificate -FilePath $raiz -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
     Ok 'certificado HTTPS criado e instalado neste computador'
+    # a página do certificado do Sistema de Pessoal (http://IP:8085/certificado) passa a preparar também este sistema
+    # nos outros computadores: o certificado, o nome (ficheiro hosts) e o ícone no ambiente de trabalho
+    $CertPessoal = 'C:\ESG-Pessoal\certificado'
+    if (Test-Path $CertPessoal) {
+      Copy-Item $raiz (Join-Path $CertPessoal "esg-$Sistema-raiz.crt") -Force
+      [IO.File]::WriteAllLines((Join-Path $CertPessoal "esg-$Sistema.txt"), [string[]]@($Titulo, $Endereco, "$Url/painel/"), (New-Object Text.UTF8Encoding $false))
+      Ok "certificado e endereço entregues à página «Preparar este computador» do Pessoal"
+    }
   }
 }
 

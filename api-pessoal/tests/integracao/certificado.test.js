@@ -32,6 +32,23 @@ describe('Pessoal: página do certificado e verificação em dois passos opciona
     assert.match(bat, /start "" "https:\/\/esg\.emfaa\.gov\.ao:8443"/)
   })
 
+  it('os outros sistemas do servidor (Biblioteca…) entram no mesmo «Preparar este computador»', async () => {
+    fs.writeFileSync(path.join(pasta, 'esg-biblioteca-raiz.crt'), PEM.replace('Teste', 'Bibli'))
+    fs.writeFileSync(path.join(pasta, 'esg-biblioteca.txt'), 'Sistema de Biblioteca\nbiblioteca.esg.emfaa.gov.ao\nhttps://biblioteca.esg.emfaa.gov.ao:10443/painel/\n')
+    // um ficheiro estragado (endereço com caracteres perigosos) não entra
+    fs.writeFileSync(path.join(pasta, 'esg-site-raiz.crt'), PEM)
+    fs.writeFileSync(path.join(pasta, 'esg-site.txt'), 'Sistema & coisa\nx" & del\nhttps://x/painel/\n')
+    const p = await amb.http().get('/certificado').expect(200)
+    assert.match(p.text, /Sistema de Biblioteca: <b>https:\/\/biblioteca\.esg\.emfaa\.gov\.ao:10443\/painel\/<\/b>/)
+    const b = await amb.http().get('/certificado/preparar-computador.bat').expect(200)
+    const bat = b.text ?? b.body.toString()
+    assert.match(bat, /echo MIIBozCCAUmgAwIBAgIQBibli/)
+    assert.match(bat, /echo 10\.1\.2\.3 biblioteca\.esg\.emfaa\.gov\.ao # esg-biblioteca/)
+    assert.match(bat, /URL=https:\/\/biblioteca\.esg\.emfaa\.gov\.ao:10443\/painel\//)
+    assert.doesNotMatch(bat, /del\r\n|x" & del/)
+    for (const f of ['esg-biblioteca-raiz.crt', 'esg-biblioteca.txt', 'esg-site-raiz.crt', 'esg-site.txt']) fs.rmSync(path.join(pasta, f))
+  })
+
   it('sem certificado: a página diz que não há, os ficheiros dão 404', async () => {
     fs.rmSync(crt)
     assert.match((await amb.http().get('/certificado').expect(200)).text, /não tem certificado/)
