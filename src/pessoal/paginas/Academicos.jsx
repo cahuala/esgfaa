@@ -369,6 +369,50 @@ function EscolherEfectivo({ aoGuardar }) {
   )
 }
 
+/*
+  O estudante que já está registado no Pessoal (fez outro curso na Escola, ou serve cá): mostra a ficha e os cursos
+  que já fez e junta-a ao ano lectivo novo, com o curso. Segue para a Gestão Escolar, que o mostra em «Por
+  matricular» (a matrícula na turma é da Repartição).
+*/
+function JaRegistado({ p, ano, aoVoltar, aoFechar, aoGuardar }) {
+  const [a, setA] = useState(ano)
+  const [erro, setErro] = useState('')
+  const [aGravar, setAGravar] = useState(false)
+  const jaNoAno = p.anos.some((x) => x.papel === 'estudante' && x.anoLetivo === a.anoLetivo && x.curso === a.curso.trim())
+  async function juntar() {
+    if (!/^\d{4}\/\d{4}$/.test(a.anoLetivo)) return setErro('Escreva o ano lectivo (ex.: 2026/2027).')
+    if (!a.curso.trim()) return setErro('Escreva o curso que vai frequentar.')
+    setErro('')
+    setAGravar(true)
+    try { aoGuardar(await api(`/pessoas/${p.id}/novo-curso`, { metodo: 'POST', corpo: { anoLetivo: a.anoLetivo, curso: a.curso.trim() } })) } catch (x) { setErro(x.message) } finally { setAGravar(false) }
+  }
+  const situacao = !p.ativo ? 'Já não está na Escola: volta como estudante.' : p.vinculos.includes('estudante') ? 'É estudante da Escola.' : 'Serve na Escola: fica também estudante, sem perder o que é.'
+  return (
+    <Modal titulo="Já está registado no Pessoal" aoFechar={aoFechar}
+      rodape={<><button type="button" className="btn btn-white" onClick={aoVoltar}>Não é esta pessoa</button><button type="button" className="btn btn-theme" disabled={aGravar || jaNoAno} onClick={juntar}><i className="fa fa-user-check me-1" />{aGravar ? 'A juntar…' : `Juntar ao ano lectivo ${a.anoLetivo}`}</button></>}>
+      {erro && <div className="alert alert-danger py-2">{erro}</div>}
+      <div className="d-flex align-items-center gap-3 p-2 mb-3 border rounded">
+        <Foto pessoaId={p.id} fotoId={p.fotoId} nome={p.nome} tamanho={64} />
+        <div className="flex-grow-1">
+          <strong>{p.postoNome ? `${p.postoNome} ` : ''}{p.nome}</strong>
+          <div className="small text-muted">{[p.nip ? `NIP ${p.nip}` : p.numeroAgente && `N.º ${p.numeroAgente}`, p.unidadeNome].filter(Boolean).join(' · ')}</div>
+          <div className="small">{situacao}</div>
+        </div>
+      </div>
+      <h6 className="mb-2"><i className="fa fa-graduation-cap me-2" />Na Escola</h6>
+      {p.anos.length ? (
+        <table className="table table-sm mb-3"><thead><tr><th>Ano lectivo</th><th>Como</th><th>Curso / cadeira</th><th>Concluiu</th></tr></thead>
+          <tbody>{p.anos.map((x, i) => <tr key={i}><td>{x.anoLetivo}</td><td>{x.papel === 'estudante' ? 'Estudante' : 'Docente'}</td><td>{x.curso || '—'}</td><td>{x.concluido === true ? 'Sim' : x.concluido === false ? 'Não' : '—'}</td></tr>)}</tbody>
+        </table>
+      ) : <p className="small text-muted">Ainda sem anos lectivos na ficha.</p>}
+      <h6 className="mb-2"><i className="fa fa-plus-circle me-2" />O curso novo</h6>
+      <CamposAno papel="estudante" valor={a} aoMudar={setA} />
+      {jaNoAno && <div className="alert alert-info py-2 small mb-0">Já está neste ano lectivo, neste curso.</div>}
+      <div className="small text-muted">Não se faz outra ficha: os dados pessoais já estão no Pessoal. A Gestão Escolar recebe-o em «Matrículas › Por matricular».</div>
+    </Modal>
+  )
+}
+
 function RegistoRapido({ tipo, aoFechar, aoGuardar }) {
   const { ref } = useSessao()
   // o docente efectivo já é da Escola (escolhe-se); o colaborador vem de fora (regista-se)
@@ -383,6 +427,17 @@ function RegistoRapido({ tipo, aoFechar, aoGuardar }) {
   const previa = useMemo(() => (foto ? URL.createObjectURL(foto) : null), [foto])
   useEffect(() => () => { if (previa) URL.revokeObjectURL(previa) }, [previa])
   const [bi, setBi] = useState({ estado: '', texto: '', visto: '' }) // estado: '' | 'a consultar' | 'ok' | 'erro'
+  // o estudante que já tem ficha (fez um curso cá ou serve na Escola): não se faz outra, junta-se ao ano novo
+  const [existe, setExiste] = useState(null)
+  const [naoE, setNaoE] = useState([])
+  async function procurarExistente(extra = {}) {
+    if (tipo !== 'estudante') return null
+    const q = Object.entries({ bi: d.bi, nip: d.nip, numeroAgente: d.numeroAgente, ...extra }).filter(([, v]) => String(v ?? '').trim().length >= 3)
+    if (!q.length) return null
+    const r = await api(`/pessoas-existente?${new URLSearchParams(q)}`).catch(() => null)
+    return r?.pessoa && !naoE.includes(r.pessoa.id) ? r.pessoa : null
+  }
+  const verificar = (extra) => procurarExistente(extra).then((p) => { if (p) setExiste(p) })
   // de onde vem: FAA (militar, com o ramo e o órgão), Polícia Nacional, estrangeiro (país, força, posto) ou civil
   const [prov, setProv] = useState('faa')
   const militar = prov === 'faa'
@@ -428,6 +483,8 @@ function RegistoRapido({ tipo, aoFechar, aoGuardar }) {
       ...(militar ? { ramo: d.ramo, posto: d.posto, fps: d.fps, nip: d.nip, nomeGuerra: d.nomeGuerra, especialidade: d.especialidade, dataIngresso: d.dataIngresso } : {}),
       ...(tipo === 'docente' ? { tipoDocente: d.tipoDocente, categoriaDocente: d.categoriaDocente, funcaoActual: d.funcaoActual } : {}),
     }
+    const ja = await procurarExistente()
+    if (ja) { setExiste(ja); setAGravar(false); return }
     try {
       const r = await api('/pessoas', { metodo: 'POST', corpo })
       await registarAno(r.id, tipo, anoD, tipo === 'docente' ? d.tipoDocente : null).catch((x) => avisar(`Registado, mas sem o ano lectivo: ${x.message}`, 'erro'))
@@ -444,6 +501,7 @@ function RegistoRapido({ tipo, aoFechar, aoGuardar }) {
     }
   }
 
+  if (existe) return <JaRegistado p={existe} ano={anoD} aoVoltar={() => { setNaoE((l) => [...l, existe.id]); setExiste(null) }} aoFechar={aoFechar} aoGuardar={aoGuardar} />
   return (
     <Modal titulo={`Registar ${tipo === 'docente' ? 'docente' : 'estudante'}`} aoFechar={aoFechar} largo
       rodape={<><button type="button" className="btn btn-white" onClick={aoFechar}>Cancelar</button><button type="submit" form="registo-rapido" className="btn btn-theme" disabled={aGravar}><i className={`fa ${efectivo ? 'fa-check' : 'fa-save'} me-1`} />{aGravar ? 'A registar…' : efectivo ? 'Juntar aos docentes' : 'Registar'}</button></>}>
@@ -472,7 +530,7 @@ function RegistoRapido({ tipo, aoFechar, aoGuardar }) {
             <div className="row gx-3">
               <Campo rotulo="Bilhete de identidade" col="col-md-12" ajuda="Com o BI, os dados vêm da base de dados do Estado.">
                 <div className="input-group input-group-sm">
-                  <input {...campo('bi', { onChange: (e) => { const v = e.target.value.toUpperCase(); set('bi')(v); consultarBi(v, true) }, placeholder: '001234567LA041', maxLength: 20 })} aria-label="Bilhete de identidade" />
+                  <input {...campo('bi', { onChange: (e) => { const v = e.target.value.toUpperCase(); set('bi')(v); consultarBi(v, true); if (BI_VALIDO.test(v.replace(/\s/g, ''))) verificar({ bi: v }) }, placeholder: '001234567LA041', maxLength: 20 })} aria-label="Bilhete de identidade" />
                   <button type="button" className="btn btn-outline-theme" disabled={bi.estado === 'a consultar' || !d.bi} onClick={() => consultarBi()}><i className={`fa ${bi.estado === 'a consultar' ? 'fa-spinner fa-spin' : 'fa-search'} me-1`} />Consultar</button>
                 </div>
                 {bi.texto && <div className={`small mt-1 ${bi.estado === 'ok' ? 'text-success' : 'text-danger'}`}><i className={`fa ${bi.estado === 'ok' ? 'fa-check-circle' : 'fa-exclamation-circle'} me-1`} />{bi.texto}</div>}
@@ -505,7 +563,7 @@ function RegistoRapido({ tipo, aoFechar, aoGuardar }) {
             <Campo rotulo="Ramo" obrigatorio col="col-md-4"><Escolha valor={d.ramo} aoMudar={(v) => setD({ ...d, ramo: v, posto: '' })} opcoes={Object.fromEntries(Object.entries(ref.ramos).map(([k, v]) => [k, v.nome]))} vazio={null} aria-label="Ramo" /></Campo>
             <Campo rotulo="Posto" obrigatorio col="col-md-4"><Escolha valor={d.posto} aoMudar={set('posto')} opcoes={postos.map((p) => [p.id, `${p.nome} — ${ref.categorias[p.categoria].nome}`])} required aria-label="Posto" /></Campo>
             <Campo rotulo="Forma de prestação de serviço" obrigatorio col="col-md-4"><Escolha valor={d.fps} aoMudar={set('fps')} opcoes={ref.formasServico} vazio={null} /></Campo>
-            <Campo rotulo="NIP" obrigatorio col="col-md-4"><input {...campo('nip')} required /></Campo>
+            <Campo rotulo="NIP" obrigatorio col="col-md-4"><input {...campo('nip', { onBlur: (e) => verificar({ nip: e.target.value }) })} required /></Campo>
             <Campo rotulo="Nome de guerra" col="col-md-4"><input {...campo('nomeGuerra')} /></Campo>
             <Campo rotulo="Especialidade" col="col-md-4"><input {...campo('especialidade')} /></Campo>
             <Campo rotulo="Data de incorporação" col="col-md-4"><InputData {...campo('dataIngresso')} /></Campo>
@@ -525,7 +583,7 @@ function RegistoRapido({ tipo, aoFechar, aoGuardar }) {
                 {[...new Set((ref.postosPolicia ?? []).map((x) => x.classe))].map((c) => <optgroup key={c} label={c}>{ref.postosPolicia.filter((x) => x.classe === c).map((x) => <option key={x.nome} value={x.nome}>{x.nome}</option>)}</optgroup>)}
               </select>
             </Campo>
-            <Campo rotulo="N.º na Polícia" col="col-md-6"><input {...campo('numeroAgente', { placeholder: 'ex.: I045669' })} /></Campo>
+            <Campo rotulo="N.º na Polícia" col="col-md-6"><input {...campo('numeroAgente', { placeholder: 'ex.: I045669', onBlur: (e) => verificar({ numeroAgente: e.target.value }) })} /></Campo>
           </div>
         </>}
 
@@ -537,7 +595,7 @@ function RegistoRapido({ tipo, aoFechar, aoGuardar }) {
               <datalist id="paises-esg">{Object.keys(paises).map((x) => <option key={x} value={x} />)}</datalist>
             </Campo>
             <Campo rotulo="Nacionalidade" col="col-md-4"><input {...campo('nacionalidade')} /></Campo>
-            <Campo rotulo="N.º na força (se tiver)" col="col-md-4"><input {...campo('numeroAgente')} /></Campo>
+            <Campo rotulo="N.º na força (se tiver)" col="col-md-4"><input {...campo('numeroAgente', { onBlur: (e) => verificar({ numeroAgente: e.target.value }) })} /></Campo>
             <Campo rotulo="Forças armadas ou polícia" obrigatorio col="col-md-6">
               {forcas.length ? (
                 <select className="form-select form-select-sm" value={d.unidadeOrigem} onChange={(e) => setD((x) => ({ ...x, unidadeOrigem: e.target.value, postoExterno: '' }))} required aria-label="Força">

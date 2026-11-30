@@ -388,6 +388,11 @@ export function rotas({ servicos: s, config }) {
   const ANO_LETIVO = z.string().regex(/^\d{4}\/\d{4}$/)
   r.post('/pessoas/:id/anos-academicos', validar({ params: E.pId, body: z.object({ anoLetivo: ANO_LETIVO, papel: z.enum(['docente', 'estudante']), curso: z.string().max(200).optional(), tipoDocente: z.enum(['efectivo', 'colaborador']).nullable().optional(), concluido: z.boolean().nullable().optional() }) }), async (req, res) => res.status(201).json(await s.pessoas.marcarAnoAcademico(u(req), req.dados.params.id, req.dados.body)))
   r.delete('/pessoas/:id/anos-academicos/:sub', validar({ params: E.pIdSub }), async (req, res) => { await s.pessoas.tirarAnoAcademico(u(req), req.dados.params.id, req.dados.params.sub); res.status(204).end() })
+  // quem já tem ficha (BI, NIP ou n.º de agente) e o estudante que já fez um curso e entra noutro
+  r.get('/pessoas-existente', validar({ query: z.object({ bi: z.string().max(20).optional(), nip: z.string().max(20).optional(), numeroAgente: z.string().max(20).optional() }) }), async (req, res) => res.json({ pessoa: await s.pessoas.existente(u(req), req.dados.query) }))
+  r.post('/pessoas/:id/novo-curso', validar({ params: E.pId, body: z.object({ anoLetivo: ANO_LETIVO, curso: z.string().trim().min(1).max(200) }) }), async (req, res) => res.json(await s.pessoas.novoCursoDeEstudante(u(req), req.dados.params.id, req.dados.body)))
+  // trocar as fotografias de duas fichas (postas trocadas)
+  r.post('/fotos/trocar', validar({ body: z.object({ a: z.number().int().positive(), b: z.number().int().positive() }) }), async (req, res) => res.json(await s.pessoas.trocarFotos(u(req), req.dados.body.a, req.dados.body.b)))
   // anoLetivo: só os docentes (ou estudantes) desse ano lectivo — também os que já saíram ou que hoje têm outro vínculo
   r.get('/academicos', validar({ query: z.object({ tipo: z.enum(['estudante', 'docente']), q: z.string().max(100).optional(), ativo: z.enum(['sim', 'nao', 'todos']).optional(), anoLetivo: z.union([ANO_LETIVO, z.literal('sem')]).optional() }) }), async (req, res) => {
     const { tipo, q, ativo, anoLetivo } = req.dados.query

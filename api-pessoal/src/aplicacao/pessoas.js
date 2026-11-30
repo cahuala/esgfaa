@@ -543,7 +543,9 @@ export class ServicoPessoas {
     const chave = { pessoaId, anoLetivo, papel, curso: String(curso ?? '').trim() }
     const x = await this.bd.anoAcademico.upsert({ where: { pessoaId_anoLetivo_papel_curso: chave }, create: { ...chave, tipoDocente, concluido }, update: { tipoDocente, concluido } })
     // o curso do ano vai para a Gestão Escolar (que matricula o estudante na turma desse curso)
-    await this.bd.sincronizacao.updateMany({ where: { pessoaId }, data: { estado: 'pendente', tentativas: 0, erro: '' } })
+    const p = await this.bd.pessoa.findUnique({ where: { id: pessoaId } })
+    if (vaiParaPortal(p)) await this.#marcarSincronizacao(this.bd, p)
+    else await this.bd.sincronizacao.updateMany({ where: { pessoaId }, data: { estado: 'pendente', tentativas: 0, erro: '' } })
     this.aoMudarPortal?.()
     await this.auditoria.registar(u, 'editar_ficha', `ano lectivo ${anoLetivo} (${papel}) — ficha #${pessoaId}`)
     return x
@@ -619,6 +621,64 @@ export class ServicoPessoas {
     if (vaiParaPortal(n)) await this.#marcarSincronizacao(this.bd, n)
     await this.auditoria.registar(u, 'mudar_foto', `ficha #${pessoaId}`)
     return antes.fotoId
+  }
+
+  /*
+    Quem já tem ficha (pelo BI, NIP ou n.º de agente): ao registar um estudante que já fez um curso na Escola (ou
+    que serve cá), não se faz outra ficha — mostra-se esta, com os cursos que já fez, para a juntar ao ano novo.
+  */
+  async existente(u, { bi = '', nip = '', numeroAgente = '' } = {}) {
+    if (!pode(u, 'registar')) exigir(u, 'editar')
+    const limpo = (v) => String(v ?? '').trim().toUpperCase().replace(/\s/g, '')
+    const incluir = { anosAcademicos: { orderBy: [{ anoLetivo: 'desc' }, { id: 'asc' }] }, unidade: { select: { nome: true } } }
+    // o BI procura-se sozinho (pelo índice, porque está cifrado); o NIP e o n.º de agente juntos
+    let p = limpo(bi).length >= 6 ? await this.bd.pessoa.findFirst({ where: { bi: limpo(bi) }, include: incluir }) : null
+    const ou = [['nip', nip], ['numeroAgente', numeroAgente]].map(([k, v]) => [k, limpo(v)]).filter(([, v]) => v.length >= 3).map(([k, v]) => ({ [k]: v }))
+    if (!p && ou.length) p = await this.bd.pessoa.findFirst({ where: { OR: ou }, include: incluir })
+    if (!p) return null
+    return {
+      id: p.id, nome: p.nome, tipo: p.tipo, vinculo: p.vinculo, vinculos: vinculosDe(p), ativo: p.ativo, fotoId: p.fotoId,
+      nip: p.nip, numeroAgente: p.numeroAgente, postoNome: p.posto ? nomeDoPosto(p.posto, p.ramo) : p.postoExterno ?? '', unidadeNome: p.unidade?.nome ?? p.unidadeOrigem ?? '',
+      anos: p.anosAcademicos.map((a) => ({ anoLetivo: a.anoLetivo, papel: a.papel, curso: a.curso, concluido: a.concluido })),
+    }
+  }
+
+  /*
+    O estudante que já fez um curso e entra noutro: a mesma ficha fica com o ano lectivo e o curso novos. Se já não
+    estava na Escola, volta como estudante; se serve cá (efectivo, docente), passa a ser também estudante. A Gestão
+    Escolar recebe-o e mostra-o em «Por matricular» (a matrícula é da Repartição).
+  */
+  async novoCursoDeEstudante(u, pessoaId, { anoLetivo, curso = '' }) {
+    exigir(u, 'editar')
+    const p = await this.bd.pessoa.findUnique({ where: { id: pessoaId } })
+    if (!p) throw naoEncontrado('Ficha não encontrada.')
+    if (p.vinculo === 'domiciliar') throw invalido('Esta ficha é de uma empregada(o) domiciliar.', 'vinculo')
+    if (!String(curso ?? '').trim()) throw invalido('Escreva o curso que vai frequentar.', 'curso')
+    const d = !p.ativo ? { ativo: true, vinculo: 'estudante', outrosVinculos: [] }
+      : vinculosDe(p).includes('estudante') ? null : { outrosVinculos: [...(p.outrosVinculos ?? []), 'estudante'] }
+    if (d) await this.editar(u, pessoaId, d, { silencioso: true })
+    await this.marcarAnoAcademico(u, pessoaId, { anoLetivo, papel: 'estudante', curso })
+    await this.auditoria.registar(u, 'editar_ficha', `${p.nome} (#${p.id}): novo curso em ${anoLetivo} — ${String(curso).trim()}`)
+    return this.existente(u, { bi: p.bi ?? '', nip: p.nip ?? '', numeroAgente: p.numeroAgente ?? '' }).then((x) => x ?? { id: p.id, nome: p.nome })
+  }
+
+  /*
+    Troca as fotografias de duas fichas (quando se puseram trocadas): cada uma fica com a da outra. Vai também
+    para o Portal Académico das que lá estão.
+  */
+  async trocarFotos(u, a, b) {
+    exigir(u, 'editar')
+    if (a === b) throw invalido('Escolha duas pessoas diferentes.', 'b')
+    const [pa, pb] = await Promise.all([a, b].map((id) => this.bd.pessoa.findUnique({ where: { id } })))
+    if (!pa || !pb) throw naoEncontrado('Ficha não encontrada.')
+    if (!pa.fotoId && !pb.fotoId) throw invalido('Nenhuma das duas tem fotografia.', 'a')
+    await this.bd.$transaction(async (tx) => {
+      const na = await tx.pessoa.update({ where: { id: a }, data: { fotoId: pb.fotoId } })
+      const nb = await tx.pessoa.update({ where: { id: b }, data: { fotoId: pa.fotoId } })
+      for (const n of [na, nb]) if (vaiParaPortal(n)) await this.#marcarSincronizacao(tx, n)
+    })
+    await this.auditoria.registar(u, 'mudar_foto', `fotografias trocadas entre ${pa.nome} (#${a}) e ${pb.nome} (#${b})`)
+    return { a: { id: a, fotoId: pb.fotoId }, b: { id: b, fotoId: pa.fotoId } }
   }
 
   // a fotografia vê-se em todo o sistema (listas, mensagens, expediente)

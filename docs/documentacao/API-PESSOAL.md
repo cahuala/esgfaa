@@ -1,6 +1,6 @@
 # Referência da API do Sistema de Gestão de Pessoal (`api-pessoal/`)
 
-> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 215 rotas.
+> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 218 rotas.
 
 Servidor próprio, só na rede interna, com base de dados própria. Respostas em JSON; erros como `{ "erro": "mensagem", "codigo": "..." }`. Validação com zod (`api-pessoal/src/http/esquemas.js`).
 
@@ -8,7 +8,7 @@ Servidor próprio, só na rede interna, com base de dados própria. Respostas em
 
 Só na rede interna. Sessão em cookie HttpOnly; depois de autenticar, `podeNaRota(papel, método, caminho)` decide antes de chegar ao serviço (por área: ver nas leituras, alterar nas escritas), e os serviços voltam a confirmar o que é sensível. Todas as alterações ficam na auditoria.
 
-Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 207 rotas.
+Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 210 rotas.
 
 #### Desafio
 
@@ -111,6 +111,7 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 | `POST` | `/api/pessoas/:id/documentos-emitidos` | params: pId, body: emitirDocumentos | `documentosEmitidos.emitir` |  |
 | `POST` | `/api/pessoas/:id/anos-academicos` | params: pId, body: esquema na rota | `pessoas.marcarAnoAcademico` |  |
 | `DELETE` | `/api/pessoas/:id/anos-academicos/:sub` | params: pIdSub | `pessoas.tirarAnoAcademico` |  |
+| `POST` | `/api/pessoas/:id/novo-curso` | params: pId, body: esquema na rota | `pessoas.novoCursoDeEstudante` |  |
 | `POST` | `/api/pessoas/:id/ficha-acesso` | params: pId | `sincronizacao.fichaAcesso` | ficha de acesso ao portal (palavra-passe inicial nova, só para imprimir) |
 
 #### Bi
@@ -124,6 +125,7 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 | Método | Endereço | Validação | Serviço | Notas |
 |---|---|---|---|---|
 | `POST` | `/api/fotos/lote` |  | `exigir` |  |
+| `POST` | `/api/fotos/trocar` | body: esquema na rota | `pessoas.trocarFotos` | trocar as fotografias de duas fichas (postas trocadas) |
 
 #### Domiciliares
 
@@ -445,6 +447,12 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 |---|---|---|---|---|
 | `GET` | `/api/academicos/resumo` |  | `pessoas.resumoAcademico` | estudantes e docentes (também os de fora da ESG), com o estado no portal cada ano lectivo em separado: quantos estudantes e docentes, e de onde vieram |
 | `GET` | `/api/academicos` | query: esquema na rota | `pessoas.listar` | anoLetivo: só os docentes (ou estudantes) desse ano lectivo — também os que já saíram ou que hoje têm outro vínculo |
+
+#### Pessoas-existente
+
+| Método | Endereço | Validação | Serviço | Notas |
+|---|---|---|---|---|
+| `GET` | `/api/pessoas-existente` | query: esquema na rota | `pessoas.existente` | quem já tem ficha (BI, NIP ou n.º de agente) e o estudante que já fez um curso e entra noutro |
 
 #### Fichas-acesso
 

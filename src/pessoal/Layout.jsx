@@ -142,6 +142,7 @@ export default function Layout({ children }) {
               <Item para="/docentes" area="academicos" icone="fa-chalkboard-teacher" texto="Docentes" />
               {alteraEm('fichas') && <Item para="/pessoas/nova" area="fichas" icone="fa-user-plus" texto="Nova ficha" />}
               {<Item para="/importar" area="importar" icone="fa-file-import" texto="Importar Excel e fotos" />}
+              {alteraEm('fichas') && <Item para="/trocar-fotos" area="fichas" icone="fa-exchange-alt" texto="Trocar fotografias" />}
               <Item para="/processos" area="processos" icone="fa-folder-open" texto="Processos individuais" />
 
               {algum('propostas', 'decidirPropostas', 'carreiras', 'licencas', 'ausencias', 'ponto', 'salarios') && <div className="menu-header">Carreiras</div>}

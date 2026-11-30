@@ -95,6 +95,18 @@ mapas, listas e na orgânica.
 civil) e o ano lectivo → o sistema envia-a à Gestão Escolar (integração assinada) → imprime a **ficha de acesso**
 (palavra-passe inicial, mostrada uma única vez). **Regras**: a **matrícula não é automática** (UC-E2).
 
+### UC-P2A Estudante que já fez um curso e entra noutro
+**Actor**: Repartição de Pessoal e Quadros. **Fluxo**: Estudantes → Registar estudante → ao escrever o BI, o NIP ou o
+n.º de agente (ou ao gravar), se a pessoa já tem ficha abre-se a janela **«Já está registado no Pessoal»**, com a
+fotografia e os cursos que já fez → escreve o ano lectivo e o curso novo → «Juntar ao ano lectivo». **Regras**: não
+se faz segunda ficha; quem já não estava na Escola volta como estudante; quem serve cá fica também estudante.
+**Resultado**: a Gestão Escolar recebe-o e mostra-o em Matrículas › «Por matricular» (UC-E2).
+
+### UC-P1A Trocar as fotografias de dois militares
+**Actor**: Repartição de Pessoal e Quadros (quem altera fichas). **Fluxo**: Trocar fotografias → procura um militar
+em cada coluna → «Trocar» mostra como fica → «Guardar». **Regras**: fica na auditoria; a fotografia nova segue para
+o Portal Académico de quem lá está.
+
 ### UC-P3 Proposta de promoção, nomeação ou reforma
 **Actores**: Repartição (prepara), **Comandante** (despacha). **Fluxo**: Em condições de promoção → Nova proposta → a
 proposta vai à **Secretária digital** do Comandante → despacho (deferido/indeferido, com o texto) → a Escola envia ao
