@@ -3,6 +3,7 @@ import { normalizarEmail } from '../dominio/identidade/email.js'
 import { ADMINISTRADOR, limparPermissoes } from '../dominio/identidade/permissoes.js'
 import { validarSenha } from '../dominio/identidade/politicaSenha.js'
 import { Utilizador } from '../dominio/identidade/utilizador.js'
+import { gerarSenha } from './arranque.js'
 
 /*
   Gestão das contas do painel. Uma conta nova ou uma mudança de papel só vale quando o Comandante
@@ -10,8 +11,58 @@ import { Utilizador } from '../dominio/identidade/utilizador.js'
   Enquanto não houver ninguém ativo que possa aprovar (instalação nova), vale logo.
 */
 export class ServicoUtilizadores {
-  constructor({ utilizadores, papeis, atividades, cifra, auditoria, relogio }) {
-    Object.assign(this, { utilizadores, papeis, atividades, cifra, auditoria, relogio })
+  constructor({ utilizadores, papeis, atividades, cifra, auditoria, relogio, fichasPessoal = null }) {
+    Object.assign(this, { utilizadores, papeis, atividades, cifra, auditoria, relogio, fichasPessoal })
+  }
+
+  /*
+    Os utilizadores criam-se como no Sistema de Pessoal: escolhe-se a pessoa do efectivo (vem do Pessoal, só a
+    identificação) e o papel neste sistema. A conta fica ligada à ficha (pessoalRef «efectivo:pessoal-N») e entra-se
+    com o NIP (os civis, com o BI) — a impressão vem do Pessoal, o BI não sai de lá. A palavra-passe inicial é gerada
+    e mostra-se uma vez; muda-se na primeira entrada.
+  */
+  async #efectivo() {
+    if (!this.fichasPessoal?.ligada) throw new ErroValidacao('Este sistema não está ligado ao Sistema de Pessoal (PESSOAL_API_URL e a chave partilhada): volte a correr o INSTALAR deste sistema no servidor.')
+    try {
+      return (await this.fichasPessoal.efectivo()).efectivo ?? []
+    } catch (e) {
+      throw new ErroValidacao(`O Sistema de Pessoal não respondeu: ${e.message}`)
+    }
+  }
+
+  async efectivoDoPessoal(ctx) {
+    ctx.actor.exigir('utilizadores.criar')
+    const [lista, contas] = await Promise.all([this.#efectivo(), this.utilizadores.listar()])
+    const porRef = new Map(contas.filter((u) => u.pessoalRef).map((u) => [String(u.pessoalRef).replace(/^efectivo:/, ''), u]))
+    const porImpressao = new Map(contas.filter((u) => u.biHash).map((u) => [u.biHash, u]))
+    return lista.map(({ impressao, ...e }) => {
+      const c = porRef.get(e.ref) ?? (impressao ? porImpressao.get(impressao) : null)
+      return { ...e, podeEntrar: Boolean(impressao), conta: c ? { id: c.id, papel: c.papel, ativo: c.ativo } : null }
+    })
+  }
+
+  async criarDoPessoal(ctx, { ref, papel }) {
+    ctx.actor.exigir('utilizadores.criar')
+    await this.#garantirPapel(ctx, papel)
+    const e = (await this.#efectivo()).find((x) => x.ref === ref)
+    if (!e) throw new NaoEncontrado('Essa pessoa não está no efectivo do Sistema de Pessoal.')
+    if (!e.impressao) throw new ErroValidacao(`${e.nome} não tem NIP nem BI válidos no Sistema de Pessoal: complete a ficha lá primeiro.`)
+    const ja = await this.utilizadores.porBiHash(e.impressao)
+    if (ja) throw new Conflito(`${e.nome} já tem conta neste sistema (${ja.email}).`)
+    const real = e.email ? normalizarEmail(e.email) : ''
+    const email = real && !(await this.utilizadores.emailEmUso(real)) ? real : `${ref}@pessoal.interno`
+    // como no Sistema de Pessoal: o militar entra com o NIP e a palavra-passe inicial é o NIP; o civil entra com o BI
+    // (que não sai do Pessoal) e recebe uma palavra-passe gerada. Muda-se na primeira entrada.
+    const senha = e.entraCom === 'NIP' && /^[0-9]{5,12}$/.test(String(e.nip)) ? String(e.nip) : gerarSenha(14)
+    const novo = Utilizador.novo({ nome: e.nome, email, papel, senhaCifrada: await this.cifra.cifrar(senha), deveMudarSenha: true })
+    Object.assign(novo, { pessoalRef: `efectivo:${ref}`, biHash: e.impressao, departamento: e.unidade ?? '', ...(e.cargo ? { cargo: e.cargo } : {}) })
+    if (await this.#precisaAprovacao(ctx)) {
+      novo.ativo = false
+      novo.aprovacao = this.#pedido(ctx, { tipo: 'criar', papel })
+    }
+    const u = await this.utilizadores.criar(novo)
+    await this.auditoria.registar(ctx, { acao: 'criar_utilizador', colecao: 'utilizadores', alvoId: u.id, alvoTitulo: u.nome, detalhes: { doPessoal: ref, papel } })
+    return { ...u.publico(), senha, entraCom: e.entraCom, identificador: e.entraCom === 'NIP' ? e.nip : 'o seu BI' }
   }
 
   // as contas do painel e as mudanças de papel já não esperam pelo Comandante: decide o administrador (fica na auditoria)
@@ -86,7 +137,7 @@ export class ServicoUtilizadores {
     }
     // quem saiu da Direcção de Ensino (ou da Escola) deixa de entrar
     for (const u of await this.utilizadores.vindasDoPessoal()) {
-      if (vieram.has(u.pessoalRef) || !u.ativo) continue
+      if (vieram.has(u.pessoalRef) || !u.ativo || String(u.pessoalRef).startsWith('efectivo:')) continue
       u.ativo = false
       u.invalidarSessoes()
       await this.utilizadores.guardar(u)

@@ -87,6 +87,35 @@ export class ServicoConsultaFichas {
     return fs.promises.readFile(path.join(this.config.pastaFotos, path.basename(nome))).catch(() => null)
   }
 
+  /*
+    O efectivo da Escola para os outros sistemas criarem os seus utilizadores a partir dele (a Gestão Escolar, a Gestão
+    do Site, a Biblioteca, a Cibersegurança): só a identificação (nome, NIP ou n.º de agente, posto, unidade, cargo,
+    e-mail da Escola) e a impressão do NIP (militares) ou do BI (civis) com a chave partilhada — com ela a pessoa
+    entra nesse sistema pelo NIP ou pelo BI sem que o BI saia daqui. Fica na auditoria.
+  */
+  async efectivoParaUtilizadores(sistema = '', ip = '') {
+    const chave = this.config.portal?.chave
+    const hmac = (t) => crypto.createHmac('sha256', String(chave)).update(t).digest('hex')
+    const ps = await this.bd.pessoa.findMany({
+      where: { ativo: true, OR: [{ vinculo: { in: ['funcionario', 'agregado'] } }, { outrosVinculos: { has: 'funcionario' } }] },
+      select: { id: true, nome: true, nip: true, numeroAgente: true, bi: true, posto: true, ramo: true, tipo: true, vinculo: true, outrosVinculos: true, email: true, unidade: { select: { nome: true } }, cargo: { select: { nome: true } } },
+      orderBy: { nome: 'asc' },
+    })
+    const efectivo = ps.filter(efectivoDa).map((p) => {
+      const nip = String(p.nip ?? '').trim()
+      const bi = String(p.bi ?? '').trim().toUpperCase()
+      const pelo = p.tipo === 'militar' && /^[0-9]{5,12}$/.test(nip) ? { entraCom: 'NIP', impressao: hmac(`nip:${nip}`) }
+        : /^[0-9]{9}[A-Z]{2}[0-9]{3}$/.test(bi) ? { entraCom: 'BI', impressao: hmac(`bi:${bi}`) }
+          : /^[0-9]{5,12}$/.test(nip) ? { entraCom: 'NIP', impressao: hmac(`nip:${nip}`) } : { entraCom: '', impressao: '' }
+      return {
+        ref: `pessoal-${p.id}`, nome: p.nome, nip: p.nip || p.numeroAgente || '', posto: p.posto ? nomeDoPosto(p.posto, p.ramo) : '',
+        tipo: p.tipo === 'civil' ? 'civil' : 'militar', agregado: p.vinculo === 'agregado', unidade: p.unidade?.nome ?? '', cargo: p.cargo?.nome ?? '', email: p.email ?? '', ...pelo,
+      }
+    })
+    await this.auditoria.registar({ email: `sistema:${sistema || 'outro'}`, nome: sistema || 'outro sistema' }, 'consultar_fichas', `lista do efectivo para utilizadores (${efectivo.length})`, { sistema }, ip).catch(() => {})
+    return { efectivo }
+  }
+
   // o efectivo da Escola para a Biblioteca (só quando mudou): ref, nome, NIP, posto, unidade, militar/civil, se está
   async enviarEfectivo() {
     if (!this.bibliotecaLigada) return { enviado: false, ligada: false }

@@ -662,15 +662,16 @@ $extra
 }
 # a consulta das fichas no Sistema de Pessoal (só o Pessoal guarda os dados pessoais): a Gestão Escolar e a Biblioteca
 # perguntam-lhe o telefone, o nascimento, a habilitação… quando abrem uma ficha ou imprimem uma lista que os pede
-if ($Sistema -in @('escolar', 'biblioteca') -and (Test-Path $PessoalEnv)) {
+# (todos os sistemas: a Gestão Escolar e a Biblioteca consultam as fichas; todos criam os utilizadores a partir do efectivo)
+if ($Sistema -in @('escolar', 'biblioteca', 'site', 'ciberseguranca') -and (Test-Path $PessoalEnv)) {
   $portaPessoal = (Select-String -Path $PessoalEnv -Pattern '^PORT=(\d+)$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value } | Select-Object -First 1
   $chavePessoal = (Select-String -Path $PessoalEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1
   if ($portaPessoal -and $chavePessoal) {
     $linhasEnv = @(Get-Content $EnvFicheiro -Encoding UTF8)
     # a Gestão Escolar mantém a sua chave (o Pessoal alinha-se por ela, abaixo); a Biblioteca usa a do Pessoal
-    $querida = @("PESSOAL_API_URL=http://127.0.0.1:$portaPessoal") + $(if ($Sistema -eq 'biblioteca') { @("INTEGRACAO_CHAVE=$chavePessoal") } else { @() })
+    $querida = @("PESSOAL_API_URL=http://127.0.0.1:$portaPessoal") + $(if ($Sistema -ne 'escolar') { @("INTEGRACAO_CHAVE=$chavePessoal") } else { @() })
     if (@($querida | Where-Object { $linhasEnv -notcontains $_ }).Count) {
-      $apagar = if ($Sistema -eq 'biblioteca') { '^(PESSOAL_API_URL|INTEGRACAO_CHAVE)=' } else { '^PESSOAL_API_URL=' }
+      $apagar = if ($Sistema -ne 'escolar') { '^(PESSOAL_API_URL|INTEGRACAO_CHAVE)=' } else { '^PESSOAL_API_URL=' }
       $linhasEnv = @($linhasEnv | Where-Object { $_ -notmatch $apagar }) + $querida
       [IO.File]::WriteAllLines($EnvFicheiro, [string[]]$linhasEnv, (New-Object Text.UTF8Encoding $false))
     }

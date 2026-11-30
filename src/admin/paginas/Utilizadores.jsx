@@ -31,6 +31,9 @@ function Utilizadores() {
   const [aviso, setAviso] = useState(null)
   // o Comandante escolhe o que a conta pode fazer
   const [permissoes, setPermissoes] = useState(null)
+  // o novo utilizador escolhe-se do efectivo do Sistema de Pessoal (como lá)
+  const [doPessoal, setDoPessoal] = useState(false)
+  const [criada, setCriada] = useState(null)
 
   const carregar = useCallback(() => {
     api('/utilizadores').then((r) => { setErro(''); setLista(r) }).catch((e) => setErro(e.message))
@@ -108,7 +111,7 @@ function Utilizadores() {
     <>
       <CabecalhoPagina titulo={tx('Utilizadores')} subtitulo={tx('quem pode entrar no painel')} migalhas={[{ rotulo: tx('Utilizadores') }]}>
         {pode('utilizadores.criar') && (
-          <button className="btn btn-theme" onClick={() => { setErroForm(''); setForm({ ...VAZIO, senha: gerarSenha() }) }}>
+          <button className="btn btn-theme" onClick={() => setDoPessoal(true)}>
             <i className="fa fa-user-plus me-1" /> {tx('Novo utilizador')}
           </button>
         )}
@@ -207,10 +210,83 @@ function Utilizadores() {
         )}
       </div>
 
+      {doPessoal && (
+        <NovoDoPessoal papeis={papeisAtribuiveis} onFechar={() => setDoPessoal(false)}
+          aMao={() => { setDoPessoal(false); setErroForm(''); setForm({ ...VAZIO, senha: gerarSenha() }) }}
+          onFeito={(r) => { setDoPessoal(false); carregar(); setCriada(r) }} />
+      )}
+      {criada && (
+        <Janela titulo={tx('Conta criada')} onFechar={() => setCriada(null)} rodape={<button type="button" className="btn btn-theme" onClick={() => setCriada(null)}>{tx('Fechar')}</button>}>
+          {criada.aprovacao && <div className="alert alert-warning py-2">{tx('Fica à espera da aprovação do Comandante.')}</div>}
+          <p className="mb-2"><b>{criada.nome}</b></p>
+          <table className="table table-sm mb-2"><tbody>
+            <tr><th>{tx('Entra com')}</th><td>{criada.entraCom === 'BI' ? tx('o seu BI') : <>{tx('o NIP')} <b>{criada.identificador}</b></>}</td></tr>
+            <tr><th>{tx('Palavra-passe inicial')}</th><td className="font-monospace fs-5">{criada.senha}</td></tr>
+          </tbody></table>
+          <p className="small text-muted mb-0">{tx('Mostra-se só agora: anote-a e entregue-a à pessoa por um canal seguro. Na primeira entrada o sistema pede uma palavra-passe nova.')}</p>
+        </Janela>
+      )}
       {permissoes && <Janela titulo={tx('Permissões de {0}', { 0: permissoes.nome })} onFechar={() => setPermissoes(null)} larga><PermissoesConta u={permissoes} eu={eu} aoFechar={() => setPermissoes(null)} aoGuardar={(m) => { setPermissoes(null); setAviso({ texto: m }); carregar() }} /></Janela>}
       <Confirmar pedido={confirmar} onCancelar={() => setConfirmar(null)} />
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
     </>
+  )
+}
+
+/*
+  Novo utilizador como no Sistema de Pessoal: escolhe-se a pessoa do efectivo (vem do Pessoal: o nome, o posto, o
+  NIP, a unidade) e o papel neste sistema; a conta entra com o NIP (os civis, com o BI) e a palavra-passe inicial
+  gerada aqui. À mão só para quem não tem ficha no Pessoal.
+*/
+function NovoDoPessoal({ papeis, onFechar, onFeito, aMao }) {
+  const [lista, setLista] = useState(null)
+  const [erro, setErro] = useState('')
+  const [q, setQ] = useState('')
+  const [pessoa, setPessoa] = useState(null)
+  const [papel, setPapel] = useState('')
+  const [aGravar, setAGravar] = useState(false)
+  useEffect(() => { api('/utilizadores/efectivo').then(setLista).catch((e) => setErro(e.message)) }, [])
+  const termos = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const achados = (lista ?? []).filter((e) => termos.every((t) => `${e.nome} ${e.nip} ${e.posto} ${e.unidade} ${e.cargo}`.toLowerCase().includes(t))).slice(0, 15)
+  async function criar() {
+    setAGravar(true); setErro('')
+    try { onFeito(await api('/utilizadores/do-pessoal', { metodo: 'POST', corpo: { ref: pessoa.ref, papel } })) } catch (e) { setErro(e.message) } finally { setAGravar(false) }
+  }
+  return (
+    <Janela titulo={tx('Novo utilizador — do efectivo do Sistema de Pessoal')} onFechar={onFechar} larga
+      rodape={<><button type="button" className="btn btn-link me-auto" onClick={aMao}>{tx('Criar à mão (sem ficha no Pessoal)')}</button><button type="button" className="btn btn-white" onClick={onFechar}>{tx('Cancelar')}</button><button type="button" className="btn btn-theme" disabled={!pessoa || !papel || aGravar} onClick={criar}><i className="fa fa-user-plus me-1" />{aGravar ? tx('A criar…') : tx('Criar a conta')}</button></>}>
+      {erro && <div className="alert alert-danger py-2">{erro}</div>}
+      {!pessoa ? (
+        <>
+          <input className="form-control mb-2" autoFocus placeholder={tx('Procurar por nome, NIP, posto, unidade ou cargo…')} value={q} onChange={(e) => setQ(e.target.value)} />
+          {lista === null && !erro ? <Carregando /> : (
+            <div className="list-group">
+              {achados.map((e) => (
+                <button key={e.ref} type="button" className="list-group-item list-group-item-action d-flex justify-content-between align-items-center" disabled={Boolean(e.conta) || !e.podeEntrar} onClick={() => setPessoa(e)}>
+                  <span><b>{e.posto ? `${e.posto} ` : ''}{e.nome}</b>{e.agregado && <span className="badge bg-secondary ms-2">{tx('agregado')}</span>}<div className="small text-muted">{[e.nip && `NIP ${e.nip}`, e.cargo || e.unidade].filter(Boolean).join(' · ')}</div></span>
+                  <span className="small text-muted">{e.conta ? tx('já tem conta') : !e.podeEntrar ? tx('sem NIP/BI no Pessoal') : ''}</span>
+                </button>
+              ))}
+              {lista && !achados.length && <div className="text-muted small p-2">{termos.length ? tx('Ninguém encontrado no efectivo.') : tx('Escreva para procurar ({0} no efectivo).', { 0: lista.length })}</div>}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="d-flex align-items-center gap-3 p-2 mb-3 border rounded">
+            <div className="flex-grow-1"><b>{pessoa.posto ? `${pessoa.posto} ` : ''}{pessoa.nome}</b><div className="small text-muted">{[pessoa.nip && `NIP ${pessoa.nip}`, pessoa.cargo, pessoa.unidade].filter(Boolean).join(' · ')}</div><div className="small">{pessoa.entraCom === 'BI' ? <>{tx('Entra com')} <b>{tx('o BI')}</b> {tx('e uma palavra-passe inicial gerada ao criar.')}</> : <>{tx('Entra com')} <b>{tx('o NIP')} {pessoa.nip}</b>{tx('; a palavra-passe inicial é o próprio NIP (como no Sistema de Pessoal).')}</>}</div></div>
+            <button type="button" className="btn btn-sm btn-white" onClick={() => setPessoa(null)}>{tx('Mudar')}</button>
+          </div>
+          <label className="form-label fw-bold">{tx('Papel neste sistema')}</label>
+          {papeis.map((p) => (
+            <div key={p.id} className="form-check mb-1">
+              <input id={`np-papel-${p.id}`} type="radio" className="form-check-input" name="np-papel" checked={papel === p.id} onChange={() => setPapel(p.id)} />
+              <label htmlFor={`np-papel-${p.id}`} className="form-check-label"><b>{p.nome}</b> — <span className="text-muted">{p.descricao}</span></label>
+            </div>
+          ))}
+        </>
+      )}
+    </Janela>
   )
 }
 

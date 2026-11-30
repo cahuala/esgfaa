@@ -63,6 +63,14 @@ descartar; nada se grava duas vezes.
 
 ---
 
+### UC-C7 Criar um utilizador a partir do efectivo (todos os sistemas)
+**Actor**: o administrador de cada sistema (Gestão Escolar, Gestão do Site, Biblioteca, Cibersegurança).
+**Fluxo**: Utilizadores › Novo utilizador → procura a pessoa pelo nome ou NIP (a lista vem do Sistema de Pessoal: só
+o nome, o posto, o NIP, a unidade e o cargo) → escolhe o papel → «Criar a conta». **Regras**: como no Pessoal, o
+militar entra com o NIP e a palavra-passe inicial é o NIP; o civil entra com o BI (que não sai do Pessoal) e recebe
+uma palavra-passe gerada; muda-se na primeira entrada. Uma pessoa só tem uma conta por sistema. «Criar à mão» só para
+quem não tem ficha no Pessoal.
+
 ## 3. Site e Sistema de Gestão do Site
 
 ### UC-S1 Publicar uma notícia, artigo, evento ou página

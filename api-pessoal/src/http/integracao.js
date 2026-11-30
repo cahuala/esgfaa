@@ -34,6 +34,8 @@ export function rotasIntegracao({ servicos, config }) {
     next()
   }]
   const pessoa = z.object({ pessoaId: z.number().int().positive() })
+  // o efectivo da Escola (só a identificação e a impressão do NIP/BI) para os outros sistemas criarem os utilizadores
+  r.post('/efectivo', ...receber(z.object({}).passthrough()), async (req, res, next) => { try { res.json(await servicos.consultaFichas.efectivoParaUtilizadores(req.sistema, req.ip)) } catch (e) { next(e) } })
   r.post('/fichas', ...receber(pedido), async (req, res, next) => { try { res.json(await servicos.consultaFichas.fichas(req.dados, req.sistema, req.ip)) } catch (e) { next(e) } })
   // a ficha (Identificação, Militar, Formação e Carreira) e a fotografia, para a Biblioteca
   r.post('/ficha', ...receber(pessoa), async (req, res, next) => { try { res.json(await servicos.consultaFichas.ficha(req.dados.pessoaId, req.sistema, req.ip)) } catch (e) { next(e) } })

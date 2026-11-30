@@ -51,6 +51,8 @@ export function criarFichasPessoal({ url, chave, sistema = '', enviar = fetch, a
     // a ficha da pessoa para a Biblioteca (Identificação, Militar, Formação e Carreira) e a fotografia: só se mostram
     ficha: (pessoaId) => pedir({ pessoaId: Number(pessoaId) }, '/api/integracao/ficha'),
     foto: (pessoaId) => pedir({ pessoaId: Number(pessoaId) }, '/api/integracao/foto', true),
+    // o efectivo da Escola (a identificação e a impressão do NIP/BI), para criar os utilizadores deste sistema
+    efectivo: () => pedir({}, '/api/integracao/efectivo'),
     porContas: (ids) => consultar('conta', ids),
     porPessoas: (ids) => consultar('pessoa', ids),
     // junta os campos do Pessoal aos «dados» de cada conta (só na resposta): lista de { id, dados }

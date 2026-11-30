@@ -347,6 +347,12 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
 
   r.get('/utilizadores', async (req, res) => res.json(await servicos.utilizadores.listar(ctx(req))))
 
+  // os utilizadores a partir do efectivo do Sistema de Pessoal (como lá): a lista e a criação
+  r.get('/utilizadores/efectivo', async (req, res) => res.json(await servicos.utilizadores.efectivoDoPessoal(ctx(req))))
+  r.post('/utilizadores/do-pessoal', validar({ body: z.object({ ref: z.string().regex(/^pessoal-\d{1,9}$/), papel: z.string().max(60) }) }), async (req, res) => {
+    res.status(201).json(await servicos.utilizadores.criarDoPessoal(ctx(req), req.dados.body))
+  })
+
   r.post('/utilizadores', validar({ body: E.novoUtilizador }), async (req, res) => {
     res.status(201).json(await servicos.utilizadores.criar(ctx(req), req.dados.body))
   })

@@ -121,7 +121,7 @@ import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibl
 import { ServicoProcuraGeral } from './aplicacao/procuraGeral.js'
 import { criarFichasPessoal } from './infraestrutura/pessoal/fichasPessoal.js'
 import { criarNadaConsta } from './infraestrutura/pessoal/nadaConsta.js'
-import { ServicoPassagem, viaCiberseguranca } from './aplicacao/passagem.js'
+import { ServicoPassagem, seloCiber, viaCiberseguranca } from './aplicacao/passagem.js'
 import { RepositorioIntegridade } from './infraestrutura/repositorios/integridade.js'
 import { ServicoOriginalidade } from './aplicacao/integridade/originalidade.js'
 import { extrairTexto } from './infraestrutura/texto/extrair.js'
@@ -226,7 +226,16 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   const claude = fora && config.ia?.chave ? new ClienteClaude({ chave: config.ia.chave, modelo: config.ia.modelo }) : null
   // a consulta da ficha no Sistema de Pessoal (só ele guarda os dados pessoais; aqui só se juntam à resposta)
   // a comunicação com os outros sistemas passa pela Cibersegurança, quando ela existe (CIBERSEGURANCA_URL)
-  const rede = viaCiberseguranca(externos.rede ?? fetch, config.ciberseguranca?.url)
+  // a própria Cibersegurança não passa por si: sela ela mesma os pedidos que faz (o Pessoal só aceita o que traz o selo)
+  const proprios = config.sistema === 'ciberseguranca' && config.ciberseguranca?.chave
+    ? (buscar) => (url, op = {}) => {
+        const h = op.headers ?? {}
+        const data = String(Math.floor(Date.now() / 1000))
+        const assinatura = String(h['X-Esg-Assinatura'] ?? h['X-Pessoal-Assinatura'] ?? h['X-Assinatura'] ?? '')
+        return buscar(url, { ...op, headers: { ...h, 'X-Ciber-Data': data, 'X-Ciber-Assinatura': seloCiber(config.ciberseguranca.chave, data, new URL(url).pathname, assinatura) } })
+      }
+    : (buscar) => buscar
+  const rede = viaCiberseguranca(proprios(externos.rede ?? fetch), config.ciberseguranca?.url)
   const fichasPessoal = 'fichasPessoal' in externos ? externos.fichasPessoal : criarFichasPessoal({ url: config.urlPessoal, chave: config.chaveIntegracaoPessoal, sistema: config.sistema ?? 'completo', enviar: rede })
   // o «nada consta» da Biblioteca antes dos diplomas: na instalação completa, o serviço daqui; separados, a Biblioteca da rede
   const completo = !config.sistema || config.sistema === 'completo'
@@ -325,7 +334,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
     conteudos,
     sessao: new ServicoSessao({ utilizadores: r.utilizadores, papeis: r.papeis, sessoes: r.sessoes, cifra, tokens, auditoria, relogio, doisFatores: config.doisFatoresDesligado ? null : doisFatores, chaveIntegracao: config.chaveIntegracaoPessoal, anosLetivosExistem: async (id) => Boolean(await prisma.anoLetivo.findUnique({ where: { id } })), sistema: config.sistema }),
     doisFatores,
-    utilizadores: new ServicoUtilizadores({ utilizadores: r.utilizadores, papeis: r.papeis, atividades: r.atividades, cifra, auditoria, relogio }),
+    utilizadores: new ServicoUtilizadores({ utilizadores: r.utilizadores, papeis: r.papeis, atividades: r.atividades, cifra, auditoria, relogio, fichasPessoal }),
     papeis: new ServicoPapeis({ papeis: r.papeis, utilizadores: r.utilizadores, auditoria }),
     paginas: Object.assign(new ServicoPaginas({ paginas: r.paginas, auditoria, filtroHtml: filtrarCamposHtml, relogio }), { aoPublicar: (c, id) => traducoes.agendar(c, id) }),
     privacidade: new ServicoPrivacidade({ prisma, notificacoes, auditoria, relogio, conservacao: config.conservacao }),
