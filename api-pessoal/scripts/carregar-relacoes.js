@@ -63,10 +63,10 @@ export async function carregarRelacoes(contentor, dados, u = QUEM, { pastaFotos 
 }
 
 /*
-  Os militares da relação dos agregados que já tinham ficha como «Efectivo» (as cargas de antes de 30/11/2026 não
-  conheciam o vínculo de agregado): passam a «Agregado (aguarda nomeação)» só as fichas que a própria relação marcou
-  (observação «Militar agregado da ESG…»), com a unidade onde aguardam se não tiverem nenhuma. As outras com o mesmo
-  NIP (já nomeadas, ou mudadas à mão) ficam como estão e vão para conferir. Nada se apaga.
+  Os militares da relação dos agregados que já tinham ficha como «Efectivo» (as cargas de antes de 30/11/2026 e o
+  registo à mão não conheciam o vínculo de agregado): passam a «Agregado (aguarda nomeação)», com a observação e a
+  unidade onde aguardam se não tiverem nenhuma. Só fica como está (e vai para conferir) quem já tem uma nomeação
+  registada no Pessoal. Nada se apaga.
 */
 export async function carregarAgregados(contentor, militares, u = QUEM) {
   const { bd } = contentor
@@ -78,9 +78,10 @@ export async function carregarAgregados(contentor, militares, u = QUEM) {
   for (const m of ag) {
     const p = await bd.pessoa.findFirst({ where: { nip: String(m.nip) }, select: { id: true, nome: true, vinculo: true, unidadeId: true, observacoes: true } })
     if (!p || p.vinculo !== 'funcionario') continue
-    if (!/militar agregado/i.test(p.observacoes ?? '')) { conferir.push(`${p.nome} (${m.nip}): está na relação dos agregados, mas a ficha está como Efectivo (sem a observação de agregado) — confira a «Função principal».`); continue }
+    if (await bd.evento.count({ where: { pessoaId: p.id, tipo: 'nomeacao' } })) { conferir.push(`${p.nome} (${m.nip}): está na relação dos agregados, mas já tem uma nomeação no Pessoal — fica como Efectivo (confira).`); continue }
     const un = !p.unidadeId && m.unidade ? unidades.find((x) => sem(x.nome) === sem(m.unidade)) : null
-    await bd.pessoa.update({ where: { id: p.id }, data: { vinculo: 'agregado', ...(un ? { unidadeId: un.id } : {}) } })
+    const obs = /militar agregado/i.test(p.observacoes ?? '') || !m.observacoes ? {} : { observacoes: [p.observacoes, m.observacoes].filter(Boolean).join(' · ').slice(0, 2000) }
+    await bd.pessoa.update({ where: { id: p.id }, data: { vinculo: 'agregado', ...obs, ...(un ? { unidadeId: un.id } : {}) } })
     await contentor.servicos.auditoria?.registar?.(u, 'editar_ficha', `${p.nome} (#${p.id})`, { campos: ['vinculo'], motivo: 'relação dos militares agregados' })
     feitos.push(`${p.nome} (${m.nip})${un ? ` — ${un.nome}` : ''}`)
   }

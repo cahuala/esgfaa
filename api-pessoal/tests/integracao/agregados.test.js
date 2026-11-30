@@ -70,13 +70,19 @@ describe('Militares agregados (à espera da nomeação)', () => {
     assert.ok(efectivo.id)
   })
 
-  it('a carga passa a agregado a ficha antiga marcada pela relação (e só essa)', async () => {
+  it('a carga passa a agregado a ficha que está na relação (mesmo registada à mão), menos a já nomeada', async () => {
     const bd = amb.contentor.bd
     const antigo = (await adm.post('/api/pessoas').send(militar({ nome: 'Capitão Agregado Antigo', nip: 'NIPAGR5', observacoes: 'Militar agregado da ESG: Aguarda Nomeação na CIM' })).expect(201)).body
     const outro = (await adm.post('/api/pessoas').send(militar({ nome: 'Capitão Ja Nomeado', nip: 'NIPAGR6' })).expect(201)).body
-    const linha = (nip, nome) => ({ nip, nome, tipo: 'militar', vinculo: 'Agregado (aguarda nomeação)', posto: 'Capitão', ramo: 'EXE', fps: 'QP' })
-    const r = (await carregarRelacoes(amb.contentor, { militares: [linha('NIPAGR5', 'Capitão Agregado Antigo'), linha('NIPAGR6', 'Capitão Ja Nomeado')] })).join('\n')
+    await bd.evento.create({ data: { pessoaId: outro.id, tipo: 'nomeacao', data: new Date('2026-10-01'), cargoNome: 'Um cargo' } })
+    // registado à mão como Efectivo, sem a observação: também passa a agregado (está na relação)
+    const amao = (await adm.post('/api/pessoas').send(militar({ nome: 'Tenente Registado A Mao', nip: 'NIPAGR4' })).expect(201)).body
+    const linha = (nip, nome) => ({ nip, nome, tipo: 'militar', vinculo: 'Agregado (aguarda nomeação)', posto: 'Capitão', ramo: 'EXE', fps: 'QP', observacoes: 'Militar agregado da ESG: Aguarda Nomeação na CIM' })
+    const r = (await carregarRelacoes(amb.contentor, { militares: [linha('NIPAGR5', 'Capitão Agregado Antigo'), linha('NIPAGR6', 'Capitão Ja Nomeado'), linha('NIPAGR4', 'Tenente Registado A Mao')] })).join('\n')
     assert.equal((await bd.pessoa.findUnique({ where: { id: antigo.id } })).vinculo, 'agregado', r)
+    const m = await bd.pessoa.findUnique({ where: { id: amao.id } })
+    assert.equal(m.vinculo, 'agregado', r)
+    assert.match(m.observacoes, /Militar agregado da ESG/)
     assert.equal((await bd.pessoa.findUnique({ where: { id: outro.id } })).vinculo, 'funcionario')
     assert.match(r, /Capitão Ja Nomeado.*confira/)
   })

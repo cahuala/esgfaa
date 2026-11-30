@@ -153,6 +153,12 @@ def militar(origem, d, agregado=False):
     else: conferir.append(f'{origem}: {nome} — posto «{d.get("posto", "")}» sem correspondência (entra sem posto: corrigir na ficha)')
     if ramo(d.get('ramo', '')): linha['ramo'] = ramo(d['ramo'])
     if fps(d.get('fps', '')): linha['fps'] = fps(d['fps'])
+    else:
+        # sem a forma de serviço na relação a ficha não entraria (o Pessoal exige-a): QP, para confirmar na ficha
+        # os cabos e os soldados só existem no SMO (art. 127.º); os oficiais e os sargentos, QP
+        linha['fps'] = 'SMO' if re.search(r'cabo|soldado', sem(linha.get('posto', ''))) else 'QP'
+        linha['fpsPorConfirmar'] = True
+        conferir.append(f'{origem}: {linha["nome"]} ({nip}) — sem forma de serviço na relação: entra como {linha["fps"]} (confirmar na ficha)')
     for k, campo in [('d/nasc', 'dataNascimento'), ('d/incorp', 'dataIngresso')]:
         if re.match(r'^\d{2}/\d{2}/\d{4}$', d.get(k, '')): linha[campo] = d[k]
     h = habilitacao(d.get('hab lit', '') or d.get('hab.lit.', ''))
@@ -160,7 +166,7 @@ def militar(origem, d, agregado=False):
     if d.get('asec'): linha['especialidade'] = d['asec']
     texto = d.get('cargo', '')
     if agregado:
-        linha['observacoes'] = f'Militar agregado da ESG{": " + d["situacao"] if d.get("situacao") else ""}'
+        linha['observacoes'] = f'Militar agregado da ESG{": " + d["situacao"] if d.get("situacao") else ""}{" · forma de serviço por confirmar (a relação não a dizia)" if linha.pop("fpsPorConfirmar", False) else ""}'
         # agregado: registado no Pessoal, fora do efectivo até à nomeação
         linha['vinculo'] = 'Agregado (aguarda nomeação)'
     # o agregado também fica no cargo (decisão da Escola), com a observação «aguarda nomeação»: não conta no efectivo
