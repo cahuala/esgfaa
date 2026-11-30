@@ -13,6 +13,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { postoOficial } from '../src/dominio/academico/pessoas/postos.js'
 
 // quem carrega: a instalação (fica no registo de actividades)
 const INSTALACAO = { id: null, nome: 'Instalação (carga inicial do arquivo)', papel: 'administrador', pode: () => true, exigir: () => {} }
@@ -88,7 +89,32 @@ export async function carregarInicial(contentor, pasta) {
   // no fim: os anos lectivos anteriores ao actual ficam fechados (só consulta e impressão)
   const fechados = await contentor.servicos.administracaoEscolar.anosLetivos.fecharAnteriores().catch(() => [])
   if (fechados.length) linhas.push(`Anos lectivos fechados (anteriores ao actual: só consulta e impressão): ${fechados.join(', ')}.`, '')
+  linhas.push(...await corrigirPostos(contentor.prisma))
   return linhas
+}
+
+/*
+  Os postos das contas escritos como na lei: as contas criadas pelas pautas do arquivo e pelas listas ficaram com o
+  posto como vinha escrito («T. Coronel», «BRIGA», «Sup-Chefe», «tenente_coronel»…). Muda só o que se reconhece (os
+  postos das forças estrangeiras ficam como estão, com o equivalente das FAA para ordenar); o que vem do Pessoal já
+  está certo. Corre em todas as actualizações (o que já está certo não muda).
+*/
+export async function corrigirPostos(prisma) {
+  const contas = await prisma.contaPortal.findMany({ where: { tipo: { in: ['estudante', 'docente'] } }, select: { id: true, dados: true } })
+  const exemplos = new Map()
+  let n = 0
+  for (const c of contas) {
+    const d = c.dados ?? {}
+    if (!d.posto) continue
+    const po = postoOficial(d.posto, d.ramo)
+    const novo = { ...d, posto: po.posto, ...(po.postoEquivalente && !d.postoEquivalente ? { postoEquivalente: po.postoEquivalente } : {}) }
+    if (novo.posto === d.posto && novo.postoEquivalente === d.postoEquivalente) continue
+    await prisma.contaPortal.update({ where: { id: c.id }, data: { dados: novo } })
+    n++
+    if (novo.posto !== d.posto) exemplos.set(`${d.posto} → ${novo.posto}`, (exemplos.get(`${d.posto} → ${novo.posto}`) ?? 0) + 1)
+  }
+  const semPosto = contas.filter((c) => !c.dados?.posto).length
+  return n || semPosto ? ['', `Postos: ${n} conta(s) com o posto escrito como na lei.${semPosto ? ` ${semPosto} conta(s) sem posto (civis, ou à espera do Sistema de Pessoal).` : ''}`, ...[...exemplos].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => `   ${k} (${v})`)] : []
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

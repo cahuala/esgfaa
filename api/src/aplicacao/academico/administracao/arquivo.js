@@ -1,4 +1,5 @@
 import { ErroValidacao } from '../../../dominio/comum/erros.js'
+import { postoOficial } from '../../../dominio/academico/pessoas/postos.js'
 import { MODELOS_PLANO, mencao, NOTA_MINIMA, resultadoCurso, validarPlano } from '../../../dominio/academico/avaliacao/planoCurso.js'
 import { noCatalogo } from '../../../dominio/academico/cadeirasCatalogo.js'
 import { datasPadrao } from '../../../dominio/academico/anoLetivo.js'
@@ -192,7 +193,8 @@ export class ServicoArquivoAcademico {
       // o ramo e o posto que faltam na conta (só o que está em branco; o que veio do Pessoal não muda)
       for (const l of linhas) {
         const d = l.conta.dados ?? {}
-        const falta = Object.fromEntries([['ramo', l.ramo], ['posto', l.posto], ['departamento', l.unidade]].filter(([k, v]) => v && !d[k]))
+        const po = postoOficial(l.posto, l.ramo || d.ramo)
+        const falta = Object.fromEntries([['ramo', l.ramo], ['posto', po.posto], ['postoEquivalente', po.postoEquivalente], ['departamento', l.unidade]].filter(([k, v]) => v && !d[k]))
         if (Object.keys(falta).length) { l.conta.dados = { ...d, ...falta }; await this.prisma.contaPortal.update({ where: { id: l.conta.id }, data: { dados: l.conta.dados } }) }
       }
       await this.anosLetivos.garantir(t.anoLetivo)
@@ -335,7 +337,7 @@ export class ServicoArquivoAcademico {
       const ucs = turma ? await this.prisma.unidadeCurricular.findMany({ where: { turmaId: turma.id }, include: { docentes: true } }) : []
       const doModelo = modelo ? modelo.cadeiras.filter((c) => !ucs.some((u) => u.codigo === c.codigo)) : []
       const todas = [...ucs.map((u) => ({ codigo: u.codigo, nome: u.nome, departamento: u.departamento, docentes: u.docentes, existe: u })), ...doModelo.map((c) => ({ codigo: c.codigo, nome: c.nome, departamento: '', docentes: [], modelo: c }))]
-      const estudantes = (t?.estudantes ?? []).map((e) => ({ nip: txt(e?.nip, 20), nome: txt(e?.nome, 200) })).filter((e) => e.nome)
+      const estudantes = (t?.estudantes ?? []).map((e) => ({ nip: txt(e?.nip, 20), nome: txt(e?.nome, 200), posto: txt(e?.posto, 60), ramo: txt(e?.ramo, 20) })).filter((e) => e.nome)
       const comConta = estudantes.map((e) => ({ e, c: conta('estudante', e.nip, e.nome) }))
       r.discentes = estudantes.length
       r.comConta = comConta.filter((x) => x.c).length
@@ -345,6 +347,13 @@ export class ServicoArquivoAcademico {
           x.c = await this.#criarConta(x.e)
           if (x.c) contas.push({ ...x.c, tipo: 'estudante' })
           else r.semConta.push(`${x.e.nome}${x.e.nip ? ` (${x.e.nip})` : ''}`)
+        }
+        // o posto e o ramo da lista na conta que ainda não os tem (o que veio do Pessoal não muda)
+        for (const x of comConta.filter((y) => y.c?.id && (y.e.posto || y.e.ramo))) {
+          const d = (await this.prisma.contaPortal.findUnique({ where: { id: x.c.id }, select: { dados: true } }))?.dados ?? {}
+          const po = postoOficial(x.e.posto, x.e.ramo || d.ramo)
+          const falta = Object.fromEntries([['posto', po.posto], ['postoEquivalente', po.postoEquivalente], ['ramo', x.e.ramo]].filter(([k, v]) => v && !d[k]))
+          if (Object.keys(falta).length) await this.prisma.contaPortal.update({ where: { id: x.c.id }, data: { dados: { ...d, ...falta } } })
         }
       }
       for (const c of todas) {
@@ -478,7 +487,7 @@ export class ServicoArquivoAcademico {
     const ano = (this.relogio?.agora() ?? new Date()).getFullYear()
     for (let tentativa = 0; tentativa < 4; tentativa++) {
       try {
-        const c = await this.contas.criar({ tipo: 'estudante', numero: numeroConta('estudante', ano, await this.contas.proximaSequencia('estudante', ano)), nome: e.nome, email, senha: await this.cifra.cifrar(senhaInicial()), ativo, dados: { nip: e.nip || '', posto: e.posto || '', ramo: e.ramo || '', departamento: e.unidade || '' } })
+        const c = await this.contas.criar({ tipo: 'estudante', numero: numeroConta('estudante', ano, await this.contas.proximaSequencia('estudante', ano)), nome: e.nome, email, senha: await this.cifra.cifrar(senhaInicial()), ativo, dados: { nip: e.nip || '', ...postoOficial(e.posto, e.ramo), ramo: e.ramo || '', departamento: e.unidade || '' } })
         return { id: c.id, nome: c.nome, dados: c.dados }
       } catch (erro) {
         if (!/Número/.test(erro.message)) throw erro
