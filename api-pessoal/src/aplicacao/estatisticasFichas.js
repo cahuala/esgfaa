@@ -1,3 +1,5 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { exigir } from './sessao.js'
 import { VINCULOS } from '../dominio/pessoal/ficha.js'
 
@@ -32,8 +34,29 @@ const contar = (m, k, n = 1) => m.set(k, (m.get(k) ?? 0) + n)
 const lista = (m, rotulo = (k) => k) => [...m].map(([k, v]) => ({ chave: k, rotulo: rotulo(k), valor: v })).sort((a, b) => b.valor - a.valor)
 
 export class ServicoEstatisticasFichas {
-  constructor({ bd }) {
-    this.bd = bd
+  constructor({ bd, pastaFotos = null }) {
+    Object.assign(this, { bd, pastaFotos })
+  }
+
+  /*
+    As fotografias que estão mesmo nas fichas de hoje (fichas activas): com fotografia ligada e o ficheiro no disco,
+    ligada mas sem o ficheiro (para pôr de novo) e sem fotografia, por tipo (militares, agregados, civis…).
+  */
+  async #fotografias() {
+    const ps = await this.bd.pessoa.findMany({ where: { ativo: true }, select: { tipo: true, vinculo: true, fotoId: true } })
+    const grupos = new Map()
+    for (const p of ps) {
+      const g = p.vinculo === 'agregado' ? 'Militares agregados' : p.vinculo === 'domiciliar' ? 'Domiciliares' : p.vinculo === 'estudante' ? 'Estudantes' : p.vinculo === 'docente' ? 'Docentes de fora' : p.tipo === 'militar' ? 'Militares' : 'Civis'
+      const x = grupos.get(g) ?? { grupo: g, total: 0, comFotografia: 0, semFicheiro: 0, semFotografia: 0 }
+      x.total++
+      if (!p.fotoId) x.semFotografia++
+      else if (this.pastaFotos && !fs.existsSync(path.join(this.pastaFotos, path.basename(p.fotoId)))) x.semFicheiro++
+      else x.comFotografia++
+      grupos.set(g, x)
+    }
+    const l = [...grupos.values()].sort((a, b) => b.total - a.total)
+    const soma = (k) => l.reduce((n, x) => n + x[k], 0)
+    return { grupos: l, total: soma('total'), comFotografia: soma('comFotografia'), semFicheiro: soma('semFicheiro'), semFotografia: soma('semFotografia') }
   }
 
   async calcular(u, { de, ate } = {}) {
@@ -64,6 +87,7 @@ export class ServicoEstatisticasFichas {
     const porFicha = new Map()
     const fichas = new Set()
     let criadas = 0
+    let fotosPorPessoas = 0
 
     for (const r of registos) {
       const id = idDe(r.alvo)
@@ -79,7 +103,7 @@ export class ServicoEstatisticasFichas {
       if (id) q.fichas.add(id)
       porUtilizador.set(r.utilizador, q)
       if (r.acao === 'editar_ficha') for (const c of Array.isArray(r.detalhes?.campos) ? r.detalhes.campos : []) contar(porCampo, c)
-      if (r.acao === 'mudar_foto') contar(porCampo, 'fotografia')
+      if (r.acao === 'mudar_foto') { contar(porCampo, 'fotografia'); if (!/^carregamento/i.test(r.utilizador)) fotosPorPessoas++ }
       if (!id) continue
       fichas.add(id)
       contar(porFicha, id)
@@ -93,7 +117,9 @@ export class ServicoEstatisticasFichas {
 
     return {
       periodo: { de: inicio.toISOString().slice(0, 10), ate: fim.toISOString().slice(0, 10) },
-      totais: { registos: registos.length, criadas, fichasAlteradas: fichas.size, utilizadores: porUtilizador.size, fotografias: porAcao.get('mudar_foto') ?? 0, movimentos: eventos.length },
+      // fotografiasMudadas: as que os utilizadores puseram ou mudaram (a carga das relações nominais conta à parte)
+      totais: { registos: registos.length, criadas, fichasAlteradas: fichas.size, utilizadores: porUtilizador.size, fotografiasMudadas: fotosPorPessoas, fotografiasDaCarga: (porAcao.get('mudar_foto') ?? 0) - fotosPorPessoas, movimentos: eventos.length },
+      fotografias: await this.#fotografias(),
       porMes: [...porMes.values()].map(({ fichas: f, ...m }) => ({ ...m, fichas: f.size })),
       porAcao: lista(porAcao, (k) => ACOES[k] ?? k),
       porCampo: lista(porCampo, (k) => (k === 'fotografia' ? 'Fotografia' : nomeCampo(k))),

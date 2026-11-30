@@ -49,6 +49,8 @@ export async function carregarRelacoes(contentor, dados, u = QUEM, { pastaFotos 
     for (const x of erros) linhas.push(`   - ${x.nome || x.identificacao}: ${x.erro}`)
     for (const x of r.linhas.filter((y) => y.avisos?.length)) for (const a of x.avisos) linhas.push(`   · ${x.nome}: ${a}`)
   }
+  // 2b. os militares agregados que já tinham ficha como «Efectivo» (cargas antigas): passam a agregados
+  if (dados.militares?.length) linhas.push(...await carregarAgregados(contentor, dados.militares, u))
   // 3. docentes e estudantes
   if (dados.academicos?.pessoas?.length) linhas.push(...await carregarAcademicos(contentor, dados.academicos, u))
   // 4. quem assina
@@ -57,6 +59,35 @@ export async function carregarRelacoes(contentor, dados, u = QUEM, { pastaFotos 
   if (dados.ramos?.length) linhas.push(...await carregarRamos(contentor, dados.ramos))
   // 5. fotografias
   if (pastaFotos && fs.existsSync(pastaFotos)) linhas.push(...await carregarFotos(contentor, pastaFotos, u))
+  return linhas
+}
+
+/*
+  Os militares da relação dos agregados que já tinham ficha como «Efectivo» (as cargas de antes de 30/11/2026 não
+  conheciam o vínculo de agregado): passam a «Agregado (aguarda nomeação)» só as fichas que a própria relação marcou
+  (observação «Militar agregado da ESG…»), com a unidade onde aguardam se não tiverem nenhuma. As outras com o mesmo
+  NIP (já nomeadas, ou mudadas à mão) ficam como estão e vão para conferir. Nada se apaga.
+*/
+export async function carregarAgregados(contentor, militares, u = QUEM) {
+  const { bd } = contentor
+  const ag = militares.filter((m) => /^agregado/i.test(String(m.vinculo ?? '')) && m.nip)
+  if (!ag.length) return []
+  const unidades = await bd.unidade.findMany({ select: { id: true, nome: true } })
+  const feitos = []
+  const conferir = []
+  for (const m of ag) {
+    const p = await bd.pessoa.findFirst({ where: { nip: String(m.nip) }, select: { id: true, nome: true, vinculo: true, unidadeId: true, observacoes: true } })
+    if (!p || p.vinculo !== 'funcionario') continue
+    if (!/militar agregado/i.test(p.observacoes ?? '')) { conferir.push(`${p.nome} (${m.nip}): está na relação dos agregados, mas a ficha está como Efectivo (sem a observação de agregado) — confira a «Função principal».`); continue }
+    const un = !p.unidadeId && m.unidade ? unidades.find((x) => sem(x.nome) === sem(m.unidade)) : null
+    await bd.pessoa.update({ where: { id: p.id }, data: { vinculo: 'agregado', ...(un ? { unidadeId: un.id } : {}) } })
+    await contentor.servicos.auditoria?.registar?.(u, 'editar_ficha', `${p.nome} (#${p.id})`, { campos: ['vinculo'], motivo: 'relação dos militares agregados' })
+    feitos.push(`${p.nome} (${m.nip})${un ? ` — ${un.nome}` : ''}`)
+  }
+  const linhas = []
+  if (feitos.length || conferir.length) linhas.push('', `Militares agregados: ${feitos.length} ficha(s) passaram de Efectivo a Agregado (aguarda nomeação).`)
+  for (const t of feitos) linhas.push(`   + ${t}`)
+  if (conferir.length) linhas.push('   Para conferir:', ...conferir.map((t) => `   - ${t}`))
   return linhas
 }
 

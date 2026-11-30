@@ -69,4 +69,15 @@ describe('Militares agregados (à espera da nomeação)', () => {
     assert.equal(ev?.cargoNome, c.nome)
     assert.ok(efectivo.id)
   })
+
+  it('a carga passa a agregado a ficha antiga marcada pela relação (e só essa)', async () => {
+    const bd = amb.contentor.bd
+    const antigo = (await adm.post('/api/pessoas').send(militar({ nome: 'Capitão Agregado Antigo', nip: 'NIPAGR5', observacoes: 'Militar agregado da ESG: Aguarda Nomeação na CIM' })).expect(201)).body
+    const outro = (await adm.post('/api/pessoas').send(militar({ nome: 'Capitão Ja Nomeado', nip: 'NIPAGR6' })).expect(201)).body
+    const linha = (nip, nome) => ({ nip, nome, tipo: 'militar', vinculo: 'Agregado (aguarda nomeação)', posto: 'Capitão', ramo: 'EXE', fps: 'QP' })
+    const r = (await carregarRelacoes(amb.contentor, { militares: [linha('NIPAGR5', 'Capitão Agregado Antigo'), linha('NIPAGR6', 'Capitão Ja Nomeado')] })).join('\n')
+    assert.equal((await bd.pessoa.findUnique({ where: { id: antigo.id } })).vinculo, 'agregado', r)
+    assert.equal((await bd.pessoa.findUnique({ where: { id: outro.id } })).vinculo, 'funcionario')
+    assert.match(r, /Capitão Ja Nomeado.*confira/)
+  })
 })

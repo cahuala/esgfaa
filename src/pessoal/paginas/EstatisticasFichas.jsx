@@ -76,7 +76,8 @@ export default function EstatisticasFichas() {
       subtitulo: `de ${dataPt(e.periodo.de)} a ${dataPt(e.periodo.ate)}`,
       orientacao: 'portrait',
       seccoes: [
-        { titulo: 'Resumo', colunas: t('Total'), linhas: [['Registos de alteração', e.totais.registos], ['Fichas criadas', e.totais.criadas], ['Fichas alteradas (diferentes)', e.totais.fichasAlteradas], ['Fotografias mudadas', e.totais.fotografias], ['Utilizadores que alteraram', e.totais.utilizadores], ['Movimentos na carreira', e.totais.movimentos]].map(([rotulo, valor]) => ({ rotulo, valor })), contar: false },
+        { titulo: 'Resumo', colunas: t('Total'), linhas: [['Registos de alteração', e.totais.registos], ['Fichas criadas', e.totais.criadas], ['Fichas alteradas (diferentes)', e.totais.fichasAlteradas], ['Fichas com fotografia (hoje)', e.fotografias.comFotografia], ['Fichas sem fotografia (hoje)', e.fotografias.semFotografia + e.fotografias.semFicheiro], ['Fotografias postas pelos utilizadores no período', e.totais.fotografiasMudadas], ['Fotografias postas pela carga no período', e.totais.fotografiasDaCarga], ['Utilizadores que alteraram', e.totais.utilizadores], ['Movimentos na carreira', e.totais.movimentos]].map(([rotulo, valor]) => ({ rotulo, valor })), contar: false },
+        { titulo: 'Fotografias nas fichas (hoje)', colunas: [{ titulo: 'Fichas', valor: (l) => l.grupo }, { titulo: 'Total', valor: (l) => l.total, alinhar: 'right' }, { titulo: 'Com fotografia', valor: (l) => l.comFotografia, alinhar: 'right' }, { titulo: 'Sem fotografia', valor: (l) => l.semFotografia + l.semFicheiro, alinhar: 'right' }], linhas: e.fotografias.grupos, contar: false },
         { titulo: 'Por mês', colunas: [{ titulo: 'Mês', valor: (l) => nomeMes(l.mes) }, { titulo: 'Criadas', valor: (l) => l.criadas, alinhar: 'right' }, { titulo: 'Alterações', valor: (l) => l.alteradas, alinhar: 'right' }, { titulo: 'Outras', valor: (l) => l.outras, alinhar: 'right' }, { titulo: 'Fichas', valor: (l) => l.fichas, alinhar: 'right' }], linhas: e.porMes, contar: false },
         { titulo: 'Dados que mais mudaram', colunas: t('Vezes'), linhas: e.porCampo },
         { titulo: 'Por utilizador', colunas: [{ titulo: 'Utilizador', valor: (l) => l.nome }, { titulo: 'Total', valor: (l) => l.total, alinhar: 'right' }, { titulo: 'Criadas', valor: (l) => l.criadas, alinhar: 'right' }, { titulo: 'Alterações', valor: (l) => l.alteradas, alinhar: 'right' }, { titulo: 'Fichas', valor: (l) => l.fichas, alinhar: 'right' }], linhas: e.porUtilizador },
@@ -109,11 +110,18 @@ export default function EstatisticasFichas() {
           <Cartao icone="fa-edit" titulo="Registos" valor={e.totais.registos} detalhe="alterações no período" />
           <Cartao icone="fa-user-plus" titulo="Fichas criadas" valor={e.totais.criadas} />
           <Cartao icone="fa-id-card" titulo="Fichas alteradas" valor={e.totais.fichasAlteradas} detalhe="fichas diferentes" />
-          <Cartao icone="fa-camera" titulo="Fotografias" valor={e.totais.fotografias} />
+          <Cartao icone="fa-camera" titulo="Com fotografia" valor={e.fotografias.comFotografia} detalhe={`de ${e.fotografias.total} fichas activas`} />
           <Cartao icone="fa-users-cog" titulo="Utilizadores" valor={e.totais.utilizadores} detalhe="que alteraram" />
           <Cartao icone="fa-chevron-up" titulo="Movimentos" valor={e.totais.movimentos} detalhe="promoções, nomeações…" />
         </div>
         <Painel titulo="Por mês" icone="fa-chart-bar"><PorMes meses={e.porMes} /></Painel>
+        <Painel titulo="Fotografias nas fichas (hoje)" icone="fa-camera">
+          <p className="small text-muted">As fichas activas que têm mesmo a fotografia ligada (e o ficheiro guardado). No período, {e.totais.fotografiasMudadas} fotografia(s) foram postas ou mudadas pelos utilizadores{e.totais.fotografiasDaCarga ? ` e ${e.totais.fotografiasDaCarga} pela carga das relações nominais` : ''}.</p>
+          <table className="table table-sm small mb-0"><thead><tr><th>Fichas</th><th className="text-end">Total</th><th className="text-end">Com fotografia</th><th className="text-end">Sem fotografia</th></tr></thead>
+            <tbody>{e.fotografias.grupos.map((g) => <tr key={g.grupo}><td>{g.grupo}</td><td className="text-end">{g.total}</td><td className="text-end fw-bold">{g.comFotografia}</td><td className="text-end">{g.semFotografia + g.semFicheiro}{g.semFicheiro ? <span className="text-danger ms-1" title="Ligada à ficha, mas o ficheiro não está guardado: ponha a fotografia de novo">({g.semFicheiro} sem ficheiro)</span> : null}</td></tr>)}</tbody>
+            <tfoot><tr className="fw-bold"><td>Total</td><td className="text-end">{e.fotografias.total}</td><td className="text-end">{e.fotografias.comFotografia}</td><td className="text-end">{e.fotografias.semFotografia + e.fotografias.semFicheiro}</td></tr></tfoot>
+          </table>
+        </Painel>
         <div className="row">
           <div className="col-lg-6"><Painel titulo="Dados que mais mudaram" icone="fa-list-ol"><Barras itens={e.porCampo.slice(0, 15)} /></Painel></div>
           <div className="col-lg-6">

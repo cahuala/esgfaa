@@ -32,6 +32,24 @@ describe('Estatísticas das alterações das fichas', () => {
     assert.ok(r.porMes.at(-1).alteradas >= 3)
   })
 
+  it('as fotografias contam-se pelas fichas que as têm mesmo (com o ficheiro), não pelas mudanças', async () => {
+    const fs = await import('node:fs')
+    const path = await import('node:path')
+    const pasta = amb.contentor.config.pastaFotos
+    fs.mkdirSync(pasta, { recursive: true })
+    fs.writeFileSync(path.join(pasta, 'existe-est.jpg'), 'x')
+    const bd = amb.contentor.bd
+    await bd.pessoa.update({ where: { id: a.id }, data: { fotoId: 'existe-est.jpg' } })
+    await bd.pessoa.update({ where: { id: b.id }, data: { fotoId: 'nao-existe-est.jpg' } })
+    for (let i = 0; i < 5; i++) await bd.auditoria.create({ data: { utilizador: 'carregamento das relações nominais', acao: 'mudar_foto', alvo: `x (#${a.id})` } })
+    const r = (await adm.get('/api/auditoria/estatisticas-fichas').expect(200)).body
+    assert.equal(r.fotografias.comFotografia, 1)
+    assert.equal(r.fotografias.semFicheiro, 1)
+    assert.equal(r.totais.fotografiasDaCarga, 5)
+    assert.equal(r.totais.fotografiasMudadas, 0)
+    assert.equal(r.fotografias.grupos.find((g) => g.grupo === 'Militares agregados').semFicheiro, 1)
+  })
+
   it('o período escolhido deixa de fora o resto', async () => {
     const r = (await adm.get('/api/auditoria/estatisticas-fichas').query({ de: '2020-01-01', ate: '2020-03-31' }).expect(200)).body
     assert.equal(r.totais.registos, 0)
