@@ -247,27 +247,35 @@ function Alocacao() {
 }
 
 /*
-  Alocar numa cadeira de uma turma: os docentes do ano lectivo da turma (ou todos), o papel e as horas. Os que já
-  lá estão ficam (podem tirar-se aqui). Grava-se a lista inteira da cadeira.
+  Alocar numa cadeira de uma turma: todos os docentes que vieram do Pessoal ficam disponíveis, em qualquer ano lectivo
+  (também nos anteriores): primeiro os desse ano, depois os outros (e os que já saíram, assinalados). O papel e as
+  horas. Os que já lá estão ficam (podem tirar-se aqui). Grava-se a lista inteira da cadeira.
 */
 function JanelaAlocar({ cadeira, onFechar, onFeito }) {
   const anoLetivo = cadeira.turma?.anoLetivo
   const [lista, setLista] = useState(cadeira.docentes.map((x) => ({ docenteId: x.id, nome: x.nome, papel: x.papel, horas: x.horas, estado: x.estado })))
   const [docentes, setDocentes] = useState(null)
-  const [todosDocentes, setTodosDocentes] = useState(false)
+  const [doAno, setDoAno] = useState(new Set())
   const [q, setQ] = useState('')
   const [erro, setErro] = useState('')
   const [aGravar, setAGravar] = useState(false)
   useEffect(() => {
-    const filtro = !todosDocentes && anoLetivo ? `&anoLetivo=${encodeURIComponent(anoLetivo)}` : ''
-    api(`/academico/contas?tipo=docente${filtro}`).then((l) => setDocentes(l.filter((x) => x.ativo !== false))).catch((e) => setErro(e.message))
-  }, [anoLetivo, todosDocentes])
+    Promise.all([api('/academico/contas?tipo=docente'), anoLetivo ? api(`/academico/contas?tipo=docente&anoLetivo=${encodeURIComponent(anoLetivo)}`) : Promise.resolve([])])
+      .then(([todos, desteAno]) => {
+        const ids = new Set(desteAno.map((x) => x.id))
+        setDoAno(ids)
+        // os desse ano primeiro (pela ordem hierárquica que já vem), depois os activos, depois os que já saíram
+        const grupo = (x) => (ids.has(x.id) ? 0 : x.ativo !== false ? 1 : 2)
+        setDocentes([...todos].sort((a, b) => grupo(a) - grupo(b)))
+      })
+      .catch((e) => setErro(e.message))
+  }, [anoLetivo])
   const falta = Math.max(0, cadeira.horas - lista.reduce((s, x) => s + (Number(x.horas) || 0), 0))
   const juntar = (d) => setLista([...lista, { docenteId: d.id, nome: d.nome, papel: lista.some((x) => x.papel === 'regente') ? 'assistente' : 'regente', horas: falta || cadeira.horas, estado: null }])
   const mudar = (i, campo, v) => setLista(lista.map((x, k) => (k === i ? { ...x, [campo]: v } : x)))
   const termo = q.trim().toLowerCase()
   const escolhidos = new Set(lista.map((x) => x.docenteId))
-  const opcoes = (docentes ?? []).filter((d) => !escolhidos.has(d.id) && (!termo || `${d.nome} ${d.numero ?? ''}`.toLowerCase().includes(termo))).slice(0, 12)
+  const opcoes = (docentes ?? []).filter((d) => !escolhidos.has(d.id) && (!termo || `${d.nome} ${d.numero ?? ''} ${d.dados?.nip ?? ''} ${d.dados?.posto ?? ''}`.toLowerCase().includes(termo))).slice(0, 15)
   const gravar = () => {
     setAGravar(true); setErro('')
     api(`/academico/cadeiras/${cadeira.id}/docentes`, { metodo: 'PUT', corpo: { docentes: lista.map((x) => ({ docenteId: x.docenteId, papel: x.papel, horas: Number(x.horas) || 0 })) } })
@@ -300,13 +308,13 @@ function JanelaAlocar({ cadeira, onFechar, onFeito }) {
       <h6 className="mt-3">{tx('Juntar um docente')}</h6>
       <div className="d-flex gap-2 align-items-center mb-2">
         <input className="form-control form-control-sm" placeholder={tx('Nome ou NIP')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        <label className="form-check small text-nowrap mb-0"><input type="checkbox" className="form-check-input" checked={todosDocentes} onChange={(e) => { setDocentes(null); setTodosDocentes(e.target.checked) }} /> {tx('todos os anos')}</label>
+        {docentes && <span className="small text-muted text-nowrap">{tx('{0} docente(s) disponíveis', { 0: docentes.length })}</span>}
       </div>
       {docentes === null ? <Carregando compacta /> : opcoes.length === 0 ? <p className="text-muted small">{tx('Nenhum docente encontrado.')}</p> : (
         <div className="list-group">
           {opcoes.map((d) => (
             <button key={d.id} type="button" className="list-group-item list-group-item-action py-1 d-flex justify-content-between" onClick={() => juntar(d)}>
-              <span>{d.nome}</span><span className="text-muted small">{d.numero}</span>
+              <span>{d.dados?.posto ? `${d.dados.posto} ` : ''}{d.nome}{doAno.has(d.id) && <span className="badge bg-success-subtle text-success ms-2">{tx('deste ano')}</span>}{d.ativo === false && <span className="badge bg-secondary-subtle text-secondary ms-2">{tx('saiu')}</span>}</span><span className="text-muted small">{d.dados?.nip || d.numero}</span>
             </button>
           ))}
         </div>

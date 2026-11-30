@@ -205,11 +205,15 @@ export class ServicoCadeiras {
     // quem entra de novo na cadeira fica proposto até o Comandante aprovar a distribuição da turma (o Comandante
     // aprova logo); quem já estava aprovado continua (mudar o papel ou as horas não lhe tira o acesso)
     const aprovados = new Set(c.docentes.map((d) => d.id))
-    const direto = !this.aprovacaoComandante || ctx.actor.pode('academico.homologar')
+    // um ano lectivo fechado (os anos anteriores): é só o registo de quem leccionou — fica aprovado, sem passar pelo
+    // Comandante e sem dar acesso ao portal (as notas e as turmas desse ano continuam fechadas)
+    const anoLetivo = c.turma?.anoLetivo ?? (await this.academico.turma?.(c.turmaId))?.anoLetivo
+    const historico = anoLetivo ? Boolean((await this.anosLetivos?.prisma.anoLetivo.findUnique({ where: { id: anoLetivo }, select: { fechado: true } }).catch(() => null))?.fechado) : false
+    const direto = historico || !this.aprovacaoComandante || ctx.actor.pode('academico.homologar')
     await this.academico.definirDocentes(c.id, docentes.map((d) => ({ ...d, estado: direto || aprovados.has(d.docenteId) ? 'aprovada' : 'proposta' })))
     // foi o Comandante a alocar: já está aprovado — quem ainda não tinha acesso recebe-o agora (como na aprovação)
     let fichas = []
-    if (direto) {
+    if (direto && !historico) {
       const novos = docentes.filter((d) => !aprovados.has(d.docenteId))
       if (this.aprovacaoComandante) {
         // o Comandante a alocar: a primeira aprovação (conta verificada, e-mail e a ficha de acesso)

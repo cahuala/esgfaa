@@ -6,13 +6,16 @@
 */
 const ESCRITA = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 
-// imprimir num ano fechado continua possível: a emissão dos diplomas e certificados (e a 2.ª via) é imprimir
+// imprimir num ano fechado continua possível: a emissão dos diplomas e certificados (e a 2.ª via) é imprimir;
+// e registar quem leccionou cada cadeira (o histórico dos docentes dos anos anteriores: não muda notas nem turmas)
 const IMPRIMIR = [/^\/turmas\/\d+\/certificados(\/\d+)?\/?$/]
+const HISTORICO = [['PUT', /^\/cadeiras\/\d+\/docentes\/?$/]]
 
 export function bloquearAnoFechado(anos, regras, { doCorpo = [] } = {}) {
   return async (req, res, next) => {
     if (!ESCRITA.has(req.method)) return next()
     if (req.method === 'POST' && IMPRIMIR.some((re) => re.test(req.path))) return next()
+    if (HISTORICO.some(([m, re]) => m === req.method && re.test(req.path))) return next()
     try {
       for (const [re, chave] of regras) {
         const m = re.exec(req.path)
