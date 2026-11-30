@@ -61,7 +61,7 @@ export class ServicoImportacao {
     if (!Array.isArray(linhas) || !linhas.length) throw invalido('A folha não tem linhas.')
     if (linhas.length > 3000) throw invalido('No máximo 3000 linhas de cada vez.')
     const unidades = await this.bd.unidade.findMany()
-    const cargos = await this.bd.cargo.findMany({ include: { _count: { select: { pessoas: { where: { ativo: true } } } } } })
+    const cargos = await this.bd.cargo.findMany({ include: { _count: { select: { pessoas: { where: { ativo: true, vinculo: { not: 'agregado' } } } } } } })
     const ocupacao = new Map(cargos.map((c) => [c.id, c._count.pessoas]))
     // os oficiais pelo NIP (os domiciliares ficam afectos a um)
     const oficiais = new Map((await this.bd.pessoa.findMany({ where: { tipo: 'militar', nip: { not: null } }, select: { id: true, nip: true } })).map((p) => [String(p.nip).toUpperCase(), p.id]))
@@ -115,7 +115,8 @@ export class ServicoImportacao {
         const final = { ...(existente ?? {}), ...d }
         const problema = problemaNaFicha(final)
         if (problema) throw invalido(problema[1])
-        if (d.cargoId && d.cargoId !== existente?.cargoId) {
+        // o agregado fica no cargo, mas não conta como efectivo: não ocupa vaga nem alarga o cargo
+        if (d.cargoId && d.cargoId !== existente?.cargoId && final.vinculo !== 'agregado') {
           const c = cargos.find((x) => x.id === d.cargoId)
           // cargo já ocupado: a relação nominal manda (mais de uma pessoa no cargo); o cargo ganha um lugar
           if (ocupacao.get(c.id) >= c.vagas) {

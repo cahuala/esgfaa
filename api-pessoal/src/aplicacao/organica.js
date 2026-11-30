@@ -169,15 +169,16 @@ export class ServicoOrganica {
     exigir(u, 'ver')
     const l = await this.bd.cargo.findMany({
       where: unidadeId ? { unidadeId: Number(unidadeId) } : {},
-      include: { unidade: { select: { nome: true, sigla: true } }, pessoas: { where: { ativo: true }, select: { id: true, nome: true, posto: true, ramo: true, categoriaCivil: true, fotoId: true, nip: true, numeroAgente: true } } },
+      include: { unidade: { select: { nome: true, sigla: true } }, pessoas: { where: { ativo: true }, select: { id: true, vinculo: true, nome: true, posto: true, ramo: true, categoriaCivil: true, fotoId: true, nip: true, numeroAgente: true } } },
       orderBy: [{ unidadeId: 'asc' }, { id: 'asc' }],
     })
     const unidades = await this.bd.unidade.findMany({ select: { id: true, nome: true, sigla: true, paiId: true } })
     const caminho = (id) => { const r = []; for (let x = unidades.find((y) => y.id === id); x; x = unidades.find((y) => y.id === x.paiId)) r.unshift(x.sigla || x.nome); return r.join(' › ') }
     return l.map((c) => ({
       ...c, unidadeNome: c.unidade?.nome ?? '', unidadeCaminho: c.unidadeId ? caminho(c.unidadeId) : '', funcaoNome: FUNCOES[c.funcao] ?? '', postoRequeridoNome: c.postoRequerido ? nomeDoPosto(c.postoRequerido) : '',
-      categoria: categoriaDoCargo(c), ocupados: c.pessoas.length, livres: Math.max(0, c.vagas - c.pessoas.length),
-      ocupantes: c.pessoas.map((p) => ({ id: p.id, nome: p.nome, fotoId: p.fotoId, nip: p.nip, ident: p.nip || p.numeroAgente || '', descricao: p.posto ? nomeDoPosto(p.posto, p.ramo) : p.categoriaCivil ?? 'Civil' })),
+      // os agregados (à espera da nomeação) estão no cargo mas não o ocupam: o lugar continua livre
+      categoria: categoriaDoCargo(c), ocupados: c.pessoas.filter((p) => p.vinculo !== 'agregado').length, livres: Math.max(0, c.vagas - c.pessoas.filter((p) => p.vinculo !== 'agregado').length),
+      ocupantes: c.pessoas.map((p) => ({ id: p.id, nome: p.nome, fotoId: p.fotoId, nip: p.nip, ident: p.nip || p.numeroAgente || '', agregado: p.vinculo === 'agregado', descricao: `${p.posto ? nomeDoPosto(p.posto, p.ramo) : p.categoriaCivil ?? 'Civil'}${p.vinculo === 'agregado' ? ' · agregado (aguarda nomeação)' : ''}` })),
       unidade: undefined, pessoas: undefined,
     }))
   }

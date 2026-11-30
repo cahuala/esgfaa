@@ -103,7 +103,7 @@ export class ServicoPainel {
       this.bd.licenca.findMany({ where: { fim: { gte: new Date(`${anoAtual}-01-01`) } }, select: { tipo: true, inicio: true, fim: true, pessoaId: true } }),
       this.bd.proposta.findMany({ select: { estado: true, tipo: true, id: true, titulo: true, submetidaEm: true, _count: { select: { itens: true } } } }),
       this.bd.evento.findMany({ where: { data: { gte: new Date(Date.UTC(anoAtual - 1, hoje.getUTCMonth() + 1, 1)) }, tipo: { in: ['promocao', 'graduacao', 'nomeacao', 'exoneracao', 'progressao'] } }, select: { tipo: true, data: true } }),
-      this.bd.cargo.findMany({ select: { vagas: true, tipo: true, _count: { select: { pessoas: { where: { ativo: true } } } } } }),
+      this.bd.cargo.findMany({ select: { vagas: true, tipo: true, _count: { select: { pessoas: { where: { ativo: true, vinculo: { not: 'agregado' } } } } } } }),
     ])
     const emLicenca = new Set(licencas.filter((l) => l.inicio.toISOString().slice(0, 10) <= hojeTxt && l.fim.toISOString().slice(0, 10) >= hojeTxt).map((l) => l.pessoaId))
     const lugares = cargos.reduce((s, c) => s + c.vagas, 0)

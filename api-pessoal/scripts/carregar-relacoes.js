@@ -114,14 +114,21 @@ export async function carregarFotos(contentor, pasta, u = QUEM) {
 export async function carregarCargos(contentor, lista, u = QUEM) {
   const { bd } = contentor
   const linhas = ['', 'Quem assina os documentos:']
-  const cargos = await bd.cargo.findMany({ select: { id: true, nome: true, unidade: { select: { nome: true } } } })
+  const cargos = await bd.cargo.findMany({ select: { id: true, nome: true, unidadeId: true, unidade: { select: { nome: true } } } })
   for (const l of lista) {
     const c = cargos.find((x) => sem(x.nome) === sem(l.cargo) && (!l.unidade || sem(x.unidade?.nome) === sem(l.unidade)))
     const p = l.nip ? await bd.pessoa.findFirst({ where: { nip: String(l.nip) }, include: { cargo: true } }) : null
     if (!c) { linhas.push(`   - ${l.cargo}: o cargo não existe na orgânica.`); continue }
     if (!p || !parecidos(p.nome, l.nome)) { linhas.push(`   - ${l.nome} (${l.nip}): sem ficha com este NIP e este nome.`); continue }
-    const ocupante = await bd.pessoa.findFirst({ where: { cargoId: c.id, ativo: true }, select: { nome: true } })
     if (p.cargoId === c.id) { linhas.push(`   · ${p.nome}: já é ${c.nome}.`); continue }
+    // o agregado fica no cargo à espera da nomeação: sem «nomeação» na história e sem contar como ocupante
+    if (p.vinculo === 'agregado') {
+      if (p.cargoId) { linhas.push(`   · ${p.nome}: já tem o cargo ${p.cargo?.nome ?? ''} (fica como está).`); continue }
+      await bd.pessoa.update({ where: { id: p.id }, data: { cargoId: c.id, unidadeId: c.unidadeId ?? p.unidadeId } })
+      linhas.push(`   + ${p.nome}: ${c.nome} (agregado, aguarda a nomeação).`)
+      continue
+    }
+    const ocupante = await bd.pessoa.findFirst({ where: { cargoId: c.id, ativo: true, vinculo: { not: 'agregado' } }, select: { nome: true } })
     if (ocupante) { linhas.push(`   · ${c.nome}: já ocupado por ${ocupante.nome} (fica como está).`); continue }
     if (p.cargoId) { linhas.push(`   · ${p.nome}: já tem o cargo ${p.cargo?.nome ?? ''} (fica como está).`); continue }
     await bd.$transaction((tx) => aplicarAlteracao(tx, 'nomeacao', p, { cargoId: c.id }, null, { documento: l.fonte ?? '', entidade: '', criadoPor: u.email }))

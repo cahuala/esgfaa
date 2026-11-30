@@ -124,6 +124,23 @@ fps = lambda t: {'qp': 'QP', 'smc': 'SMC', 'smo': 'SMO', 'smr': 'SMR'}.get(sem(t
 militares, civis, cargos, conferir = [], [], [], []
 vistos = set()
 
+# os agregados: os cargos escritos de outra maneira na relação (só os que não deixam dúvida) e a unidade onde aguardam
+# a nomeação (a «situação»: «Aguarda Nomeação no Centro Médico»), para os que não têm cargo na orgânica
+CARGOS_AGREGADOS = [(r'oficial de campo do c[ao]mandante', 'Oficial de Campo do Comandante da Escola Superior de Guerra', 'Comando'),
+                    (r'oficial operativo da\s+cim\b', 'Oficial Operativo da Repartição de Contra-Inteligência Militar da Escola Superior de Guerra', 'Repartição de Contra-Inteligência Militar')]
+UNIDADES_AGREGADOS = [(r'centro m[eé]dico', 'Centro Médico'), (r'\bcim\b|contra.intelig', 'Repartição de Contra-Inteligência Militar'), (r'log[ií]stica', 'Repartição de Logística'),
+                      (r'ed\.?\s*patri|educa[cç][aã]o patri', 'Repartição de Educação Patriótica'), (r'pessoal e quadros', 'Repartição de Pessoal e Quadros'),
+                      (r'sa[uú]de', 'Repartição de Saúde'), (r'dir\.?\s*(de\s+)?ensino|direc[cç][aã]o de ensino|director de ensino', 'Direcção de Ensino'), (r'comand', 'Comando')]
+def cargo_do_agregado(texto, situacao):
+    t = sem(texto)
+    for padrao, cargo, unidade in CARGOS_AGREGADOS:
+        if re.search(padrao, t): return {'cargo': cargo, 'unidade': unidade}
+    c = cargo_da_orgânica(texto)
+    if c: return c
+    for padrao, unidade in UNIDADES_AGREGADOS:
+        if re.search(padrao, sem(situacao)) or re.search(padrao, t): return {'unidade': unidade}
+    return None
+
 def militar(origem, d, agregado=False):
     nip = re.sub(r'\D', '', d.get('nip', ''))
     nome = d.get('nome completo', '')
@@ -146,12 +163,16 @@ def militar(origem, d, agregado=False):
         linha['observacoes'] = f'Militar agregado da ESG{": " + d["situacao"] if d.get("situacao") else ""}'
         # agregado: registado no Pessoal, fora do efectivo até à nomeação
         linha['vinculo'] = 'Agregado (aguarda nomeação)'
-    if texto and not agregado:
+    # o agregado também fica no cargo (decisão da Escola), com a observação «aguarda nomeação»: não conta no efectivo
+    if texto:
         linha['funcaoActual'] = texto[:120]
-        c = cargo_da_orgânica(texto)
-        if c:
+        c = cargo_do_agregado(texto, d.get('situacao', '')) if agregado else cargo_da_orgânica(texto)
+        if agregado and c and not c.get('cargo'):
+            linha['unidade'] = c['unidade']
+            conferir.append(f'{origem}: {linha["nome"]} ({nip}) — agregado: o cargo «{texto}» não está na orgânica; fica na unidade {c["unidade"]} e com a função escrita (o cargo põe-se à mão)')
+        elif c:
             linha.update(c)
-            cargos.append({'nip': nip, 'nome': linha['nome'], 'cargo': c['cargo'], 'unidade': c['unidade'], 'fonte': 'Relação nominal de todos os militares da ESG (2026)'})
+            cargos.append({'nip': nip, 'nome': linha['nome'], 'cargo': c['cargo'], 'unidade': c['unidade'], 'fonte': 'Relação nominal dos militares agregados da ESG (2026)' if agregado else 'Relação nominal de todos os militares da ESG (2026)'})
         else: conferir.append(f'{origem}: {linha["nome"]} ({nip}) — cargo «{texto}» sem correspondência única na orgânica (fica a função; o cargo põe-se à mão)')
     militares.append(linha)
 

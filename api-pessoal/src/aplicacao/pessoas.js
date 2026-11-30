@@ -673,7 +673,14 @@ export class ServicoPessoas {
     if (p.vinculo !== 'agregado') throw invalido('Esta ficha não está agregada.', 'vinculo')
     await this.editar(u, pessoaId, { vinculo: 'funcionario', outrosVinculos: (p.outrosVinculos ?? []).filter((v) => v !== 'funcionario') }, { silencioso: true })
     const doc = String(documento ?? '').trim()
-    await this.bd.evento.create({ data: { pessoaId, tipo: 'colocacao', data: new Date(data), descricao: `Nomeado para a Escola (deixa de estar agregado)${doc ? ` — ${doc}` : ''}.`, criadoPor: u.email } })
+    const cargo = p.cargoId ? await this.bd.cargo.findUnique({ where: { id: p.cargoId }, select: { nome: true } }) : null
+    // no cargo em que já estava (agregado): a nomeação para esse cargo fica na história, com a data de hoje no cargo
+    if (cargo) {
+      await this.bd.pessoa.update({ where: { id: pessoaId }, data: { dataCargo: new Date(data) } })
+      await this.bd.evento.create({ data: { pessoaId, tipo: 'nomeacao', data: new Date(data), cargoNome: cargo.nome, documento: doc, descricao: 'Nomeado (deixa de estar agregado).', criadoPor: u.email } })
+    } else {
+      await this.bd.evento.create({ data: { pessoaId, tipo: 'colocacao', data: new Date(data), descricao: `Nomeado para a Escola (deixa de estar agregado)${doc ? ` — ${doc}` : ''}.`, criadoPor: u.email } })
+    }
     await this.auditoria.registar(u, 'editar_ficha', `${p.nome} (#${p.id}): agregado → efectivo${doc ? ` (${doc})` : ''}`)
     return this.perfil(u, pessoaId)
   }

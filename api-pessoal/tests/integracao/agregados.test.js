@@ -48,4 +48,25 @@ describe('Militares agregados (à espera da nomeação)', () => {
     const p = await amb.contentor.bd.pessoa.findFirst({ where: { nip: 'NIPAGR9' } })
     assert.equal(p?.vinculo, 'agregado', r)
   })
+
+  it('a relação dos agregados põe-nos no cargo sem o ocupar (nem «nomeação» na história); a nomeação regista o cargo', async () => {
+    const bd = amb.contentor.bd
+    const un = await bd.unidade.create({ data: { nome: 'Centro de Teste Agregados' } })
+    const c = await bd.cargo.create({ data: { nome: 'Oficial de Teste Agregado', unidadeId: un.id, vagas: 1 } })
+    const efectivo = (await adm.post('/api/pessoas').send(militar({ nome: 'Capitão Ocupante Efectivo', nip: 'NIPAGR7', cargoId: c.id, unidadeId: un.id })).expect(201)).body
+    const r = (await carregarRelacoes(amb.contentor, {
+      militares: [{ nip: 'NIPAGR8', nome: 'Tenente Agregado Com Cargo', tipo: 'militar', vinculo: 'Agregado (aguarda nomeação)', posto: 'Tenente', ramo: 'EXE', fps: 'QP', cargo: c.nome, unidade: un.nome, observacoes: 'Militar agregado da ESG: Aguarda Nomeação' }],
+    })).join('\n')
+    const p = await bd.pessoa.findFirst({ where: { nip: 'NIPAGR8' } })
+    assert.equal(p?.cargoId, c.id, r)
+    assert.equal((await bd.cargo.findUnique({ where: { id: c.id } })).vagas, 1)
+    assert.equal(await bd.evento.count({ where: { pessoaId: p.id, tipo: 'nomeacao' } }), 0)
+    const cargo = (await adm.get('/api/cargos').expect(200)).body.find((x) => x.id === c.id)
+    assert.equal(cargo.ocupados, 1)
+    assert.ok(cargo.ocupantes.some((o) => o.agregado && o.id === p.id))
+    await adm.post(`/api/pessoas/${p.id}/nomeacao`).send({ data: '2026-12-01', documento: 'Despacho n.º 5/2026' }).expect(200)
+    const ev = await bd.evento.findFirst({ where: { pessoaId: p.id, tipo: 'nomeacao' } })
+    assert.equal(ev?.cargoNome, c.nome)
+    assert.ok(efectivo.id)
+  })
 })

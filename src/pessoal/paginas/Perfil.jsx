@@ -166,7 +166,7 @@ export default function Perfil() {
             {p.militarAlocado && <Bloco titulo="Empregada(o) domiciliar de" icone="fa-house-user"><Link to={`/pessoas/${p.militarAlocado.id}`}>{p.militarAlocado.postoNome} {p.militarAlocado.nome}</Link><p className="small text-muted mb-0 mt-1">Não conta como trabalhador civil da Escola.</p></Bloco>}
             {p.vinculo === 'agregado' && p.ativo && (
               <Bloco titulo="Agregado — à espera da nomeação" icone="fa-user-clock">
-                <p className="small mb-2">Aparece em todas as listas, no fim dos militares, sob o título <b>«Agregados»</b> (pela hierarquia só entre eles), e pode ter declarações e os outros documentos. Não conta nos mapas estatísticos do efectivo até chegar a nomeação.</p>
+                <p className="small mb-2">{p.cargo?.nome ? <>Está no cargo <b>{p.cargo.nome}</b>, <b>aguardando a nomeação</b> (não ocupa o lugar do quadro). </> : null}Aparece em todas as listas, no fim dos militares, sob o título <b>«Agregados»</b> (pela hierarquia só entre eles), e pode ter declarações e os outros documentos. Não conta como efectivo (mapas estatísticos, cargos ocupados) até chegar a nomeação.</p>
                 {editar && <button type="button" className="btn btn-sm btn-theme" onClick={() => setModal({ nomeacao: true })}><i className="fa fa-file-signature me-1" />Chegou a nomeação: passar a efectivo</button>}
               </Bloco>
             )}
