@@ -7,6 +7,7 @@ import { ServicoPlanoFerias } from './aplicacao/planoFerias.js'
 import { CifraSenhas } from './infraestrutura/cifra.js'
 import { Tokens } from './infraestrutura/tokens.js'
 import { ServicoAuditoria } from './aplicacao/auditoria.js'
+import { ServicoEstatisticasFichas } from './aplicacao/estatisticasFichas.js'
 import { ServicoSessao } from './aplicacao/sessao.js'
 import { ServicoPessoas } from './aplicacao/pessoas.js'
 import { ServicoPropostas } from './aplicacao/propostas.js'
@@ -56,6 +57,7 @@ export function criarContentor(config, { esquema = null, agora, enviar, enviarBi
   const ausencias = new ServicoAusencias({ bd, auditoria, ...relogio })
   const servicos = {
     auditoria,
+    estatisticasFichas: new ServicoEstatisticasFichas({ bd }),
     // cópias de segurança feitas à mão (as diárias são do serviço ESG-Pessoal-Copias)
     copias: new ServicoCopias({ raiz: RAIZ, auditoria, ...(copias ?? {}) }),
     sessao: new ServicoSessao({ bd, auditoria, cifra: new CifraSenhas(), tokens: new Tokens({ segredo: config.segredoJwt, duracao: config.duracaoSessao }), inactividadeMin: config.inactividadeMin, doisFatores, despachos, chaveBi: config.chaveDados, ...relogio }),

@@ -140,7 +140,7 @@ export const ROTAS = [
   R('POST', '/utilizadores/:id/2fa/repor', 'utilizadores'),
   // o Comandante escolhe o que cada conta pode fazer (e vê a lista das contas)
   R('PUT', '/utilizadores/:id/permissoes', 'secretaria'),
-  R('GET', '/auditoria', 'auditoria'),
+  R('GET', '/auditoria', 'auditoria'), R('GET', '/auditoria/estatisticas-fichas', 'auditoria'),
   // o registo de cada exportação para Excel/PDF (de qualquer tabela, de qualquer ecrã)
   R('POST', '/auditoria/exportacao', null),
   R('PUT', '/listas/:id', 'configuracoes'), R('POST', '/listas/:id/repor', 'configuracoes'), R('PUT', '/definicoes/assinaturas', 'configuracoes'), R('POST', '/divisao-administrativa/actualizar', 'configuracoes'),

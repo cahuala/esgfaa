@@ -58,7 +58,9 @@ export const pessoa = z.object({
   localIncorporacao: opc(120), voluntario: z.union([z.boolean(), z.null()]).optional(),
   tipoDocente: z.union([z.enum(['efectivo', 'colaborador']), z.literal(''), z.null()]).optional(), categoriaDocente: opc(60), funcaoActual: opc(200), unidadeOrigem: opc(200), postoExterno: opc(60), paisNascimento: opc(60),
 }).strict()
-export const editarPessoa = pessoa.partial().strict()
+// ao editar, o que não vem fica como está: sem o valor por omissão do vínculo (o zod 4 punha-o mesmo em .partial(), e a
+// ficha do docente, do estudante ou do agregado voltava a «Efectivo» ao mudar só o telefone ou os familiares)
+export const editarPessoa = pessoa.extend({ vinculo: z.enum(['docente', 'estudante', 'funcionario', 'agregado', 'domiciliar']) }).partial().strict()
 
 const pessoaAssina = z.object({ cargoId: idOpc, substitutoId: idOpc, cargo: txt(120).default(''), nome: txt(150).default(''), posto: txt(60).default('') }).strict()
 export const assinaturas = z.object({ comandante: pessoaAssina, chefeRpq: pessoaAssina, directorEnsino: pessoaAssina.default({}), local: txt(60, 2) }).strict()

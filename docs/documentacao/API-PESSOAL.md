@@ -1,6 +1,6 @@
 # Referência da API do Sistema de Gestão de Pessoal (`api-pessoal/`)
 
-> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 219 rotas.
+> Gerado por `node scripts/documentar-api.mjs` a partir do código (não editar à mão). 220 rotas.
 
 Servidor próprio, só na rede interna, com base de dados própria. Respostas em JSON; erros como `{ "erro": "mensagem", "codigo": "..." }`. Validação com zod (`api-pessoal/src/http/esquemas.js`).
 
@@ -8,7 +8,7 @@ Servidor próprio, só na rede interna, com base de dados própria. Respostas em
 
 Só na rede interna. Sessão em cookie HttpOnly; depois de autenticar, `podeNaRota(papel, método, caminho)` decide antes de chegar ao serviço (por área: ver nas leituras, alterar nas escritas), e os serviços voltam a confirmar o que é sensível. Todas as alterações ficam na auditoria.
 
-Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 211 rotas.
+Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js) · 212 rotas.
 
 #### Desafio
 
@@ -420,6 +420,7 @@ Ficheiro: [`api-pessoal/src/http/rotas.js`](../../api-pessoal/src/http/rotas.js)
 
 | Método | Endereço | Validação | Serviço | Notas |
 |---|---|---|---|---|
+| `GET` | `/api/auditoria/estatisticas-fichas` | query: esquema na rota | `estatisticasFichas.calcular` | estatísticas das alterações feitas nas fichas (período: de/até; por omissão os últimos 12 meses) |
 | `GET` | `/api/auditoria` | query: esquema na rota | `auditoria.listar` |  |
 | `POST` | `/api/auditoria/exportacao` | body: esquema na rota | `exigir` | cada exportação para Excel ou PDF fica registada (quem levou que dados) |
 

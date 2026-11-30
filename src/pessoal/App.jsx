@@ -49,6 +49,7 @@ import Privacidade from './paginas/Privacidade'
 import PedidosDados from './paginas/PedidosDados'
 import Utilizadores from './paginas/Utilizadores'
 import Auditoria from './paginas/Auditoria'
+import EstatisticasFichas from './paginas/EstatisticasFichas'
 import { definirListas } from './listasAtuais'
 import Portal from './paginas/Portal'
 import Copias from './paginas/Copias'
@@ -183,6 +184,7 @@ export default function App() {
           <Route path="/mensagens/:id" element={<Mensagens />} />
           <Route path="/utilizadores" element={<Area id="utilizadores"><Utilizadores /></Area>} />
           <Route path="/auditoria" element={<Area id="auditoria"><Auditoria /></Area>} />
+          <Route path="/estatisticas-fichas" element={<Area id="auditoria"><EstatisticasFichas /></Area>} />
           <Route path="/portal" element={<Area id="configuracoes"><Portal /></Area>} />
           <Route path="/copias" element={<Area id="configuracoes"><Copias /></Area>} />
           <Route path="/senha" element={<MudarSenha />} />

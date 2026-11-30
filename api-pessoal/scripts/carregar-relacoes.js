@@ -262,6 +262,37 @@ export async function carregarAcademicos(contentor, ac, u = QUEM) {
   return linhas
 }
 
+/*
+  Fichas que podem ter ficado com o vínculo errado (falha corrigida a 30/11/2026: ao guardar só os familiares, o
+  registo biográfico ou a disciplina no Perfil, o vínculo voltava a «Efectivo»). Não muda nada: lista as que hoje
+  estão como efectivo, tiveram uma dessas gravações e têm sinais de serem outra coisa (docente, estudante, domiciliar).
+*/
+export async function vinculosAConferir(bd) {
+  const parciais = await bd.auditoria.findMany({ where: { acao: 'editar_ficha' }, select: { alvo: true, detalhes: true, quando: true } })
+  const ids = new Map()
+  for (const r of parciais) {
+    const c = Array.isArray(r.detalhes?.campos) ? r.detalhes.campos : []
+    const m = /#(\d+)\)/.exec(r.alvo ?? '')
+    if (m && c.includes('vinculo') && c.length <= 3 && c.some((k) => ['agregado', 'registo'].includes(k))) ids.set(Number(m[1]), r.quando)
+  }
+  if (!ids.size) return []
+  const [pessoas, ligados] = await Promise.all([
+    bd.pessoa.findMany({ where: { id: { in: [...ids.keys()] }, vinculo: 'funcionario' }, select: { id: true, nome: true, nip: true, numeroAgente: true, tipo: true, tipoDocente: true, unidadeId: true, outrosVinculos: true, anosAcademicos: { select: { papel: true, anoLetivo: true } } } }),
+    bd.auditoria.findMany({ where: { acao: 'ligar_domiciliar' }, select: { alvo: true } }),
+  ])
+  const domiciliares = new Set(ligados.map((x) => Number(/#(\d+)\)/.exec(x.alvo ?? '')?.[1])).filter(Boolean))
+  const r = []
+  for (const p of pessoas) {
+    const sinais = []
+    const papeis = [...new Set(p.anosAcademicos.map((a) => a.papel))].filter((x) => !(p.outrosVinculos ?? []).includes(x))
+    if (papeis.length) sinais.push(`anos lectivos como ${papeis.join(' e ')}`)
+    if (p.tipoDocente === 'colaborador') sinais.push('docente colaborador')
+    if (domiciliares.has(p.id) || (p.tipo === 'civil' && !p.unidadeId)) sinais.push(domiciliares.has(p.id) ? 'foi ligado(a) a um oficial (domiciliar)' : 'civil sem unidade (domiciliar?)')
+    if (sinais.length) r.push(`${p.nome} (${p.nip || p.numeroAgente || `ficha #${p.id}`}): está como Efectivo desde ${ids.get(p.id).toISOString().slice(0, 10)}; ${sinais.join('; ')}. Confira a «Função principal» na ficha.`)
+  }
+  return r
+}
+
 // corrido directamente (também no Windows, onde o caminho tem C:\ e barras ao contrário)
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [ficheiro, relatorio] = process.argv.slice(2)
@@ -275,6 +306,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let linhas
   try {
     linhas = await carregarRelacoes(contentor, JSON.parse(fs.readFileSync(ficheiro, 'utf8')), QUEM, { pastaFotos: path.join(path.dirname(ficheiro), 'fotos') })
+    const aConferir = await vinculosAConferir(contentor.bd).catch(() => [])
+    if (aConferir.length) linhas.push('', `FICHAS A CONFERIR — a função na Escola pode ter mudado para «Efectivo» sem querer (${aConferir.length}):`, ...aConferir.map((t) => `   - ${t}`))
   } finally {
     await contentor.fechar()
   }

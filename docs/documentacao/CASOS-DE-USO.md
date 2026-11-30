@@ -90,6 +90,12 @@ fotografia → gravar. **Alternativas**: importar de Excel; fotografias em lote 
 do BI (se contratada). **Regras**: dados sensíveis cifrados; tudo na auditoria. **Resultado**: a ficha aparece nos
 mapas, listas e na orgânica.
 
+### UC-P1C Estatísticas das alterações das fichas
+**Actor**: quem tem a Auditoria (supervisão, Chefe da Repartição). **Fluxo**: Administração › Estatísticas das fichas →
+período (por omissão os últimos 12 meses) → números: fichas criadas e alteradas, por mês (gráfico), por utilizador,
+os dados que mais mudam, por tipo de ficha (militares, civis, agregados…), por unidade, as fichas mais alteradas e
+os movimentos da carreira → PDF ou Excel. **Regras**: só contagens e nomes, nenhum dado pessoal das fichas.
+
 ### UC-P2 Registar estudantes e docentes e criar a conta do portal
 **Actor**: Repartição de Pessoal e Quadros. **Fluxo**: regista a pessoa (também de fora da ESG: polícia, estrangeiro,
 civil) e o ano lectivo → o sistema envia-a à Gestão Escolar (integração assinada) → imprime a **ficha de acesso**

@@ -365,6 +365,8 @@ export function rotas({ servicos: s, config }) {
   // o Comandante escolhe o que a conta pode fazer (vale logo)
   r.put('/utilizadores/:id/permissoes', validar({ params: E.pId, body: z.object({ permissoes: z.union([z.record(z.string().max(40), z.enum(['ver', 'alterar'])), z.null()]) }) }), async (req, res) => res.json(await s.sessao.definirPermissoes(u(req), req.dados.params.id, req.dados.body.permissoes)))
   r.put('/utilizadores/:id', validar({ params: E.pId, body: E.editarUtilizador }), async (req, res) => res.json(await s.sessao.editar(u(req), req.dados.params.id, req.dados.body)))
+  // estatísticas das alterações feitas nas fichas (período: de/até; por omissão os últimos 12 meses)
+  r.get('/auditoria/estatisticas-fichas', validar({ query: z.object({ de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }) }), async (req, res) => res.json(await s.estatisticasFichas.calcular(u(req), req.dados.query)))
   r.get('/auditoria', validar({ query: z.object({ de: z.string().max(10).optional(), ate: z.string().max(10).optional(), utilizador: z.string().max(200).optional(), acao: z.string().max(40).optional() }) }), async (req, res) => res.json(await s.auditoria.listar(u(req), req.dados.query)))
   // cada exportação para Excel ou PDF fica registada (quem levou que dados)
   r.post('/auditoria/exportacao', validar({ body: z.object({ tabela: z.string().max(120), formato: z.enum(['excel', 'pdf']), linhas: z.number().int().min(0).max(1_000_000) }) }), async (req, res) => {

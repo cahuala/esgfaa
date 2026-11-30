@@ -188,6 +188,7 @@ export default function Layout({ children }) {
             {<Item para="/listas" area="configuracoes" icone="fa-list-alt" texto="Listas do sistema" />}
             {<Item para="/assinaturas" area="configuracoes" icone="fa-signature" texto="Assinaturas dos documentos" />}
             {<Item para="/auditoria" area="auditoria" icone="fa-shield-alt" texto="Auditoria" />}
+            {<Item para="/estatisticas-fichas" area="auditoria" icone="fa-chart-line" texto="Estatísticas das fichas" />}
             {<Item para="/portal" area="configuracoes" icone="fa-exchange-alt" texto="Ligação ao portal" />}
             {<Item para="/copias" area="configuracoes" icone="fa-shield-alt" texto="Cópias de segurança" />}
             {<Item para="/pedidos-dados" area="privacidade" icone="fa-user-lock" texto="Pedidos sobre dados pessoais" />}
