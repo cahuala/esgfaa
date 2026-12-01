@@ -2,8 +2,9 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { abreviaturaDoPosto, nomeDoPosto } from '../dominio/pessoal/hierarquia.js'
-import { HABILITACOES } from '../dominio/pessoal/ficha.js'
+import { CATEGORIAS_DOCENTE, CATEGORIAS_DOCENTE_CONTRATADO, ESTADOS_CIVIS, HABILITACOES } from '../dominio/pessoal/ficha.js'
 import { exigir } from './sessao.js'
+import { naoEncontrado } from '../erros.js'
 import { assinar } from './sincronizacao.js'
 import { ASSINANTES } from './assinantes.js'
 
@@ -21,6 +22,18 @@ export const CAMPOS_CONSULTA = ['telefone', 'genero', 'dataNascimento', 'natural
 const SISTEMA = { nome: 'Sistema de Gestão de Pessoal (integração)', papel: 'sistema', id: null }
 // quem lê a ficha para outro sistema: só consulta (não altera nada)
 const LEITOR = { id: null, nome: 'Consulta de outro sistema', papel: 'consulta' }
+/*
+  A ficha do docente que a Administração Escolar (Gestão Escolar) completa e actualiza: os contactos, a morada, o BI,
+  a filiação, a formação e os dados bancários (IBAN…), dos docentes da Escola e de fora, também dos anos anteriores.
+  Grava-se aqui (só o Pessoal guarda os dados pessoais), com quem alterou na auditoria. A identificação militar, o
+  vínculo, a unidade e o cargo continuam a ser do Pessoal. Lista fechada.
+*/
+export const CAMPOS_DOCENTE = ['nomeGuerra', 'numeroAgente', 'bi', 'biEmitidoEm', 'biValidade', 'biLocalEmissao', 'dataNascimento', 'genero', 'estadoCivil', 'naturalidade',
+  'provincia', 'nacionalidade', 'paisNascimento', 'pai', 'mae', 'telefone', 'telefoneAlternativo', 'emailPessoal', 'morada', 'provinciaMorada', 'municipio', 'comuna', 'bairro',
+  'rua', 'casa', 'caixaPostal', 'grupoSanguineo', 'habilitacao', 'areaFormacao', 'especialidade', 'inss', 'banco', 'iban', 'numeroConta', 'funcaoActual', 'unidadeOrigem',
+  'postoExterno', 'tipoDocente', 'categoriaDocente']
+const eDocenteP = (p) => p?.vinculo === 'docente' || (p?.outrosVinculos ?? []).includes('docente')
+const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ?? '')
 /*
   A ficha para a Biblioteca (decisão da Escola): o mesmo aspecto da ficha do Pessoal, com os separadores
   Identificação, Militar, Formação e Carreira — sem o BI, a morada, os pais, o bancário, os familiares, a disciplina,
@@ -81,6 +94,32 @@ export class ServicoConsultaFichas {
     return ficha
   }
 
+  // a ficha do docente para a Administração Escolar a completar (ref = «pessoal-N»)
+  async fichaDocente(ref, sistema = '', ip = '') {
+    const id = Number(String(ref ?? '').replace(/^pessoal-/, ''))
+    const p = Number.isSafeInteger(id) && id > 0 ? await this.bd.pessoa.findUnique({ where: { id }, include: { unidade: { select: { nome: true } }, cargo: { select: { nome: true } }, anosAcademicos: { where: { papel: 'docente' }, select: { anoLetivo: true }, orderBy: { anoLetivo: 'desc' } } } }) : null
+    if (!p || !eDocenteP(p)) throw naoEncontrado('Este docente não está no Sistema de Pessoal.')
+    await this.auditoria.registar(SISTEMA, 'consulta_ficha_docente', sistema || 'gestão escolar', { pessoaId: p.id, nome: p.nome }, ip)
+    return {
+      ref: `pessoal-${p.id}`, nome: p.nome, tipo: p.tipo, nip: p.nip ?? '', posto: p.posto ? nomeDoPosto(p.posto, p.ramo) : p.postoExterno || (p.tipo === 'civil' ? 'Civil' : ''),
+      ativo: p.ativo, unidade: p.unidade?.nome ?? '', cargo: p.cargo?.nome ?? '', daEscola: p.tipoDocente !== 'colaborador', anos: [...new Set(p.anosAcademicos.map((a) => a.anoLetivo))],
+      campos: Object.fromEntries(CAMPOS_DOCENTE.map((k) => [k, iso(p[k])])),
+      opcoes: { habilitacoes: HABILITACOES, estadosCivis: ESTADOS_CIVIS, categoriasDocente: [...CATEGORIAS_DOCENTE, ...CATEGORIAS_DOCENTE_CONTRATADO] },
+    }
+  }
+
+  // a Administração Escolar grava o que completou: só os campos da lista; quem alterou fica na auditoria do Pessoal
+  async editarDocente(ref, dados, quem = '', sistema = '', ip = '') {
+    const id = Number(String(ref ?? '').replace(/^pessoal-/, ''))
+    const p = Number.isSafeInteger(id) && id > 0 ? await this.bd.pessoa.findUnique({ where: { id }, select: { id: true, vinculo: true, outrosVinculos: true } }) : null
+    if (!p || !eDocenteP(p)) throw naoEncontrado('Este docente não está no Sistema de Pessoal.')
+    const d = Object.fromEntries(Object.entries(dados ?? {}).filter(([k]) => CAMPOS_DOCENTE.includes(k)))
+    if (!Object.keys(d).length) return this.fichaDocente(ref, sistema, ip)
+    const autor = { id: null, email: `gestao-escolar:${String(quem).slice(0, 80)}`, nome: `${String(quem).slice(0, 80) || 'Administração Escolar'} (Gestão Escolar)`, papel: 'administrador' }
+    await this.pessoas.editar(autor, p.id, d)
+    return this.fichaDocente(ref, sistema, ip)
+  }
+
   // a fotografia (o ficheiro, para mostrar na ficha; o outro sistema não a guarda)
   async foto(pessoaId) {
     const nome = await this.pessoas.fotoDe(LEITOR, Number(pessoaId))
@@ -98,22 +137,26 @@ export class ServicoConsultaFichas {
     const chave = this.config.portal?.chave
     const hmac = (t) => crypto.createHmac('sha256', String(chave)).update(t).digest('hex')
     const ps = await this.bd.pessoa.findMany({
-      where: { ativo: true, OR: [{ vinculo: { in: ['funcionario', 'agregado'] } }, { outrosVinculos: { has: 'funcionario' } }] },
-      select: { id: true, nome: true, nip: true, numeroAgente: true, bi: true, posto: true, ramo: true, tipo: true, vinculo: true, outrosVinculos: true, email: true, fotoId: true, unidade: { select: { nome: true } }, cargo: { select: { nome: true } } },
+      // como no Sistema de Pessoal: toda a gente da Escola com ficha (militares e civis, efectivos, agregados, docentes…)
+      where: { ativo: true, vinculo: { not: 'domiciliar' } },
+      select: { id: true, nome: true, nip: true, numeroAgente: true, posto: true, ramo: true, tipo: true, vinculo: true, outrosVinculos: true, email: true, fotoId: true, unidade: { select: { nome: true } }, cargo: { select: { nome: true } } },
       orderBy: { nome: 'asc' },
     })
     // o Comandante: quem ocupa o cargo de Comandante (o das assinaturas, ou o do quadro orgânico pelo nome)
     const guardado = (await this.bd.definicao.findUnique({ where: { chave: 'assinaturas' } }).catch(() => null))?.valor?.comandante ?? {}
     const cargoCmd = guardado.cargoId ? await this.bd.cargo.findUnique({ where: { id: guardado.cargoId } }) : (await this.bd.cargo.findMany({ select: { id: true, nome: true } })).find((c) => ASSINANTES.comandante.cargo.test(c.nome))
     const comandanteId = cargoCmd ? (await this.bd.pessoa.findFirst({ where: { cargoId: cargoCmd.id, ativo: true }, orderBy: [{ dataCargo: 'desc' }, { id: 'asc' }], select: { id: true } }))?.id : null
-    const efectivo = ps.filter(efectivoDa).map((p) => {
-      const nip = String(p.nip ?? '').trim()
-      const bi = String(p.bi ?? '').trim().toUpperCase()
-      const pelo = p.tipo === 'militar' && /^[0-9]{5,12}$/.test(nip) ? { entraCom: 'NIP', impressao: hmac(`nip:${nip}`) }
-        : /^[0-9]{9}[A-Z]{2}[0-9]{3}$/.test(bi) ? { entraCom: 'BI', impressao: hmac(`bi:${bi}`) }
-          : /^[0-9]{5,12}$/.test(nip) ? { entraCom: 'NIP', impressao: hmac(`nip:${nip}`) } : { entraCom: '', impressao: '' }
+    // como no Sistema de Pessoal: o militar entra com o NIP, o civil com o n.º de agente (a palavra-passe inicial é esse
+    // número). O BI fica cifrado no Pessoal e não sai daqui.
+    const IDENT = /^[A-Z]?[0-9]{4,12}$/
+    const efectivo = ps.map((p) => {
+      const nip = String(p.nip ?? '').trim().toUpperCase()
+      const agente = String(p.numeroAgente ?? '').trim().toUpperCase()
+      const pelo = p.tipo === 'militar' && IDENT.test(nip) ? { entraCom: 'NIP', identificador: nip, impressao: hmac(`nip:${nip}`) }
+        : IDENT.test(agente) ? { entraCom: 'AGENTE', identificador: agente, impressao: hmac(`nip:${agente}`) }
+          : IDENT.test(nip) ? { entraCom: 'NIP', identificador: nip, impressao: hmac(`nip:${nip}`) } : { entraCom: '', identificador: '', impressao: '' }
       return {
-        ref: `pessoal-${p.id}`, nome: p.nome, nip: p.nip || p.numeroAgente || '', posto: p.posto ? nomeDoPosto(p.posto, p.ramo) : '',
+        ref: `pessoal-${p.id}`, nome: p.nome, nip: p.nip || p.numeroAgente || '', numeroAgente: p.numeroAgente ?? '', vinculo: p.vinculo, efectivo: efectivoDa(p), posto: p.posto ? nomeDoPosto(p.posto, p.ramo) : p.tipo === 'civil' ? 'Civil' : '',
         tipo: p.tipo === 'civil' ? 'civil' : 'militar', agregado: p.vinculo === 'agregado', comandante: p.id === comandanteId, unidade: p.unidade?.nome ?? '', cargo: p.cargo?.nome ?? '', email: p.email ?? '', temFoto: Boolean(p.fotoId), postoAbreviatura: p.posto ? abreviaturaDoPosto(p.posto, p.ramo) : '', ...pelo,
       }
     })

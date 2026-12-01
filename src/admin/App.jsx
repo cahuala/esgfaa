@@ -120,6 +120,7 @@ function App() {
         {pode('biblioteca.ver') && <Route path="/biblioteca/inventario" element={<InventarioBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/relatorios" element={<RelatoriosBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/espaco" element={<EspacoBiblioteca />} />}
+        {pode('biblioteca.ver') && <Route path="/biblioteca/estantes" element={<EspacoBiblioteca key="estantes" inicio="estantes" />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/visitas" element={<AgendamentosBiblioteca />} />}
         {pode('academico.ver') && <Route path="/academico/turmas/:id/pauta-final" element={<PautaFinal />} />}
         {pode('academico.ver') && <Route path="/academico/turmas/:id/oficios" element={<Oficios />} />}

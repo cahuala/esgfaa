@@ -85,14 +85,14 @@ export class ServicoUtilizadores {
     await this.#garantirPapel(ctx, papel)
     const e = (await this.#efectivo()).find((x) => x.ref === ref)
     if (!e) throw new NaoEncontrado('Essa pessoa não está no efectivo do Sistema de Pessoal.')
-    if (!e.impressao) throw new ErroValidacao(`${e.nome} não tem NIP nem BI válidos no Sistema de Pessoal: complete a ficha lá primeiro.`)
+    if (!e.impressao) throw new ErroValidacao(`${e.nome} não tem NIP (militar) nem n.º de agente (civil) no Sistema de Pessoal: complete a ficha lá primeiro.`)
     const ja = await this.utilizadores.porBiHash(e.impressao)
     if (ja) throw new Conflito(`${e.nome} já tem conta neste sistema (${ja.email}).`)
     const real = e.email ? normalizarEmail(e.email) : ''
     const email = real && !(await this.utilizadores.emailEmUso(real)) ? real : `${ref}@pessoal.interno`
-    // como no Sistema de Pessoal: o militar entra com o NIP e a palavra-passe inicial é o NIP; o civil entra com o BI
-    // (que não sai do Pessoal) e recebe uma palavra-passe gerada. Muda-se na primeira entrada.
-    const senha = e.entraCom === 'NIP' && /^[0-9]{5,12}$/.test(String(e.nip)) ? String(e.nip) : gerarSenha(14)
+    // o militar entra com o NIP, o civil com o n.º de agente; a palavra-passe inicial é esse número (como no Pessoal)
+    const ident = String(e.identificador || (e.entraCom === 'NIP' ? e.nip : '') || '').toUpperCase()
+    const senha = ['NIP', 'AGENTE'].includes(e.entraCom) && /^[A-Z]?[0-9]{4,12}$/.test(ident) ? ident : gerarSenha(14)
     const novo = Utilizador.novo({ nome: e.nome, email, papel, senhaCifrada: await this.cifra.cifrar(senha), deveMudarSenha: true })
     Object.assign(novo, { pessoalRef: `efectivo:${ref}`, biHash: e.impressao, departamento: e.unidade ?? '', ...(e.cargo ? { cargo: e.cargo } : {}) })
     if (await this.#precisaAprovacao(ctx)) {
@@ -101,7 +101,7 @@ export class ServicoUtilizadores {
     }
     const u = await this.utilizadores.criar(novo)
     await this.auditoria.registar(ctx, { acao: 'criar_utilizador', colecao: 'utilizadores', alvoId: u.id, alvoTitulo: u.nome, detalhes: { doPessoal: ref, papel } })
-    return { ...u.publico(), senha, entraCom: e.entraCom, identificador: e.entraCom === 'NIP' ? e.nip : 'o seu BI' }
+    return { ...u.publico(), senha, entraCom: e.entraCom, identificador: e.entraCom === 'BI' ? 'o seu BI' : ident }
   }
 
   // as contas do painel e as mudanças de papel já não esperam pelo Comandante: decide o administrador (fica na auditoria)

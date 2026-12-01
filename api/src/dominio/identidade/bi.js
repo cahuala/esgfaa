@@ -11,5 +11,6 @@ export const impressaoBi = (chave, bi) => crypto.createHmac('sha256', String(cha
 
 // o NIP dos militares (só algarismos): os chefes militares da Direcção de Ensino entram no painel com ele. A impressão
 // fica na mesma coluna que a do BI (o prefixo «nip:» não deixa confundir as duas)
-export const NIP = /^[0-9]{5,12}$/
+// e o n.º de agente dos civis (alguns com uma letra à frente): entra-se com ele como no Sistema de Pessoal
+export const NIP = /^[A-Z]?[0-9]{4,12}$/i
 export const impressaoNip = (chave, nip) => crypto.createHmac('sha256', String(chave)).update(`nip:${String(nip).trim().toUpperCase()}`).digest('hex')

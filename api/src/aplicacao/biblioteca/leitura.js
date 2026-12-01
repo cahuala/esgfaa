@@ -343,6 +343,41 @@ export class ServicoBibliotecaLeitura {
     return this.leitura.estantes()
   }
 
+  /*
+    Arrumar os livros nas prateleiras (catalogar a localização): numa estante, escolhe-se a prateleira e lê-se (ou
+    escreve-se) o n.º de tombo de cada exemplar, ou procura-se pelo título; o exemplar fica fixado nessa estante e
+    prateleira (o portal diz ao leitor onde está). Tirar = deixa de ter lugar.
+  */
+  async exemplaresDaEstante(ctx, id) {
+    ctx.actor.exigir('biblioteca.ver')
+    const e = await this.leitura.estante(id)
+    if (!e) throw new NaoEncontrado('Estante não encontrada.')
+    return { estante: e, exemplares: await this.leitura.exemplaresDaEstante(e.id) }
+  }
+
+  async procurarExemplares(ctx, q) {
+    ctx.actor.exigir('biblioteca.ver')
+    return String(q ?? '').trim().length < 2 ? [] : this.leitura.procurarExemplares(q)
+  }
+
+  async arrumar(ctx, id, { codigo, exemplarId, prateleira, tirar = false }) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const e = await this.leitura.estante(id)
+    if (!e) throw new NaoEncontrado('Estante não encontrada.')
+    const x = exemplarId ? (await this.biblioteca.exemplar(exemplarId)) : await this.leitura.exemplarPorCodigo(codigo ?? '')
+    if (!x) throw new NaoEncontrado(`Não há nenhum exemplar com o n.º de tombo «${String(codigo ?? '').trim()}».`)
+    if (tirar) {
+      if (x.estanteId !== e.id) throw new Conflito('Esse exemplar não está nesta estante.')
+      await this.leitura.arrumar(x.id, null, '')
+    } else {
+      const p = Number(prateleira)
+      if (!Number.isInteger(p) || p < 1 || p > e.prateleiras) throw erro('prateleira', `Prateleira: de 1 a ${e.prateleiras}.`)
+      await this.leitura.arrumar(x.id, e.id, String(p))
+    }
+    await this.auditoria.registar(ctx, { acao: tirar ? 'tirar_da_prateleira' : 'arrumar_na_prateleira', colecao: 'biblioteca', alvoId: x.obraId, alvoTitulo: `${x.codigo} — Estante ${e.codigo}${tirar ? '' : `, prateleira ${prateleira}`}` })
+    return this.exemplaresDaEstante(ctx, e.id)
+  }
+
   async apagarEstante(ctx, id) {
     ctx.actor.exigir('biblioteca.gerir')
     const e = await this.leitura.estante(id)

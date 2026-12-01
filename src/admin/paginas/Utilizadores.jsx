@@ -221,7 +221,7 @@ function Utilizadores() {
           {criada.aprovacao && <div className="alert alert-warning py-2">{tx('Fica à espera da aprovação do Comandante.')}</div>}
           <p className="mb-2"><b>{criada.nome}</b></p>
           <table className="table table-sm mb-2"><tbody>
-            <tr><th>{tx('Entra com')}</th><td>{criada.entraCom === 'BI' ? tx('o seu BI') : <>{tx('o NIP')} <b>{criada.identificador}</b></>}</td></tr>
+            <tr><th>{tx('Entra com')}</th><td>{criada.entraCom === 'BI' ? tx('o seu BI') : <>{criada.entraCom === 'AGENTE' ? tx('o n.º de agente') : tx('o NIP')} <b>{criada.identificador}</b></>}</td></tr>
             <tr><th>{tx('Palavra-passe inicial')}</th><td className="font-monospace fs-5">{criada.senha}</td></tr>
           </tbody></table>
           <p className="small text-muted mb-0">{tx('Mostra-se só agora: anote-a e entregue-a à pessoa por um canal seguro. Na primeira entrada o sistema pede uma palavra-passe nova.')}</p>
@@ -257,6 +257,11 @@ function AvatarEfectivo({ e, tamanho = 34 }) {
   NIP, a unidade) e o papel neste sistema; a conta entra com o NIP (os civis, com o BI) e a palavra-passe inicial
   gerada aqui. À mão só para quem não tem ficha no Pessoal.
 */
+/*
+  Novo utilizador, como no Sistema de Pessoal: «Militar ou civil da Escola» (escolhe-se a pessoa com ficha no Pessoal:
+  o militar entra com o NIP, o civil com o n.º de agente, e a palavra-passe inicial é esse número) ou «Outra conta
+  (e-mail)» para quem não tem ficha. Depois o papel neste sistema.
+*/
 function NovoDoPessoal({ papeis, onFechar, onFeito, aMao }) {
   const [lista, setLista] = useState(null)
   const [erro, setErro] = useState('')
@@ -266,45 +271,55 @@ function NovoDoPessoal({ papeis, onFechar, onFeito, aMao }) {
   const [aGravar, setAGravar] = useState(false)
   useEffect(() => { api('/utilizadores/efectivo').then(setLista).catch((e) => setErro(e.message)) }, [])
   const termos = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
-  const achados = (lista ?? []).filter((e) => termos.every((t) => `${e.nome} ${e.nip} ${e.posto} ${e.unidade} ${e.cargo}`.toLowerCase().includes(t))).slice(0, 15)
+  const ident = (e) => (e.entraCom === 'AGENTE' ? `${tx('Agente')} ${e.identificador || e.numeroAgente}` : e.nip ? `NIP ${e.nip}` : '')
+  // os que ainda não têm conta primeiro; a lista inteira, com a sua barra de deslocação
+  const achados = (lista ?? []).filter((e) => termos.every((t) => `${e.nome} ${e.nip} ${e.numeroAgente ?? ''} ${e.posto} ${e.unidade} ${e.cargo}`.toLowerCase().includes(t)))
+    .sort((a, b) => Boolean(a.conta) - Boolean(b.conta))
+  const nomeIdent = pessoa?.entraCom === 'AGENTE' ? tx('n.º de agente') : tx('NIP')
   async function criar() {
     setAGravar(true); setErro('')
     try { onFeito(await api('/utilizadores/do-pessoal', { metodo: 'POST', corpo: { ref: pessoa.ref, papel } })) } catch (e) { setErro(e.message) } finally { setAGravar(false) }
   }
   return (
-    <Janela titulo={tx('Novo utilizador — do efectivo do Sistema de Pessoal')} onFechar={onFechar} larga
-      rodape={<><button type="button" className="btn btn-link me-auto" onClick={aMao}>{tx('Criar à mão (sem ficha no Pessoal)')}</button><button type="button" className="btn btn-white" onClick={onFechar}>{tx('Cancelar')}</button><button type="button" className="btn btn-theme" disabled={!pessoa || !papel || aGravar} onClick={criar}><i className="fa fa-user-plus me-1" />{aGravar ? tx('A criar…') : tx('Criar a conta')}</button></>}>
+    <Janela titulo={tx('Novo utilizador')} onFechar={onFechar} larga
+      rodape={<><button type="button" className="btn btn-white" onClick={onFechar}>{tx('Cancelar')}</button><button type="button" className="btn btn-theme" disabled={!pessoa || !papel || aGravar} onClick={criar}><i className="fa fa-user-plus me-1" />{aGravar ? tx('A criar…') : tx('Guardar')}</button></>}>
       {erro && <div className="alert alert-danger py-2">{erro}</div>}
+      <div className="btn-group btn-group-sm mb-3" role="group" aria-label={tx('De quem é a conta')}>
+        <button type="button" className="btn btn-theme"><i className="fa fa-id-card me-1" />{tx('Militar ou civil da Escola')}</button>
+        <button type="button" className="btn btn-white" onClick={aMao}><i className="fa fa-envelope me-1" />{tx('Outra conta (e-mail)')}</button>
+      </div>
       {!pessoa ? (
         <>
-          <input className="form-control mb-2" autoFocus placeholder={tx('Procurar por nome, NIP, posto ou unidade…')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="form-control mb-2" autoFocus placeholder={tx('Procurar por nome, NIP, n.º de agente, posto ou unidade…')} value={q} onChange={(e) => setQ(e.target.value)} />
           {lista === null && !erro ? <Carregando /> : (
-            <div className="list-group">
+            <div className="list-group" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
               {achados.map((e) => (
                 <button key={e.ref} type="button" className="list-group-item list-group-item-action d-flex align-items-center gap-2" disabled={Boolean(e.conta) || !e.podeEntrar} onClick={() => setPessoa(e)}>
                   <AvatarEfectivo e={e} />
-                  <span className="flex-grow-1 text-truncate"><strong>{e.postoAbreviatura ? `${e.postoAbreviatura} ` : ''}{e.nome}</strong>{e.agregado && <span className="badge bg-secondary ms-2">{tx('agregado')}</span>}<div className="small text-muted text-truncate">{[e.nip && `NIP ${e.nip}`, e.cargo, e.unidade].filter(Boolean).join(' · ')}</div></span>
-                  {e.conta ? <span className="small text-muted">{tx('já tem conta')}</span> : !e.podeEntrar ? <span className="small text-muted">{tx('sem NIP/BI no Pessoal')}</span> : <i className="fa fa-chevron-right text-muted" />}
+                  <span className="flex-grow-1 text-truncate"><strong>{e.postoAbreviatura ? `${e.postoAbreviatura} ` : e.tipo === 'civil' ? `${tx('Civil')} ` : ''}{e.nome}</strong>{e.agregado && <span className="badge bg-secondary ms-2">{tx('agregado')}</span>}<div className="small text-muted text-truncate">{[ident(e), e.cargo, e.unidade].filter(Boolean).join(' · ')}</div></span>
+                  {e.conta ? <span className="small text-muted">{tx('já tem conta')}</span> : !e.podeEntrar ? <span className="small text-muted">{e.tipo === 'civil' ? tx('sem n.º de agente no Pessoal') : tx('sem NIP no Pessoal')}</span> : <i className="fa fa-chevron-right text-muted" />}
                 </button>
               ))}
-              {lista && !achados.length && <div className="text-muted small p-2">{termos.length ? tx('Ninguém encontrado no efectivo.') : tx('Escreva para procurar ({0} no efectivo).', { 0: lista.length })}</div>}
+              {lista && !achados.length && <div className="text-muted small p-2">{tx('Ninguém encontrado. Se ainda não tem ficha, registe-o primeiro no Sistema de Pessoal (ou use «Outra conta (e-mail)»).')}</div>}
             </div>
           )}
         </>
       ) : (
         <>
-          <div className="d-flex align-items-center gap-3 p-2 mb-3 border rounded">
+          <div className="d-flex align-items-center gap-2 mb-3">
             <AvatarEfectivo e={pessoa} tamanho={48} />
-            <div className="flex-grow-1"><b>{pessoa.posto ? `${pessoa.posto} ` : ''}{pessoa.nome}</b><div className="small text-muted">{[pessoa.nip && `NIP ${pessoa.nip}`, pessoa.cargo, pessoa.unidade].filter(Boolean).join(' · ')}</div><div className="small">{pessoa.entraCom === 'BI' ? <>{tx('Entra com')} <b>{tx('o BI')}</b> {tx('e uma palavra-passe inicial gerada ao criar.')}</> : <>{tx('Entra com')} <b>{tx('o NIP')} {pessoa.nip}</b>{tx('; a palavra-passe inicial é o próprio NIP (como no Sistema de Pessoal).')}</>}</div></div>
-            <button type="button" className="btn btn-sm btn-white" onClick={() => setPessoa(null)}>{tx('Mudar')}</button>
+            <span className="flex-grow-1"><strong>{pessoa.postoAbreviatura ? `${pessoa.postoAbreviatura} ` : pessoa.tipo === 'civil' ? `${tx('Civil')} ` : ''}{pessoa.nome}</strong><div className="small text-muted">{[ident(pessoa), pessoa.cargo, pessoa.unidade].filter(Boolean).join(' · ')}</div></span>
+            <button type="button" className="btn btn-sm btn-white" onClick={() => setPessoa(null)}>{tx('Outra pessoa')}</button>
           </div>
-          <label className="form-label fw-bold">{tx('Papel neste sistema')}</label>
-          {papeis.map((p) => (
-            <div key={p.id} className="form-check mb-1">
-              <input id={`np-papel-${p.id}`} type="radio" className="form-check-input" name="np-papel" checked={papel === p.id} onChange={() => setPapel(p.id)} />
-              <label htmlFor={`np-papel-${p.id}`} className="form-check-label"><b>{p.nome}</b> — <span className="text-muted">{p.descricao}</span></label>
-            </div>
-          ))}
+          <div className="mb-3">
+            <label className="form-label fw-bold" htmlFor="np-papel">{tx('Papel')}</label>
+            <select id="np-papel" className="form-select" value={papel} onChange={(e) => setPapel(e.target.value)}>
+              <option value="">{tx('Escolha o papel…')}</option>
+              {papeis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+            </select>
+            {papel && <div className="form-text">{papeis.find((p) => p.id === papel)?.descricao}</div>}
+          </div>
+          <div className="alert alert-info py-2 small mb-0"><i className="fa fa-key me-1" />{tx('Entra com o {0}', { 0: nomeIdent })} <b>{pessoa.identificador || pessoa.nip}</b> {tx('e a palavra-passe inicial é também o {0}. Na primeira entrada tem de escolher uma nova.', { 0: nomeIdent })}</div>
         </>
       )}
     </Janela>

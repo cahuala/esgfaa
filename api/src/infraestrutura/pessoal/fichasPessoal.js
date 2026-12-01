@@ -23,7 +23,11 @@ export function criarFichasPessoal({ url, chave, sistema = '', enviar = fetch, a
       headers: { 'Content-Type': 'application/json', 'X-Esg-Data': data, 'X-Esg-Assinatura': assinatura, 'X-Esg-Sistema': sistema },
     })
     if (bruto && r.status === 404) return null
-    if (!r.ok) throw new Error(`O Sistema de Pessoal respondeu ${r.status}.`)
+    if (!r.ok) {
+      // a mensagem do Pessoal (ex.: «IBAN inválido»), quando a há
+      const j = bruto ? null : await r.json().catch(() => null)
+      throw Object.assign(new Error(j?.erro ? `Sistema de Pessoal: ${j.erro}` : `O Sistema de Pessoal respondeu ${r.status}.`), { estado: r.status, codigoPessoal: j?.codigo })
+    }
     return bruto ? { tipo: r.headers.get('content-type') || 'image/jpeg', dados: Buffer.from(await r.arrayBuffer()) } : r.json()
   }
   // ids: as contas do portal (tipo 'conta') ou as pessoas do Pessoal (tipo 'pessoa'); devolve { [id]: campos }
@@ -53,6 +57,9 @@ export function criarFichasPessoal({ url, chave, sistema = '', enviar = fetch, a
     foto: (pessoaId) => pedir({ pessoaId: Number(pessoaId) }, '/api/integracao/foto', true),
     // o efectivo da Escola (a identificação e a impressão do NIP/BI), para criar os utilizadores deste sistema
     efectivo: () => pedir({}, '/api/integracao/efectivo'),
+    // a ficha do docente que a Administração Escolar completa (lê e grava no Pessoal; nada fica aqui)
+    fichaDocente: (ref) => pedir({ ref }, '/api/integracao/ficha-docente'),
+    editarDocente: (ref, dados, quem) => pedir({ ref, dados, quem }, '/api/integracao/ficha-docente/editar'),
     porContas: (ids) => consultar('conta', ids),
     porPessoas: (ids) => consultar('pessoa', ids),
     // junta os campos do Pessoal aos «dados» de cada conta (só na resposta): lista de { id, dados }

@@ -136,6 +136,31 @@ export class RepositorioBibliotecaLeitura {
     return paraEstante(await this.prisma.estanteBiblioteca.findUnique({ where: { id: n }, include: { _count: { select: { exemplares: true } } } }))
   }
 
+  // os exemplares arrumados numa estante (com o título da obra), pela prateleira e pelo n.º de tombo
+  async exemplaresDaEstante(estanteId) {
+    const l = await this.prisma.exemplar.findMany({ where: { estanteId }, include: { obra: { select: { id: true, titulo: true, autores: true, cota: true } } }, orderBy: [{ prateleira: 'asc' }, { codigo: 'asc' }] })
+    return l.map((x) => ({ id: x.id, codigo: x.codigo, estado: x.estado, prateleira: x.prateleira, obra: x.obra }))
+  }
+
+  // o exemplar pelo n.º de tombo (o código lido na lombada ou no código de barras)
+  async exemplarPorCodigo(codigo) {
+    return this.prisma.exemplar.findFirst({ where: { codigo: { equals: String(codigo).trim(), mode: 'insensitive' } }, include: { obra: { select: { id: true, titulo: true } }, estante: { select: { codigo: true } } } })
+  }
+
+  // os exemplares de uma obra (por título ou autor) para escolher o que se arruma
+  async procurarExemplares(q) {
+    const termo = { contains: String(q).trim(), mode: 'insensitive' }
+    const l = await this.prisma.exemplar.findMany({
+      where: { OR: [{ codigo: termo }, { obra: { titulo: termo } }, { obra: { cota: termo } }] },
+      include: { obra: { select: { id: true, titulo: true, cota: true } }, estante: { select: { codigo: true } } }, orderBy: [{ obraId: 'asc' }, { codigo: 'asc' }], take: 40,
+    })
+    return l.map((x) => ({ id: x.id, codigo: x.codigo, estado: x.estado, prateleira: x.prateleira, estante: x.estante?.codigo ?? '', obra: x.obra }))
+  }
+
+  async arrumar(exemplarId, estanteId, prateleira) {
+    await this.prisma.exemplar.update({ where: { id: exemplarId }, data: { estanteId, prateleira } })
+  }
+
   async guardarEstante(id, dados) {
     try {
       return paraEstante(id ? await this.prisma.estanteBiblioteca.update({ where: { id }, data: dados }) : await this.prisma.estanteBiblioteca.create({ data: dados }))

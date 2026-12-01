@@ -35,7 +35,7 @@ export default function Biblioteca() {
     <main className={ed.pagina}>
       <CabecalhoEditorial migalhas={[{ label: t('Biblioteca') }]} sobretitulo={t('Biblioteca')} titulo={t('Biblioteca da Escola Superior de Guerra')}
         entrada={t('Estratégia, arte militar, relações internacionais e o saber produzido na Escola. Pesquise o catálogo, escolha os livros e marque a sua visita.')} />
-      <div className="contentor">
+      <div className={`contentor ${s.corpo}`}>
         <div className={s.barra}>
           {espaco && <button type="button" className={`${s.estado} ${espaco.estado.aberto ? s.aberta : ''}`} onClick={() => ir('horario')}><span className={s.ponto} />{textoEstado(espaco.estado)}</button>}
           {espaco?.salas.filter((x) => x.estado.aberto).map((x) => <span key={x.id} className={s.estado}>{x.nome}: {t('{0} lugar(es) livre(s)', { 0: x.livres })}</span>)}

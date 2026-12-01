@@ -1,3 +1,6 @@
+/* o espaço em baixo, antes do rodapé do site (como nas outras páginas) */
+.corpo { padding-bottom: 64px; }
+@media (max-width: 768px) { .corpo { padding-bottom: 40px; } }
 /* Biblioteca no site: catálogo (como nas grandes bibliotecas) e marcação de visitas (passos, calendário e horas) */
 .barra { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 8px; }
 .estado { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; font-weight: 600; font-size: 14px; background: #f1ede6; color: #5c4f47; border: 0; cursor: pointer; }

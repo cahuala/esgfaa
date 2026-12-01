@@ -49,6 +49,9 @@ export function rotasSecretaria({ servicos, config, privados }) {
   r.get('/contas/:id/ficha', validar({ params: pId }), async (req, res) => res.json(await p.registo.ficha(ctx(req), req.dados.params.id)))
   r.get('/contas/:id/foto', validar({ params: pId }), async (req, res) => enviarFicheiro(req, res, await p.registo.fotoDaConta(ctx(req), req.dados.params.id), { soLeitura: true }))
   r.post('/contas', validar({ body: E.conta }), async (req, res) => res.status(201).json(await p.registo.criarConta(ctx(req), req.dados.body)))
+  // a ficha completa do docente (lê-se e grava-se no Sistema de Pessoal): também dos anos anteriores e dos de fora
+  r.get('/contas/:id/ficha-docente', validar({ params: pId }), async (req, res) => res.json(await p.registo.fichaDocente(ctx(req), req.dados.params.id)))
+  r.put('/contas/:id/ficha-docente', validar({ params: pId, body: z.record(z.string().max(40), z.union([z.string().max(250), z.null()])) }), async (req, res) => res.json(await p.registo.editarFichaDocente(ctx(req), req.dados.params.id, req.dados.body)))
   r.put('/contas/:id', validar({ params: pId, body: E.conta }), async (req, res) => res.json(await p.registo.editarConta(ctx(req), req.dados.params.id, req.dados.body)))
   r.post('/alocacao/fichas-acesso', validar({ body: z.object({ anoLetivo: z.string().regex(/^\d{4}\/\d{4}$/).optional() }) }), async (req, res) => res.json(await a.cadeiras.aprovacoes.fichasDosDocentes(ctx(req), req.dados.body)))
   r.post('/turmas/:id/fichas-acesso', validar({ params: pId }), async (req, res) => res.json(await p.registo.fichasDaTurma(ctx(req), req.dados.params.id)))

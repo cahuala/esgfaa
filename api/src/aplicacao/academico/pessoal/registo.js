@@ -56,6 +56,36 @@ export class ServicoRegistoPessoal {
     }
   }
 
+  /*
+    A ficha completa do docente (da Escola ou de fora, também dos anos anteriores): a Administração Escolar vê-a e
+    completa-a — contactos, morada, BI, formação, dados bancários (IBAN) — e o que grava vai para o Sistema de Pessoal
+    (só ele guarda os dados pessoais; quem alterou fica lá na auditoria). Nada se guarda aqui.
+  */
+  async #refDocente(contaId) {
+    const c = await this.contas.porId(contaId)
+    if (!c || c.tipo !== 'docente') throw new NaoEncontrado('Docente não encontrado.')
+    const ref = c.dados?.pessoalRef
+    if (!/^pessoal-\d+$/.test(String(ref ?? ''))) throw new ErroValidacao('Este docente não veio do Sistema de Pessoal: a ficha completa-se lá.')
+    if (!this.fichasPessoal?.ligada) throw new ErroValidacao('O Sistema de Pessoal não está ligado: a ficha do docente lê-se e grava-se lá.')
+    return ref
+  }
+
+  async fichaDocente(ctx, contaId) {
+    ctx.actor.exigir('academico.ver', 'pessoal.ver')
+    return this.fichasPessoal.fichaDocente(await this.#refDocente(contaId))
+  }
+
+  async editarFichaDocente(ctx, contaId, dados) {
+    ctx.actor.exigir('academico.gerir', 'pessoal.registar')
+    const ref = await this.#refDocente(contaId)
+    try {
+      return await this.fichasPessoal.editarDocente(ref, dados, ctx.actor.nome ?? '')
+    } catch (e) {
+      if (e.estado === 400) throw new ErroValidacao(e.message)
+      throw e
+    }
+  }
+
   async #dadosConta(dados = {}) {
     const d = typeof dados === 'object' && dados && !Array.isArray(dados) ? dados : {}
     // só a identificação (decisão da Escola: os dados pessoais ficam só no Sistema de Pessoal; a ficha consulta-os lá)

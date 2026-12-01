@@ -5,6 +5,7 @@ import { Carregando, Erro } from '../../componentes/Ui'
 import FotoConta from '../../componentes/FotoConta'
 import './ficha.css'
 import FichaAcesso from './FichaAcesso'
+import FichaCompletaDocente from './FichaCompletaDocente'
 import { useSessao } from '../../sessaoContexto'
 import { confirmar } from '../../../portal/dialogos'
 
@@ -51,7 +52,7 @@ function FichaConta() {
   if (!c) return <Carregando />
   const d = c.dados ?? {}
   const docente = c.tipo === 'docente'
-  const abas = [['identificacao', 'Identificação', 'fa-id-card'], ['formacao', 'Formação e função', 'fa-graduation-cap'], docente ? ['cadeiras', `Cadeiras que lecciona (${c.cadeiras?.length ?? 0})`, 'fa-chalkboard-teacher'] : ['academico', `Percurso académico (${c.turmas?.length ?? 0})`, 'fa-school'], ['documentos', 'Documentos', 'fa-file-signature']]
+  const abas = [['identificacao', 'Identificação', 'fa-id-card'], ['formacao', 'Formação e função', 'fa-graduation-cap'], ...(docente ? [['completa', 'Ficha completa (IBAN, contactos…)', 'fa-user-edit']] : []), docente ? ['cadeiras', `Cadeiras que lecciona (${c.cadeiras?.length ?? 0})`, 'fa-chalkboard-teacher'] : ['academico', `Percurso académico (${c.turmas?.length ?? 0})`, 'fa-school'], ['documentos', 'Documentos', 'fa-file-signature']]
   // os documentos individuais (como no Pessoal): as declarações, o histórico e, de quem concluiu, o certificado e o diploma
   const concluidas = (c.turmas ?? []).filter((t) => t.estado === 'concluida')
   const documentos = docente
@@ -141,6 +142,8 @@ function FichaConta() {
         </Bloco>
       )}
 
+      {aba === 'completa' && docente && <FichaCompletaDocente contaId={c.id} pode={darAcesso} />}
+
       {aba === 'cadeiras' && (
         <Bloco titulo="Cadeiras que lecciona" icone="fa-chalkboard-teacher">
           {!c.cadeiras?.length ? <p className="text-muted mb-0">Sem cadeiras atribuídas.</p> : (
@@ -177,7 +180,7 @@ function FichaConta() {
       )}
 
       {acesso && <FichaAcesso c={acesso} fechar={() => setAcesso(null)} />}
-      <p className="small text-muted">Os dados vêm do Sistema de Gestão de Pessoal (Repartição de Pessoal e Quadros); as alterações fazem-se lá.</p>
+      <p className="small text-muted">Os dados vêm do Sistema de Gestão de Pessoal (Repartição de Pessoal e Quadros).{docente ? ' A ficha completa do docente actualiza-se aqui e grava-se lá.' : ' As alterações fazem-se lá.'}</p>
     </>
   )
 }

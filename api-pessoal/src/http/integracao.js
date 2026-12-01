@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import express from 'express'
 import { z } from 'zod'
 import { semSeloCiber } from './ciberseguranca.js'
+import * as E from './esquemas.js'
 
 /*
   Entrada dos outros sistemas da rede interna (a Gestão Escolar e a Biblioteca) para consultar a ficha de quem
@@ -38,6 +39,16 @@ export function rotasIntegracao({ servicos, config }) {
   r.post('/efectivo', ...receber(z.object({}).passthrough()), async (req, res, next) => { try { res.json(await servicos.consultaFichas.efectivoParaUtilizadores(req.sistema, req.ip)) } catch (e) { next(e) } })
   r.post('/fichas', ...receber(pedido), async (req, res, next) => { try { res.json(await servicos.consultaFichas.fichas(req.dados, req.sistema, req.ip)) } catch (e) { next(e) } })
   // a ficha (Identificação, Militar, Formação e Carreira) e a fotografia, para a Biblioteca
+  // a ficha do docente que a Administração Escolar completa (a Gestão Escolar mostra e grava aqui; nada fica lá)
+  r.post('/ficha-docente', ...receber(z.object({ ref: z.string().regex(/^pessoal-\d{1,9}$/) })), async (req, res, next) => { try { res.json(await servicos.consultaFichas.fichaDocente(req.dados.ref, req.sistema, req.ip)) } catch (e) { next(e) } })
+  r.post('/ficha-docente/editar', ...receber(z.object({ ref: z.string().regex(/^pessoal-\d{1,9}$/), quem: z.string().max(120).default(''), dados: E.editarPessoa })), async (req, res, next) => {
+    try {
+      // só os campos que vieram no pedido (o esquema da ficha põe valores por omissão nos que faltam)
+      const enviados = Object.keys(JSON.parse(req.body.toString('utf8')).dados ?? {})
+      const dados = Object.fromEntries(enviados.filter((k) => k in req.dados.dados).map((k) => [k, req.dados.dados[k]]))
+      res.json(await servicos.consultaFichas.editarDocente(req.dados.ref, dados, req.dados.quem, req.sistema, req.ip))
+    } catch (e) { next(e) }
+  })
   r.post('/ficha', ...receber(pessoa), async (req, res, next) => { try { res.json(await servicos.consultaFichas.ficha(req.dados.pessoaId, req.sistema, req.ip)) } catch (e) { next(e) } })
   r.post('/foto', ...receber(pessoa), async (req, res, next) => {
     try {
