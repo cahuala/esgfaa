@@ -97,6 +97,8 @@ export class ServicoSincronizacao {
         posto: p.posto ? nomeDoPosto(p.posto, p.ramo) : p.postoExterno ?? '', postoEquivalente: !p.posto && p.postoExterno ? postoEquivalente(p) : '',
         // o ramo que as listas não diziam (ficou Exército por omissão) não vai: os mapas por ramo não o contam mal
         ramo: p.ramoPorConfirmar ? '' : p.ramo ?? '', nip: p.nip || p.numeroAgente || '', departamento: p.unidade?.nome || p.unidadeOrigem || '',
+        // o civil: o n.º de agente (no lugar do NIP); o cargo na Escola ou, ao colaborador, a função que tem lá fora
+        numeroAgente: p.numeroAgente || '', cargo: p.cargo?.nome || '', funcao: p.funcaoActual || '',
         origem: origemDe(p), pais: origemDe(p) === 'estrangeiro' ? p.paisNascimento || p.nacionalidade || '' : '',
         ...(p.unidadeId && posicoes?.has(p.unidadeId) ? { ordemUnidade: posicoes.get(p.unidadeId) } : {}),
         tipoDocente: p.tipoDocente ?? '', categoriaDocente: p.categoriaDocente ?? '',

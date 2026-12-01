@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useAnoTrabalho } from '../../anoTrabalho'
 import { api } from '../../api'
+import ComFoto from '../../componentes/ComFoto'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import Exportar from '../../componentes/Exportar'
@@ -85,7 +86,7 @@ function AlteracoesNotas() {
                 {lista?.map((p) => (
                   <tr key={p.id}>
                     {decide && <td>{p.estado === 'pendente' && <input type="checkbox" className="form-check-input" checked={escolhidos.includes(p.id)} onChange={() => marcar(p.id)} aria-label={tx('Escolher o pedido de {0}', { 0: p.estudante?.nome })} />}</td>}
-                    <td className="fw-bold">{p.estudante?.nome}<div className="small text-muted fw-normal">{p.estudante?.numero}</div></td>
+                    <td className="fw-bold"><ComFoto conta={p.estudante}>{p.estudante?.nome}<div className="small text-muted fw-normal">{p.estudante?.numero}</div></ComFoto></td>
                     <td><b>{p.cadeira.codigo}</b> {p.cadeira.nome} · {nomeProva(p)}<div className="small text-muted">{p.cadeira.turma?.nome}</div></td>
                     <td className="text-center text-nowrap">{nota(p.notaAtual)}{p.notaNova !== null && <> → <b>{nota(p.notaNova)}</b></>}</td>
                     <td>{p.motivo}<div className="small text-muted">{p.docente || tx('Administração Escolar')} · {dataHora(p.pedidoEm)}</div></td>

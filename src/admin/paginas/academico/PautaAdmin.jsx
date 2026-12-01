@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
+import ComFoto from '../../componentes/ComFoto'
 import { useSessao } from '../../sessaoContexto'
+import { anosLetivos } from '../../anoTrabalho'
 import { Carregando } from '../../componentes/Ui'
 import { COMPONENTES_NOTA, NOMES_COMPONENTES, REGRA, SITUACOES, resultadoDisciplina } from '../../../portal/regraAvaliacao'
 import Composicao from '../../../portal/cadeira/Composicao'
@@ -26,7 +28,10 @@ const nota = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleS
 */
 function PautaAdmin({ cadeira, avisar }) {
   const { pode } = useSessao()
-  const editar = pode('academico.notas') || pode('academico.homologar')
+  // num ano lectivo fechado as notas só se consultam (o Comandante reabre o ano)
+  const [fechado, setFechado] = useState(false)
+  useEffect(() => { anosLetivos().then((l) => setFechado(Boolean((l ?? []).find((a) => a.id === cadeira.turma?.anoLetivo)?.fechado))) }, [cadeira.turma?.anoLetivo])
+  const editar = !fechado && (pode('academico.notas') || pode('academico.homologar'))
   const [p, setP] = useState(null)
   const [edicao, setEdicao] = useState({})
   const [alterado, setAlterado] = useState(false)
@@ -42,7 +47,7 @@ function PautaAdmin({ cadeira, avisar }) {
 
   if (!p) return <Carregando />
   // turma com plano de curso da ESG: as provas TAI/TAG
-  if (p.modo === 'esg') return <PautaEsg c={cadeira} avisar={avisar} pedir={api} base={`/academico/cadeiras/${cadeira.id}`} />
+  if (p.modo === 'esg') return <PautaEsg c={cadeira} avisar={avisar} pedir={api} base={`/academico/cadeiras/${cadeira.id}`} soLeitura={fechado || !(pode('academico.notas') || pode('academico.homologar'))} />
   if (p.linhas.length === 0) return <div className="alert alert-info mb-0">{tx('A turma não tem estudantes matriculados.')}</div>
 
   const resultado = (l) => {
@@ -122,12 +127,13 @@ function PautaAdmin({ cadeira, avisar }) {
           const n = Object.values(resultados).filter((r) => r.situacao === k).length
           return n ? <span key={k} className={`badge ${COR[s.cor]}`}>{s.texto}: {n}</span> : null
         })}
-        {editar && (
+        {fechado && <span className="badge bg-dark"><i className="fa fa-lock me-1" />{tx('Ano lectivo fechado: só se consulta (o Comandante reabre-o)')}</span>}
+        {(
           <div className="ms-auto d-flex gap-2 align-items-center">
-            {alterado && <span className="text-warning small fw-bold">{tx('Alterações por guardar')}</span>}
+            {editar && alterado && <span className="text-warning small fw-bold">{tx('Alterações por guardar')}</span>}
             <button type="button" className="btn btn-white" onClick={() => exportarPautaExcel(cadeira, p.linhas.map((l) => ({ ...l, ...Object.fromEntries(COMPONENTES_NOTA.map((k) => [k, paraNumero(edicao[l.estudante.id][k]) ?? null])), ...resultados[l.estudante.id] })), { quem: assinantesDaEscola })}><i className="fa fa-file-excel me-1" /> {tx('Exportar Excel')}</button>
             <Link to={`/academico/documentos/cadeira/${cadeira.id}/pauta`} className="btn btn-white"><i className="fa fa-print me-1" /> {tx('Imprimir pauta')}</Link>
-            <button type="button" className="btn btn-theme" disabled={!alterado || invalida} onClick={guardar}><i className="fa fa-save me-1" /> {tx('Guardar pauta')}</button>
+            {editar && <button type="button" className="btn btn-theme" disabled={!alterado || invalida} onClick={guardar}><i className="fa fa-save me-1" /> {tx('Guardar pauta')}</button>}
           </div>
         )}
       </div>
@@ -149,7 +155,7 @@ function PautaAdmin({ cadeira, avisar }) {
               return (
                 <tr key={l.estudante.id}>
                   <td className="text-muted">{i + 1}</td>
-                  <td><span className="fw-bold">{l.estudante.nome}</span><div className="small text-muted">{l.estudante.numero}</div></td>
+                  <td><ComFoto conta={l.estudante}><span className="fw-bold">{l.estudante.nome}</span><div className="small text-muted">{l.estudante.numero}</div></ComFoto></td>
                   {celula(l, 'p1')}{celula(l, 'p2')}
                   <td className="text-center bg-warning-transparent-1 fw-bold">{nota(r.mac)}</td>
                   {celula(l, 'exame')}{celula(l, 'recurso')}

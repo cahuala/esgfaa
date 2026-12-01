@@ -61,7 +61,26 @@ export async function carregarRelacoes(contentor, dados, u = QUEM, { pastaFotos 
   if (pastaFotos && fs.existsSync(pastaFotos)) linhas.push(...await carregarFotos(contentor, pastaFotos, u))
   // 6. os docentes e os estudantes que nunca entraram na fila de envio para a Gestão Escolar
   linhas.push(...await garantirFilaDoPortal(contentor))
+  // 7. o que se envia mudou (cargo, função, n.º de agente dos civis): volta a enviar todos, uma só vez
+  linhas.push(...await reenviarIdentificacao(contentor))
   return linhas
+}
+
+/*
+  Quando o que o Pessoal envia à Gestão Escolar ganha campos novos (1/12/2026: o cargo na Escola, a função do
+  colaborador e o n.º de agente dos civis), os já enviados voltam à fila uma só vez (as fotografias não se reenviam:
+  só seguem quando mudam). VERSAO_ENVIO sobe sempre que o conteúdo enviado muda.
+*/
+export const VERSAO_ENVIO = 2
+const CHAVE_ENVIO = 'portal-versao-envio'
+export async function reenviarIdentificacao(contentor) {
+  const { bd } = contentor
+  const feita = await bd.definicao.findUnique({ where: { chave: CHAVE_ENVIO } })
+  if ((feita?.valor?.versao ?? 0) >= VERSAO_ENVIO) return []
+  const r = await bd.sincronizacao.updateMany({ where: { estado: { not: 'pendente' } }, data: { estado: 'pendente', tentativas: 0, erro: '' } })
+  const valor = { versao: VERSAO_ENVIO, em: new Date().toISOString() }
+  await bd.definicao.upsert({ where: { chave: CHAVE_ENVIO }, create: { chave: CHAVE_ENVIO, valor }, update: { valor } })
+  return r.count ? ['', `Envio para a Gestão Escolar: ${r.count} docente(s) e estudante(s) voltam a ser enviados (com o cargo, a função e o n.º de agente dos civis).`] : []
 }
 
 /*

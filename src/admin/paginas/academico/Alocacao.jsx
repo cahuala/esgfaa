@@ -8,6 +8,8 @@ import { ESTADOS_PERIODO, PAPEIS_DOCENCIA, PERIODOS, estadoDoPeriodo } from './c
 import { t as tx } from '../../../i18n/linguas'
 import { useAnoTrabalho } from '../../anoTrabalho'
 import { imprimirFichas } from '../pessoal/fichasAcesso'
+import { LinhaDocente, ListaDocentes } from '../../componentes/EscolherDocente'
+import ComFoto from '../../componentes/ComFoto'
 
 const PROPOSTO = <span className="badge bg-warning text-dark ms-1">{tx('proposto')}</span>
 
@@ -165,7 +167,7 @@ function Alocacao() {
               {d.docentes.map((x) => (
                 <div key={x.docente.id} className="list-group-item">
                   <div className="d-flex justify-content-between align-items-baseline">
-                    <span className="fw-bold">{x.docente.nome} {!x.docente.ativo && <span className="badge bg-secondary">{tx('Inactivo')}</span>}</span>
+                    <ComFoto conta={x.docente}><span className="fw-bold">{x.docente.nome} {!x.docente.ativo && <span className="badge bg-secondary">{tx('Inactivo')}</span>}</span></ComFoto>
                     <span className="fw-bold">{x.horas} {tx('h')}</span>
                   </div>
                   <div className="progress my-1" style={{ height: 6 }}><div className="progress-bar bg-red" style={{ width: `${(x.horas / maxHoras) * 100}%` }} /></div>
@@ -223,7 +225,7 @@ function Alocacao() {
                               </td>
                               <td className="small">
                                 {c.docentes.length === 0 ? <span className="badge bg-warning text-dark">{tx('Por alocar')}</span> : c.docentes.map((x) => (
-                                  <div key={x.id}>{x.papel === 'regente' ? <i className="fa fa-star text-warning me-1" title={tx('Regente')} /> : <i className="fa fa-user text-muted me-1" title={tx('Assistente')} />}{x.nome}{x.estado === 'proposta' && PROPOSTO}</div>
+                                  <div key={x.id} className="mb-1"><ComFoto conta={x} tamanho={26}>{x.papel === 'regente' ? <i className="fa fa-star text-warning me-1" title={tx('Regente')} /> : <i className="fa fa-user text-muted me-1" title={tx('Assistente')} />}{x.nome}{x.estado === 'proposta' && PROPOSTO}</ComFoto></div>
                                 ))}
                               </td>
                               <td className={`text-end text-nowrap ${c.horasAlocadas < c.horas ? 'text-warning' : ''}`}>{c.horasAlocadas} / {c.horas}</td>
@@ -271,11 +273,11 @@ function JanelaAlocar({ cadeira, onFechar, onFeito }) {
       .catch((e) => setErro(e.message))
   }, [anoLetivo])
   const falta = Math.max(0, cadeira.horas - lista.reduce((s, x) => s + (Number(x.horas) || 0), 0))
-  const juntar = (d) => setLista([...lista, { docenteId: d.id, nome: d.nome, papel: lista.some((x) => x.papel === 'regente') ? 'assistente' : 'regente', horas: falta || cadeira.horas, estado: null }])
+  const juntar = (d) => { setQ(''); setLista([...lista, { docenteId: d.id, nome: d.nome, papel: lista.some((x) => x.papel === 'regente') ? 'assistente' : 'regente', horas: falta || cadeira.horas, estado: null }]) }
   const mudar = (i, campo, v) => setLista(lista.map((x, k) => (k === i ? { ...x, [campo]: v } : x)))
-  const termo = q.trim().toLowerCase()
+  const porId = (id) => (docentes ?? []).find((d) => d.id === id)
   const escolhidos = new Set(lista.map((x) => x.docenteId))
-  const opcoes = (docentes ?? []).filter((d) => !escolhidos.has(d.id) && (!termo || `${d.nome} ${d.numero ?? ''} ${d.dados?.nip ?? ''} ${d.dados?.posto ?? ''}`.toLowerCase().includes(termo))).slice(0, 15)
+  const etiquetas = (d) => <>{doAno.has(d.id) && <span className="badge bg-success-subtle text-success ms-2">{tx('deste ano')}</span>}{d.ativo === false && <span className="badge bg-secondary-subtle text-secondary ms-2">{tx('saiu')}</span>}{d.dados?.docentePendente === 'sim' && <span className="badge bg-warning-subtle text-warning-emphasis ms-2" title={tx('Registado no Pessoal; o Comandante ainda não despachou')}>{tx('por despachar')}</span>}</>
   const gravar = () => {
     setAGravar(true); setErro('')
     api(`/academico/cadeiras/${cadeira.id}/docentes`, { metodo: 'PUT', corpo: { docentes: lista.map((x) => ({ docenteId: x.docenteId, papel: x.papel, horas: Number(x.horas) || 0 })) } })
@@ -296,7 +298,7 @@ function JanelaAlocar({ cadeira, onFechar, onFeito }) {
           <tbody>
             {lista.map((x, i) => (
               <tr key={x.docenteId}>
-                <td>{x.nome}{x.estado === 'proposta' && PROPOSTO}</td>
+                <td>{porId(x.docenteId) ? <LinhaDocente d={porId(x.docenteId)} extra={x.estado === 'proposta' && PROPOSTO} /> : <>{x.nome}{x.estado === 'proposta' && PROPOSTO}</>}</td>
                 <td style={{ width: 150 }}><select className="form-select form-select-sm" value={x.papel} onChange={(e) => mudar(i, 'papel', e.target.value)}>{Object.entries(PAPEIS_DOCENCIA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
                 <td style={{ width: 110 }}><div className="input-group input-group-sm"><input type="number" min={0} className="form-control" value={x.horas} onChange={(e) => mudar(i, 'horas', e.target.value)} /><span className="input-group-text">{tx('h')}</span></div></td>
                 <td className="text-end" style={{ width: 40 }}><button type="button" className="btn btn-xs btn-outline-danger" title={tx('Tirar')} onClick={() => setLista(lista.filter((_, k) => k !== i))}><i className="fa fa-times" /></button></td>
@@ -306,19 +308,7 @@ function JanelaAlocar({ cadeira, onFechar, onFeito }) {
         </table>
       )}
       <h6 className="mt-3">{tx('Juntar um docente')}</h6>
-      <div className="d-flex gap-2 align-items-center mb-2">
-        <input className="form-control form-control-sm" placeholder={tx('Nome ou NIP')} value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-        {docentes && <span className="small text-muted text-nowrap">{tx('{0} docente(s) disponíveis', { 0: docentes.length })}</span>}
-      </div>
-      {docentes === null ? <Carregando compacta /> : opcoes.length === 0 ? <p className="text-muted small">{tx('Nenhum docente encontrado.')}</p> : (
-        <div className="list-group">
-          {opcoes.map((d) => (
-            <button key={d.id} type="button" className="list-group-item list-group-item-action py-1 d-flex justify-content-between" onClick={() => juntar(d)}>
-              <span>{d.dados?.posto ? `${d.dados.posto} ` : ''}{d.nome}{doAno.has(d.id) && <span className="badge bg-success-subtle text-success ms-2">{tx('deste ano')}</span>}{d.ativo === false && <span className="badge bg-secondary-subtle text-secondary ms-2">{tx('saiu')}</span>}{d.dados?.docentePendente === 'sim' && <span className="badge bg-warning-subtle text-warning-emphasis ms-2" title={tx('Registado no Pessoal; o Comandante ainda não despachou')}>{tx('por despachar')}</span>}</span><span className="text-muted small">{d.dados?.nip || d.numero}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {docentes === null ? <Carregando compacta /> : <ListaDocentes docentes={docentes} excluir={escolhidos} q={q} setQ={setQ} autoFocus onEscolher={juntar} etiquetas={etiquetas} />}
     </Janela>
   )
 }

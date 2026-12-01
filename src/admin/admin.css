@@ -707,6 +707,14 @@ fieldset:disabled .bloco-topo .btn-group {
 .of-aprovado .of-assinante-cargo { margin-bottom: 34px; }
 .of-assinante-nome { font-weight: 700; }
 .of-folha .of-docente td { background: #f4f4f4; font-weight: 600; }
+/* o «Aprovado» e o cabeçalho lado a lado: três colunas (o visto, o cabeçalho, o espaço do mesmo tamanho) */
+.of-topo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.of-topo .of-aprovado { position: static; width: auto; left: auto; top: auto; }
+/* as tabelas cabem na largura da folha: o texto comprido parte-se dentro da célula; as linhas não se cortam ao
+   meio entre páginas e o cabeçalho da tabela repete-se em cada página */
+.of-folha td, .of-folha th { overflow-wrap: anywhere; word-break: normal; }
+.of-folha thead { display: table-header-group; }
+.of-folha tr { break-inside: avoid; page-break-inside: avoid; }
 .of-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 20px; margin-bottom: 10px; }
 .of-campos b { font-weight: 600; }
 .of-certificado { border: 8px double #8a6d1f; padding: 28px; text-align: center; font-size: 15px; line-height: 1.8; }
@@ -905,12 +913,14 @@ fieldset:disabled .bloco-topo .btn-group {
    (a impressão fica como está) */
 @media screen {
   .of-folha { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  .of-folha table { min-width: max-content; }
   .of-folha .of-campos, .of-folha p { min-width: 0; }
   .of-acoes { position: sticky; top: 60px; z-index: 5; background: var(--bs-body-bg, #f2f3f4); padding: 6px 0; }
 }
 @media screen and (max-width: 991px) {
   .of-folha { padding: 20px 16px; font-size: 12px; }
+  .of-folha table { min-width: 640px; }
+  .of-topo { grid-template-columns: 1fr; }
+  .of-topo > div:empty { display: none; }
   .of-aprovado { position: static; width: auto; margin-bottom: 10px; }
   .of-assinaturas { flex-wrap: wrap; gap: 18px; }
   .of-assinatura { min-width: 160px; flex: 1 1 160px; }

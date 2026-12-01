@@ -152,7 +152,9 @@ describe('biblioteca: leitores, salas de leitura, sugestões, inventário e rela
   })
 
   it('relatório do período: empréstimos, visitas às salas e o acervo', async () => {
-    const r = (await bib.get('/api/admin/biblioteca/relatorio?de=2026-11-01&ate=2026-11-30').expect(200)).body
+    // até hoje (os leitores novos são criados no dia em que o teste corre)
+    const ate = [new Date().toISOString().slice(0, 10), '2026-11-30'].sort().at(-1)
+    const r = (await bib.get(`/api/admin/biblioteca/relatorio?de=2026-11-01&ate=${ate}`).expect(200)).body
     assert.equal(r.emprestimos.total, 2)
     assert.deepEqual([r.salas.visitas, r.salas.consultas], [2, 1])
     assert.equal(r.acervo.obras, 2)

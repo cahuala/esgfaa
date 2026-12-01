@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Brasao from '../../../../assets/emblema-faa.png'
 import { assinantesDaEscola, completarAssinante } from './csv'
 import { t as tx } from '../../../../i18n/linguas'
 import { useAnoTrabalho } from '../../../anoTrabalho'
+import { descarregarWord } from './exportarWord'
 
 /*
   Moldura dos documentos oficiais da Administração Escolar (pautas, listas, histórico, certificado):
@@ -26,6 +27,13 @@ const Assinante = ({ a }) => (
 
 function Documento({ titulo, subtitulo, voltar, acoes, paisagem = false, aprovado = null, assinaturas = [], children, rodape = true, anoLetivo = '' }) {
   const { anos } = useAnoTrabalho()
+  const folha = useRef(null)
+  const [aGerar, setAGerar] = useState(false)
+  const word = async () => {
+    if (!folha.current) return
+    setAGerar(true)
+    try { await descarregarWord(folha.current, [titulo, subtitulo].filter((x) => typeof x === 'string').join(' ').slice(0, 90), { paisagem }) } finally { setAGerar(false) }
+  }
   const [quem, setQuem] = useState(null)
   useEffect(() => { let vivo = true; assinantesDaEscola().then((q) => { if (vivo) setQuem(q) }); return () => { vivo = false } }, [])
   // «APROVADO» do Comandante: aprovado = true (ou o cargo) fica com quem o ocupa hoje
@@ -47,25 +55,30 @@ function Documento({ titulo, subtitulo, voltar, acoes, paisagem = false, aprovad
         <div className="ms-auto d-flex flex-wrap gap-2 align-items-center">
           {acoes}
           {fechado && <span className="badge bg-dark p-2" title={tx('Só se consultam os dados e se imprimem os documentos')}><i className="fa fa-lock me-1" />{tx('Ano lectivo fechado')}</span>}
+          <button type="button" className="btn btn-white" disabled={aGerar} onClick={word} title={tx('Descarrega o documento para abrir e editar no Microsoft Word')}><i className={`fa ${aGerar ? 'fa-spinner fa-spin' : 'fa-file-word'} me-1 text-primary`} />{tx('Descarregar Word')}</button>
           <button type="button" className="btn btn-theme" onClick={() => window.print()}><i className="fa fa-print me-1" />{tx('Imprimir / guardar em PDF')}</button>
         </div>
       </div>
       {/* documento oficial: fica sempre em português */}
-      <article translate="no" className={`of-folha ${paisagem ? 'of-folha-larga' : ''}`}>
-        {visto && (
-          <div className="of-aprovado">
-            <div className="of-aprovado-titulo">Aprovado</div>
-            <Assinante a={visto} />
-          </div>
-        )}
-        {/* o cabeçalho como no Pessoal: o emblema ao centro e a cadeia hierárquica */}
-        <header className="of-cabecalho">
-          <img src={Brasao} alt="" />
-          <div>República de Angola</div>
-          <div>Forças Armadas Angolanas</div>
-          <div className="of-escola">Escola Superior de Guerra</div>
-          <div className="of-repar">Direcção de Ensino — Repartição de Administração Escolar</div>
-        </header>
+      <article ref={folha} translate="no" className={`of-folha ${paisagem ? 'of-folha-larga' : ''}`}>
+        {/* «Aprovado» do Comandante à esquerda e o cabeçalho ao centro, lado a lado (nunca um por cima do outro) */}
+        <div className={visto ? 'of-topo' : ''}>
+          {visto && (
+            <div className="of-aprovado">
+              <div className="of-aprovado-titulo">Aprovado</div>
+              <Assinante a={visto} />
+            </div>
+          )}
+          {/* o cabeçalho como no Pessoal: o emblema ao centro e a cadeia hierárquica */}
+          <header className="of-cabecalho">
+            <img src={Brasao} alt="" />
+            <div>República de Angola</div>
+            <div>Forças Armadas Angolanas</div>
+            <div className="of-escola">Escola Superior de Guerra</div>
+            <div className="of-repar">Direcção de Ensino — Repartição de Administração Escolar</div>
+          </header>
+          {visto && <div aria-hidden="true" />}
+        </div>
         <h1 className="of-titulo">{titulo}</h1>
         {subtitulo && <div className="of-subtitulo">{subtitulo}</div>}
         {children}

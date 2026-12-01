@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api'
+import ComFoto from '../../componentes/ComFoto'
 import { Painel, Carregando, Janela } from '../../componentes/Ui'
 import { confirmar } from '../../../portal/dialogos'
 import { t as tx } from '../../../i18n/linguas'
@@ -53,11 +54,11 @@ function Inscricoes({ c, gerir, avisar }) {
               <thead><tr><th>{tx('Estudante')}</th><th>{tx('Origem')}</th><th /></tr></thead>
               <tbody>
                 {d.daTurma.map((e) => (
-                  <tr key={`t${e.id}`}><td><Link to={`/academico/documentos/estudante/${e.id}/historico`} className="fw-bold">{e.nome}</Link><div className="small text-muted">{e.numero}</div></td><td><span className="badge bg-gray-500">{tx('Turma')} {c.turma?.nome}</span></td><td /></tr>
+                  <tr key={`t${e.id}`}><td><ComFoto conta={e}><Link to={`/academico/documentos/estudante/${e.id}/historico`} className="fw-bold">{e.nome}</Link><div className="small text-muted">{e.numero}</div></ComFoto></td><td><span className="badge bg-gray-500">{tx('Turma')} {c.turma?.nome}</span></td><td /></tr>
                 ))}
                 {d.inscricoes.map((i) => (
                   <tr key={`i${i.id}`} className={i.estado === 'anulada' ? 'text-muted' : ''}>
-                    <td><Link to={`/academico/documentos/estudante/${i.estudante.id}/historico`} className="fw-bold">{i.estudante.nome}</Link><div className="small text-muted">{i.estudante.numero}</div></td>
+                    <td><ComFoto conta={i.estudante}><Link to={`/academico/documentos/estudante/${i.estudante.id}/historico`} className="fw-bold">{i.estudante.nome}</Link><div className="small text-muted">{i.estudante.numero}</div></ComFoto></td>
                     <td>
                       <span className={`badge ${i.estado === 'ativa' ? 'bg-indigo' : 'bg-light text-muted border'}`}>{tx('Inscrição ·')} {d.motivos[i.motivo]}{i.estado === 'anulada' ? ' (anulada)' : ''}</span>
                       {i.observacao && <div className="small text-muted">{i.observacao}</div>}

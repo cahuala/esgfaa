@@ -1,7 +1,7 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 import { criarAmbiente, militar } from '../apoio/ambiente.js'
-import { carregarAcademicos, garantirFilaDoPortal } from '../../scripts/carregar-relacoes.js'
+import { carregarAcademicos, garantirFilaDoPortal, reenviarIdentificacao } from '../../scripts/carregar-relacoes.js'
 
 /*
   Os docentes e os estudantes que já tinham ficha (o efectivo) e a quem a carga das listas acrescentou a função e o
@@ -29,5 +29,14 @@ describe('A fila de envio para a Gestão Escolar não deixa ninguém de fora', (
     assert.match(r, /entraram na fila/)
     assert.equal((await bd.sincronizacao.findUnique({ where: { pessoaId: p.id } }))?.estado, 'pendente')
     assert.deepEqual(await garantirFilaDoPortal(amb.contentor), [])
+  })
+
+  it('quando o conteúdo enviado muda, os já enviados voltam à fila uma só vez', async () => {
+    const bd = amb.contentor.bd
+    await bd.sincronizacao.updateMany({ data: { estado: 'enviado' } })
+    assert.match((await reenviarIdentificacao(amb.contentor)).join('\n'), /voltam a ser enviados/)
+    assert.equal(await bd.sincronizacao.count({ where: { estado: 'enviado' } }), 0)
+    await bd.sincronizacao.updateMany({ data: { estado: 'enviado' } })
+    assert.deepEqual(await reenviarIdentificacao(amb.contentor), [])
   })
 })

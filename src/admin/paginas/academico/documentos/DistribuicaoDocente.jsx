@@ -36,13 +36,15 @@ function DistribuicaoDocente() {
   if (!d || !quem) return <Carregando />
 
   const titulo = 'Distribuição de serviço docente'
+  // só os nomes das cadeiras (sem o curso nem a turma); a mesma cadeira em várias turmas conta uma vez
+  const disciplinas = (x) => [...new Set(x.cadeiras.map((c) => `${c.nome}${c.estado === 'proposta' ? ' *' : ''}`))]
   const cadeiras = d.docentes.reduce((s, x) => s + x.cadeiras.length, 0)
   const horas = d.docentes.reduce((s, x) => s + x.horas, 0)
   function exportar() {
     descarregarCsv(`distribuicao-docente-${ano.replace(/\W+/g, '-')}`, [
       [`${titulo} — ano lectivo ${ano}`], [],
-      ['N.º', 'NIP', 'Posto', 'Nome', 'Disciplina', 'Turma', 'Função', 'Horas', 'Estado'],
-      ...d.docentes.flatMap((x, i) => x.cadeiras.map((c) => [i + 1, x.nip, x.posto, x.nome, `${c.codigo} ${c.nome}`, c.turma, c.papel, c.horas, c.estado === 'proposta' ? 'Proposto' : 'Aprovado'])),
+      ['N.º', 'NIP / N.º agente', 'Posto', 'Nome', 'Disciplina'],
+      ...d.docentes.map((x, i) => [i + 1, x.nip, x.posto, x.nome, disciplinas(x).join('; ')]),
     ], { aprovado: true, assinaturas: ['O Director de Ensino'] })
   }
   const assinante = (a, cargo) => ({ cargo: a?.cargo || cargo, nome: a?.nome ?? '', posto: a?.posto ?? '' })
@@ -65,7 +67,8 @@ function DistribuicaoDocente() {
     >
       {d.docentes.length === 0 ? <p className="text-center">Ainda não há docentes nas cadeiras deste ano lectivo.</p> : (
         <table>
-          <thead><tr><th className="of-num">N.º</th><th>NIP</th><th>Posto</th><th>Nome</th><th>Disciplina</th></tr></thead>
+          <colgroup><col style={{ width: '7%' }} /><col style={{ width: '14%' }} /><col style={{ width: '17%' }} /><col style={{ width: '32%' }} /><col style={{ width: '30%' }} /></colgroup>
+          <thead><tr><th className="of-num">N.º</th><th>NIP / N.º agente</th><th>Posto</th><th>Nome</th><th>Disciplina</th></tr></thead>
           <tbody>
             {d.docentes.map((x, i) => (
               <tr key={x.id}>
@@ -73,7 +76,7 @@ function DistribuicaoDocente() {
                 <td>{x.nip}</td>
                 <td>{x.posto}</td>
                 <td>{x.nome}</td>
-                <td>{x.cadeiras.map((c, k) => <div key={k}>{c.nome}{c.estado === 'proposta' && ' *'} <span className="small">({c.turma}{c.papel && c.papel !== 'regente' ? ` · ${c.papel === 'assistente' ? 'assistente' : c.papel}` : ''})</span></div>)}</td>
+                <td>{disciplinas(x).map((n) => <div key={n}>{n}</div>)}</td>
               </tr>
             ))}
           </tbody>
@@ -84,8 +87,8 @@ function DistribuicaoDocente() {
         <>
           <h2 className="h6 mt-3 text-uppercase">Cadeiras ainda sem docente ({d.semDocente.length})</h2>
           <table>
-            <thead><tr><th>Cadeira</th><th>Turma</th></tr></thead>
-            <tbody>{d.semDocente.map((c, k) => <tr key={k}><td>{c.codigo} — {c.nome}</td><td>{c.turma}</td></tr>)}</tbody>
+            <thead><tr><th className="of-num">N.º</th><th>Cadeira</th></tr></thead>
+            <tbody>{[...new Set(d.semDocente.map((c) => c.nome))].map((n, k) => <tr key={n}><td className="of-num">{k + 1}</td><td>{n}</td></tr>)}</tbody>
           </table>
         </>
       )}

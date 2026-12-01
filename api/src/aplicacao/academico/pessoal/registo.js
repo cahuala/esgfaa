@@ -16,7 +16,7 @@ const SO_NO_PESSOAL = 'Os estudantes e os docentes registam-se e mudam-se no Sis
 
 // o que a Gestão Escolar guarda de cada pessoa: só a identificação (o resto consulta-se no Sistema de Pessoal)
 // docentePendente: 'sim' enquanto o docente espera o despacho do Comandante no Pessoal ('nao' depois)
-export const CAMPOS_IDENTIFICACAO = ['posto', 'ramo', 'nip', 'departamento', 'postoEquivalente', 'origem', 'pais', 'tipoDocente', 'categoriaDocente', 'docentePendente']
+export const CAMPOS_IDENTIFICACAO = ['posto', 'ramo', 'nip', 'departamento', 'postoEquivalente', 'origem', 'pais', 'tipoDocente', 'categoriaDocente', 'docentePendente', 'numeroAgente', 'cargo', 'funcao']
 
 export class ServicoRegistoPessoal {
   constructor(dependencias) {
@@ -59,11 +59,15 @@ export class ServicoRegistoPessoal {
   async #dadosConta(dados = {}) {
     const d = typeof dados === 'object' && dados && !Array.isArray(dados) ? dados : {}
     // só a identificação (decisão da Escola: os dados pessoais ficam só no Sistema de Pessoal; a ficha consulta-os lá)
-    return Object.fromEntries(CAMPOS_IDENTIFICACAO
+    const r = Object.fromEntries(CAMPOS_IDENTIFICACAO
       .filter((k) => d[k] !== undefined && d[k] !== '')
       .map((k) => [k, limparTexto(d[k]).slice(0, 120)])
       // a posição da unidade na orgânica (do Pessoal): para ordenar as listas pelo posto e pela unidade
       .concat(Number.isInteger(d.ordemUnidade) && d.ordemUnidade >= 0 ? [['ordemUnidade', d.ordemUnidade]] : []))
+    // o civil: «Civil» no lugar do posto em todas as listas e documentos; o n.º de agente no lugar do NIP
+    if (r.origem === 'civil' && !r.posto) r.posto = 'Civil'
+    if (r.origem === 'civil' && !r.nip && r.numeroAgente) r.nip = r.numeroAgente
+    return r
   }
 
   async criarConta(ctx, { tipo, nome, email, dados }) {

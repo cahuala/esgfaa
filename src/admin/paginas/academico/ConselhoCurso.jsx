@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../api'
+import ComFoto from '../../componentes/ComFoto'
 import { useSessao } from '../../sessaoContexto'
 import { Carregando, Painel } from '../../componentes/Ui'
 import { t as tx, localAtual } from '../../../i18n/linguas'
@@ -39,7 +40,7 @@ function RevisoesProvas({ turma, decidir, termo, avisar }) {
           <thead><tr><th>{termo}</th><th>{tx('Prova')}</th><th>{tx('Fundamentação do pedido')}</th><th className="text-center">{tx('Nota')}</th><th>{tx('Decisão')}</th></tr></thead>
           <tbody>{lista.map((x) => (
             <tr key={chave(x)}>
-              <td><b>{x.estudante.nome}</b><div className="small text-muted">{dia(x.revisao.pedidaEm)}</div></td>
+              <td><ComFoto conta={x.estudante}><b>{x.estudante.nome}</b><div className="small text-muted">{dia(x.revisao.pedidaEm)}</div></ComFoto></td>
               <td><span className="badge bg-dark me-1">{x.cadeira.codigo}</span>{x.avaliacao.tipo} {x.avaliacao.titulo}</td>
               <td className="small" style={{ maxWidth: 320, whiteSpace: 'pre-wrap' }}>{x.revisao.motivo}</td>
               <td className="text-center">{x.revisao.decididaEm ? <>{nota(x.revisao.notaAnterior)} → <b>{nota(x.nota)}</b></> : nota(x.nota)}</td>
@@ -107,7 +108,7 @@ export default function ConselhoCurso({ turma, avisar }) {
           <thead><tr><th>{termo}</th><th className="text-center">{tx('Média')}</th>{d.plano.ajusteMaximo > 0 && <th className="text-center">{tx('Ajuste')}</th>}<th className="text-center">{tx('Nota final')}</th><th className="text-center">{tx('Menção')}</th><th>{tx('Juízo ampliativo')}</th><th className="text-center">{tx('Distinto')}</th></tr></thead>
           <tbody>{d.linhas.map((l) => (
             <tr key={l.estudanteId}>
-              <td><b>{l.estudante.nome}</b><div className="small text-muted">{l.concluido ? tx('concluiu') : l.emFalta.slice(0, 2).join(' · ')}</div></td>
+              <td><ComFoto conta={{ id: l.estudanteId ?? l.estudante.id, nome: l.estudante.nome }}><b>{l.estudante.nome}</b><div className="small text-muted">{l.concluido ? tx('concluiu') : l.emFalta.slice(0, 2).join(' · ')}</div></ComFoto></td>
               <td className="text-center">{nota(l.media)}</td>
               {d.plano.ajusteMaximo > 0 && <td className="text-center">{homologar && d.conselho.estado === 'confirmada'
                 ? <div className="d-flex gap-1 justify-content-center"><input className="form-control form-control-sm text-center" style={{ width: 70 }} value={ajustes[l.estudanteId] ?? '0'} onChange={(e) => setAjustes({ ...ajustes, [l.estudanteId]: e.target.value })} aria-label={tx('Ajuste de {0}', { 0: l.estudante.nome })} /><button type="button" className="btn btn-xs btn-white" onClick={() => fazer(`/ajuste/${l.estudanteId}`, { ajuste: ajustes[l.estudanteId] }, tx('Ajuste guardado.'))}>{tx('Guardar')}</button></div>

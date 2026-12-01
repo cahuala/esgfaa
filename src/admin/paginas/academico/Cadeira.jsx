@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { abrirFicheiro, api } from '../../api'
+import EscolherDocente from '../../componentes/EscolherDocente'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Painel } from '../../componentes/Ui'
 import EditorTexto from '../../editor/EditorTexto'
@@ -160,7 +161,9 @@ function Docentes({ c, gerir, recarregar, avisar }) {
   const [todos, setTodos] = useState([])
   const [linhas, setLinhas] = useState([...c.docentes, ...(c.docentesPropostos ?? [])].map((d) => ({ docenteId: String(d.id), papel: d.papel, horas: String(d.horas), proposto: d.estado === 'proposta' })))
   const [erro, setErro] = useState('')
-  useEffect(() => { api('/academico/contas?tipo=docente').then((l) => setTodos(l.filter((d) => d.ativo))).catch(() => {}) }, [])
+  // todos os docentes vindos do Pessoal: os activos primeiro (os que já saíram ficam no fim, assinalados)
+  useEffect(() => { api('/academico/contas?tipo=docente').then((l) => setTodos([...l].sort((a, b) => (a.ativo === false) - (b.ativo === false)))).catch(() => {}) }, [])
+  const etiquetas = (d) => d.ativo === false && <span className="badge bg-secondary-subtle text-secondary ms-2">{tx('saiu')}</span>
 
   const mudar = (i, k, v) => setLinhas(linhas.map((l, j) => (i === j ? { ...l, [k]: v } : l)))
   const horas = linhas.reduce((s, l) => s + Number(l.horas || 0), 0)
@@ -180,20 +183,19 @@ function Docentes({ c, gerir, recarregar, avisar }) {
   }
 
   return (
-    <div style={{ maxWidth: 900 }}>
+    <div style={{ maxWidth: 1000 }}>
       {erro && <div className="alert alert-danger py-2">{erro}</div>}
       {!temRegente && <div className="alert alert-warning py-2"><i className="fa fa-exclamation-triangle me-1" /> {tx('A cadeira ainda não tem regente.')}</div>}
       <table className="table align-middle">
-        <thead><tr><th>{tx('Docente')}</th><th style={{ width: 170 }}>{tx('Papel')}</th><th style={{ width: 130 }}>{tx('Horas')}</th><th style={{ width: 50 }} /></tr></thead>
+        <thead><tr><th style={{ minWidth: 320 }}>{tx('Docente')}</th><th style={{ width: 170 }}>{tx('Papel')}</th><th style={{ width: 130 }}>{tx('Horas')}</th><th style={{ width: 50 }} /></tr></thead>
         <tbody>
           {linhas.length === 0 && <tr><td colSpan={4} className="text-muted text-center py-3">{tx('Sem docentes alocados.')}</td></tr>}
           {linhas.map((l, i) => (
             <tr key={i}>
               <td>
-                <select className="form-select" value={l.docenteId} disabled={!gerir} aria-label={tx('Docente {0}', { 0: i + 1 })} onChange={(e) => mudar(i, 'docenteId', e.target.value)}>
-                  <option value="">{tx('Escolha…')}</option>
-                  {todos.map((d) => <option key={d.id} value={d.id} disabled={linhas.some((x, j) => j !== i && x.docenteId === String(d.id))}>{d.nome} ({d.numero})</option>)}
-                </select>
+                <EscolherDocente docentes={todos} valor={l.docenteId} desactivado={!gerir} etiquetas={etiquetas}
+                  excluir={new Set(todos.filter((d) => linhas.some((x, j) => j !== i && x.docenteId === String(d.id))).map((d) => d.id))}
+                  onEscolher={(d) => mudar(i, 'docenteId', String(d.id))} />
                 {l.proposto && <span className="badge bg-warning text-dark mt-1">{tx('Proposto: espera a aprovação do Comandante')}</span>}
               </td>
               <td>

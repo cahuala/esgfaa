@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import { useAnoTrabalho } from '../../anoTrabalho'
 import { abrirFicheiro, api } from '../../api'
+import ComFoto from '../../componentes/ComFoto'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import { dataHora } from '../../formatar'
@@ -99,7 +100,7 @@ function Pedidos() {
                 {lista?.map((p) => (
                   <Fragment key={p.id}>
                     <tr>
-                      <td><span className="fw-bold">{p.estudante.nome}</span><div className="small text-muted">{p.estudante.numero}</div></td>
+                      <td><ComFoto conta={p.estudante}><span className="fw-bold">{p.estudante.nome}</span><div className="small text-muted">{p.estudante.numero}</div></ComFoto></td>
                       <td>{p.tipo}{p.motivo && <div className="small text-muted texto-comentario">{p.motivo}</div>}</td>
                       <td className="text-nowrap">{dataHora(p.criadoEm)}</td>
                       <td><span className={`badge ${ESTADOS[p.estado][0]}`}>{ESTADOS[p.estado][1]}</span></td>

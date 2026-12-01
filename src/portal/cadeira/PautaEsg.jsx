@@ -26,7 +26,7 @@ const VAZIA = { tipo: 'TAI', forma: 'teste', titulo: '', data: '' }
   abre o prazo de pedido de recuperação (até às 17h do dia útil seguinte).
   pedir(caminho, opções): a função da API (portal ou painel); base: «/cadeiras/:id».
 */
-export function PautaEsg({ c, avisar, pedir, base, abrirDocumento }) {
+export function PautaEsg({ c, avisar, pedir, base, abrirDocumento, soLeitura = false }) {
   const [p, setP] = useState(null)
   const [edicao, setEdicao] = useState({}) // { provaId: { estudanteId: { nota, recuperacao } } }
   const [mudadas, setMudadas] = useState(new Set())
@@ -119,14 +119,15 @@ export function PautaEsg({ c, avisar, pedir, base, abrirDocumento }) {
         </div>
         <div className="p-acoes-linha p-sem-impressao">
           {mudadas.size > 0 && <span className="p-por-guardar">{tx('Alterações por guardar')}</span>}
-          {!c.tii && <button type="button" className="btn btn-white" onClick={() => criarRapida('TAI')} title={tx('Novo TAI (teste escrito)')}><i className="fa fa-plus me-1" />TAI</button>}
-          {!c.tii && <button type="button" className="btn btn-white" onClick={() => criarRapida('TAG')} title={tx('Novo TAG (trabalho de grupo)')}><i className="fa fa-plus me-1" />TAG</button>}
-          {!c.tii && <button type="button" className="btn btn-white" onClick={() => setNova(nova ? null : VAZIA)} title={tx('Outra prova (escolher a forma, o título e a data)')}><i className="fa fa-sliders-h me-1" />{tx('Outra prova')}</button>}
+          {!c.tii && !soLeitura && <button type="button" className="btn btn-white" onClick={() => criarRapida('TAI')} title={tx('Novo TAI (teste escrito)')}><i className="fa fa-plus me-1" />TAI</button>}
+          {!c.tii && !soLeitura && <button type="button" className="btn btn-white" onClick={() => criarRapida('TAG')} title={tx('Novo TAG (trabalho de grupo)')}><i className="fa fa-plus me-1" />TAG</button>}
+          {!c.tii && !soLeitura && <button type="button" className="btn btn-white" onClick={() => setNova(nova ? null : VAZIA)} title={tx('Outra prova (escolher a forma, o título e a data)')}><i className="fa fa-sliders-h me-1" />{tx('Outra prova')}</button>}
           <button type="button" className="btn btn-white" onClick={() => window.print()}><FaPrint aria-hidden="true" /> {tx('Imprimir')}</button>
-          {!c.tii && <button type="button" className="btn btn-theme" onClick={guardar} disabled={!mudadas.size || aGuardar || temInvalidas}><FaSave aria-hidden="true" /> {aGuardar ? tx('A guardar…') : tx('Guardar pauta')}</button>}
+          {!c.tii && !soLeitura && <button type="button" className="btn btn-theme" onClick={guardar} disabled={!mudadas.size || aGuardar || temInvalidas}><FaSave aria-hidden="true" /> {aGuardar ? tx('A guardar…') : tx('Guardar pauta')}</button>}
         </div>
       </div>
 
+      {soLeitura && <div className="alert alert-dark py-2 p-sem-impressao"><i className="fa fa-lock me-1" />{tx('O ano lectivo está fechado: as notas só se consultam e imprimem. Para as alterar, o Comandante tem de reabrir o ano (peça em «Ano lectivo e semestres»).')}</div>}
       {!c.tii && p.prazos && ['TAI', 'TAG'].some((k) => !p.prazos[k].livre) && (
         <div className="small p-sem-impressao mb-2"><i className="fa fa-calendar-check me-1" />{tx('Lançamento de notas')}: {['TAI', 'TAG'].filter((k) => !p.prazos[k].livre).map((k) => <span key={k} className={`me-3 ${p.prazos[k].aberto ? 'text-success' : 'text-danger'}`} title={p.prazos[k].origem}><b>{k}</b> — {tx(p.prazos[k].texto)}</span>)}</div>
       )}
@@ -173,11 +174,11 @@ export function PautaEsg({ c, avisar, pedir, base, abrirDocumento }) {
                       {a.pedidos > 0 && <div className="small text-warning fw-normal"><i className="fa fa-redo me-1" />{tx('{0} pedido(s) de recuperação', { 0: a.pedidos })}</div>}
                       {a.revisoes > 0 && <div className="small text-info fw-normal"><i className="fa fa-gavel me-1" />{tx('{0} pedido(s) de revisão', { 0: a.revisoes })}</div>}
                       <div className="p-sem-impressao mt-1">
-                        <button type="button" className={`p-publicar ${a.publicadaEm ? 'p-publicada' : ''}`} onClick={() => publicar(a)} aria-pressed={Boolean(a.publicadaEm)} title={a.publicadaEm ? tx('Publicada em {0}. Clique para esconder.', { 0: dataHora(a.publicadaEm) }) : tx('Ainda escondida. Clique para publicar.')}>
+                        <button type="button" disabled={soLeitura} className={`p-publicar ${a.publicadaEm ? 'p-publicada' : ''}`} onClick={() => publicar(a)} aria-pressed={Boolean(a.publicadaEm)} title={a.publicadaEm ? tx('Publicada em {0}. Clique para esconder.', { 0: dataHora(a.publicadaEm) }) : tx('Ainda escondida. Clique para publicar.')}>
                           {a.publicadaEm ? <FaEye aria-hidden="true" /> : <FaEyeSlash aria-hidden="true" />} {a.publicadaEm ? tx('Publicada') : espera(a) ? tx('À espera do Comandante') : tx('Por publicar')}
                         </button>
                         {!a.publicadaEm && a.publicacaoPedida?.estado === 'recusada' && <div className="small text-danger fw-normal mt-1">{tx('Recusada pelo Comandante: {0}', { 0: a.publicacaoPedida.motivo })}</div>}
-                        {!a.publicadaEm && <button type="button" className="btn btn-xs btn-white ms-1" onClick={() => apagar(a)} title={tx('Apagar a prova')} aria-label={tx('Apagar a prova')}><i className="fa fa-trash" /></button>}
+                        {!a.publicadaEm && !soLeitura && <button type="button" className="btn btn-xs btn-white ms-1" onClick={() => apagar(a)} title={tx('Apagar a prova')} aria-label={tx('Apagar a prova')}><i className="fa fa-trash" /></button>}
                       </div>
                     </th>
                   ))}
@@ -199,10 +200,10 @@ export function PautaEsg({ c, avisar, pedir, base, abrirDocumento }) {
                         const pedida = l.notas[a.id]?.recuperacaoPedidaEm
                         return (
                           <td key={a.id}>
-                            <input className={`form-control form-control-sm p-nota ${r.invalidas.includes(`${a.id}-nota`) ? 'p-nota-invalida' : ''}`} inputMode="decimal" value={e.nota ?? ''} placeholder="—" aria-label={tx('{0} de {1}', { 0: a.titulo, 1: l.estudante.nome })} onChange={(x) => mudar(a.id, l.estudante.id, 'nota', x.target.value)} />
+                            <input className={`form-control form-control-sm p-nota ${r.invalidas.includes(`${a.id}-nota`) ? 'p-nota-invalida' : ''}`} readOnly={soLeitura} inputMode="decimal" value={e.nota ?? ''} placeholder="—" aria-label={tx('{0} de {1}', { 0: a.titulo, 1: l.estudante.nome })} onChange={(x) => mudar(a.id, l.estudante.id, 'nota', x.target.value)} />
                             {(negativa || e.recuperacao) && (
                               <div className="mt-1" title={tx('Teste de recuperação: conta no máximo {0}', { 0: NOTA_MAXIMA_RECUPERACAO })}>
-                                <input className={`form-control form-control-sm p-nota ${r.invalidas.includes(`${a.id}-rec`) ? 'p-nota-invalida' : ''}`} inputMode="decimal" value={e.recuperacao ?? ''} placeholder={tx('Rec.')} aria-label={tx('Recuperação de {0}', { 0: l.estudante.nome })} onChange={(x) => mudar(a.id, l.estudante.id, 'recuperacao', x.target.value)} />
+                                <input className={`form-control form-control-sm p-nota ${r.invalidas.includes(`${a.id}-rec`) ? 'p-nota-invalida' : ''}`} readOnly={soLeitura} inputMode="decimal" value={e.recuperacao ?? ''} placeholder={tx('Rec.')} aria-label={tx('Recuperação de {0}', { 0: l.estudante.nome })} onChange={(x) => mudar(a.id, l.estudante.id, 'recuperacao', x.target.value)} />
                                 {pedida && <small className="text-warning d-block">{tx('pedida')}</small>}
                               </div>
                             )}

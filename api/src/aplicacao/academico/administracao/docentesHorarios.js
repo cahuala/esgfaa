@@ -89,7 +89,7 @@ export class ServicoDocentesHorarios {
       if (l.texto) x.texto.add(l.texto)
       porCadeira.set(c.id, x)
     }
-    const resumo = (d) => ({ id: d.id, nome: d.nome, posto: d.dados?.posto ?? '', nip: d.dados?.nip ?? '', temFoto: Boolean(d.fotoCaminho), ativo: d.ativo })
+    const resumo = (d) => ({ id: d.id, nome: d.nome, posto: d.dados?.posto ?? '', nip: d.dados?.nip ?? '', temFoto: Boolean(d.fotoCaminho), ativo: d.ativo, dados: Object.fromEntries(['posto', 'nip', 'origem', 'numeroAgente', 'cargo', 'funcao', 'departamento'].map((k) => [k, d.dados?.[k] ?? '']))  })
     const cadeiras = [...porCadeira.values()].map((x) => {
       const ja = new Set(x.atuais.map((d) => d.id))
       const sugestoes = [...x.nomes].map((n) => {
