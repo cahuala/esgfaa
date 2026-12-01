@@ -47,7 +47,8 @@ function Turmas() {
   // o Director de cada curso (designado pela Administração Escolar entre as contas do painel que veem o Ensino)
   const [dirs, setDirs] = useState({ directores: {}, propostas: {}, recusas: {}, candidatos: [] })
   // a Administração Escolar propõe; vale quando o Comandante aprova (o próprio Comandante designa logo)
-  const designar = (curso, valor) => api(`/academico/cursos/${encodeURIComponent(curso)}/director`, { metodo: 'PUT', corpo: { utilizadorId: valor ? Number(valor) : null } })
+  // escolhe-se o docente (todos os docentes vindos do Pessoal); quem ainda não tem conta no painel recebe-a ao ser escolhido
+  const designar = (curso, valor) => api(`/academico/cursos/${encodeURIComponent(curso)}/director`, { metodo: 'PUT', corpo: valor ? { docenteId: Number(valor) } : { utilizadorId: null } })
     .then((r) => { setDirs(r); setAviso({ texto: r.propostas?.[curso] ? tx('Proposto ao Comandante: fica Director do curso quando ele aprovar.') : valor ? tx('Director do curso designado.') : tx('Director do curso retirado.') }) })
     .catch((e) => setAviso({ tipo: 'erro', texto: e.message }))
   useEffect(() => {
@@ -118,9 +119,10 @@ function Turmas() {
                   <i className="fa fa-user-tie text-muted" />
                   <span className="text-muted">{tx('Director do curso:')}</span>
                   {pode('academico.gerir') ? (
-                    <select className="form-select form-select-sm w-auto" value={dirs.directores[c.id]?.utilizadorId ?? ''} onChange={(e) => designar(c.id, e.target.value)} aria-label={tx('Director do curso')}>
-                      <option value="">{dirs.candidatos.length ? tx('— por designar —') : tx('— nenhum docente com conta no painel —')}</option>
-                      {dirs.candidatos.map((u) => <option key={u.utilizadorId} value={u.utilizadorId}>{u.nome}{u.cargo ? ` — ${u.cargo}` : ''} ({u.nomePapel})</option>)}
+                    <select className="form-select form-select-sm w-auto" style={{ maxWidth: 520 }} value={dirs.candidatos.find((u) => u.utilizadorId && u.utilizadorId === dirs.directores[c.id]?.utilizadorId)?.docenteId ?? ''} onChange={(e) => designar(c.id, e.target.value)} aria-label={tx('Director do curso')}>
+                      <option value="">{dirs.candidatos.length ? tx('— por designar ({0} docentes) —', { 0: dirs.candidatos.length }) : tx('— ainda não há docentes —')}</option>
+                      {dirs.directores[c.id] && !dirs.candidatos.some((u) => u.utilizadorId === dirs.directores[c.id].utilizadorId) && <option value="" disabled>{dirs.directores[c.id].nome}</option>}
+                      {dirs.candidatos.map((u) => <option key={u.docenteId} value={u.docenteId}>{[u.posto, u.nome].filter(Boolean).join(' ')}{u.cargo ? ` — ${u.cargo}` : ''}{u.temConta ? '' : ` (${tx('recebe a conta do painel')})`}</option>)}
                     </select>
                   ) : <b>{dirs.directores[c.id]?.nome ?? tx('por designar')}</b>}
                   {dirs.propostas?.[c.id] && <span className="badge bg-info text-dark" title={tx('Proposto por {0}', { 0: dirs.propostas[c.id].pedidoPor })}><i className="fa fa-hourglass-half me-1" />{dirs.propostas[c.id].nome ? tx('À espera do Comandante: {0}', { 0: dirs.propostas[c.id].nome }) : tx('À espera do Comandante: retirar o Director')}</span>}

@@ -74,6 +74,8 @@ function ListaTurma() {
         <button type="button" className="btn btn-white" onClick={exportar}><i className="fa fa-file-excel me-1 text-success" />Exportar Excel</button>
       </>}
       assinaturas={['O Chefe da Repartição de Administração Escolar']}
+      // as listas com muitas colunas saem na folha deitada (cabem sem se espremer)
+      paisagem={['contactos', 'actualizacao', 'proveniencia'].includes(tipo)}
     >
       {t.consultaPessoal?.erro && <div className="alert alert-warning py-2 small no-print">O Sistema de Pessoal não respondeu: as colunas com dados pessoais (telefone, nascimento, habilitação, função) saem em branco. {t.consultaPessoal.erro}</div>}
       <table>

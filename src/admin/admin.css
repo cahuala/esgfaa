@@ -712,7 +712,9 @@ fieldset:disabled .bloco-topo .btn-group {
 .of-topo .of-aprovado { position: static; width: auto; left: auto; top: auto; }
 /* as tabelas cabem na largura da folha: o texto comprido parte-se dentro da célula; as linhas não se cortam ao
    meio entre páginas e o cabeçalho da tabela repete-se em cada página */
-.of-folha td, .of-folha th { overflow-wrap: anywhere; word-break: normal; }
+.of-folha td, .of-folha th { overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+/* várias linhas na mesma célula (as cadeiras de um docente): separadas por um filete */
+.of-folha td > div + div { border-top: 1px dotted #aaa; margin-top: 2px; padding-top: 2px; }
 .of-folha thead { display: table-header-group; }
 .of-folha tr { break-inside: avoid; page-break-inside: avoid; }
 .of-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 20px; margin-bottom: 10px; }

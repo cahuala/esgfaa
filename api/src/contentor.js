@@ -382,6 +382,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   servicos.tempoReal = tempoReal
   // a pesquisa em todo o sistema (o campo do cabeçalho do painel), conforme as permissões de cada conta
   servicos.fichasPessoal = fichasPessoal
+  // o Director de curso escolhe-se entre todos os docentes: quem ainda não tem conta no painel recebe-a do Pessoal
+  if (servicos.administracaoEscolar?.turmas) servicos.administracaoEscolar.turmas.criarContaDoPessoal = (ctx, ref, papel) => servicos.utilizadores.criarDoPessoal(ctx, { ref, papel }, { directorDeCurso: true })
   servicos.procuraGeral = new ServicoProcuraGeral({ turmas: servicos.administracaoEscolar.turmas, biblioteca: r.biblioteca, leituraBiblioteca: r.bibliotecaLeitura, conteudos: r.conteudos, utilizadores: r.utilizadores })
   // visitas à biblioteca marcadas no site
   servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico })

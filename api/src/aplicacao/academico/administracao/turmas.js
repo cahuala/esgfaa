@@ -144,7 +144,9 @@ export class ServicoTurmas {
     }
     // o Director de um curso é um docente: só as contas do painel que são de um docente (a mesma ficha do Pessoal ou
     // o mesmo nome)
-    const candidatos = ctx.actor.pode('academico.gerir') ? (await this.#soDocentes(contas)).map((u) => this.#resumoConta(u)) : []
+    // os candidatos: TODOS os docentes vindos do Pessoal (os activos, pela hierarquia); quem já tem conta no painel
+    // leva-a (utilizadorId); quem não tem recebe-a ao ser escolhido (do Pessoal, entra com o NIP / n.º de agente)
+    const candidatos = ctx.actor.pode('academico.gerir') ? this.#candidatos(docentes, contas) : []
     return { directores, propostas, recusas, aprovacaoComandante: Boolean(this.aprovacaoComandante), candidatos }
   }
 
@@ -152,10 +154,12 @@ export class ServicoTurmas {
     A Administração Escolar propõe o Director do curso (ou retirá-lo: utilizadorId null); o Comandante aprova em
     «Por aprovar». Sem a aprovação do Comandante ligada (ou se é o próprio Comandante), fica logo.
   */
-  async definirDirectorDeCurso(ctx, cursoId, utilizadorId) {
+  async definirDirectorDeCurso(ctx, cursoId, escolhido, docenteId = null) {
     ctx.actor.exigir('academico.gerir')
     const curso = (await this.conteudos.listar('cursos')).find((x) => x.id === cursoId)
     if (!curso) throw new NaoEncontrado('Curso não encontrado.')
+    // escolhido pelo docente (qualquer docente): a conta do painel dele (criada do Pessoal, se ainda não a tem)
+    const utilizadorId = docenteId ? await this.#contaDoDocente(ctx, docenteId) : escolhido
     const nomeCurso = (curso.dados ?? curso).nome
     let u = null
     if (utilizadorId !== null) {
@@ -243,7 +247,27 @@ export class ServicoTurmas {
     const sem = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^(\S+\.\s+)+/, '').replace(/\s+/g, ' ').trim()
     const refs = new Set(docentes.map((d) => d.dados?.pessoalRef).filter(Boolean))
     const nomes = new Set(docentes.map((d) => sem(d.nome)))
-    return contas.filter((u) => (u.pessoalRef && refs.has(u.pessoalRef)) || nomes.has(sem(u.nome)))
+    return contas.filter((u) => (u.pessoalRef && refs.has(String(u.pessoalRef).replace(/^efectivo:/, ''))) || nomes.has(sem(u.nome)))
+  }
+
+  #candidatos(docentes, contas) {
+    const sem = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^(\S+\.\s+)+/, '').replace(/\s+/g, ' ').trim()
+    const ref = (u) => String(u.pessoalRef ?? '').replace(/^efectivo:/, '')
+    return ordenarPorHierarquia(docentes.filter((d) => d.ativo !== false)).map((d) => {
+      const u = contas.find((x) => (d.dados?.pessoalRef && ref(x) === d.dados.pessoalRef)) ?? contas.find((x) => sem(x.nome) === sem(d.nome))
+      return { docenteId: d.id, utilizadorId: u?.id ?? null, nome: d.nome, posto: d.dados?.posto ?? '', cargo: u?.cargo || d.dados?.cargo || '', nomePapel: u?.nomePapel ?? '', temConta: Boolean(u), pessoalRef: d.dados?.pessoalRef ?? '' }
+    })
+  }
+
+  // o docente escolhido para Director ainda sem conta no painel: cria-se a partir do Pessoal (papel Director de curso)
+  async #contaDoDocente(ctx, docenteId) {
+    const d = (await this.contas.listar({ tipo: 'docente' })).find((x) => x.id === docenteId)
+    if (!d) throw new NaoEncontrado('Docente não encontrado.')
+    const ja = this.#candidatos([d], await this.#contasDoEnsino())[0]
+    if (ja?.utilizadorId) return ja.utilizadorId
+    if (!d.dados?.pessoalRef || !this.criarContaDoPessoal) throw new ErroValidacao(`${d.nome} não veio do Sistema de Pessoal: crie-lhe primeiro a conta do painel em Utilizadores.`)
+    const c = await this.criarContaDoPessoal(ctx, d.dados.pessoalRef, 'director_curso')
+    return c.id
   }
 
   #resumoConta(u) {

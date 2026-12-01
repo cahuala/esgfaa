@@ -80,8 +80,10 @@ export class ServicoUtilizadores {
     return this.fichasPessoal.foto(pessoaId).catch(() => null)
   }
 
-  async criarDoPessoal(ctx, { ref, papel }) {
-    ctx.actor.exigir('utilizadores.criar')
+  async criarDoPessoal(ctx, { ref, papel }, { directorDeCurso = false } = {}) {
+    // a Administração Escolar, ao designar um docente Director de curso, cria-lhe só esta conta (papel Director de curso)
+    if (directorDeCurso && papel === 'director_curso') ctx.actor.exigir('academico.gerir')
+    else ctx.actor.exigir('utilizadores.criar')
     await this.#garantirPapel(ctx, papel)
     const e = (await this.#efectivo()).find((x) => x.ref === ref)
     if (!e) throw new NaoEncontrado('Essa pessoa não está no efectivo do Sistema de Pessoal.')
