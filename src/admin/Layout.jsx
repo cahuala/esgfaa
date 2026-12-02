@@ -200,7 +200,7 @@ function Layout({ children }) {
             <img src={Brasao} alt="" className="admin-brasao" />
             <span className="esg-cabecalho-titulo">
               <b>{tx(nomeDoSistema(sistema))}</b>
-              <small>{tx('Escola Superior de Guerra')}</small>
+              <small>{sistema === 'revista' ? <>{tx('Edição Angola — Rússia')} · <span lang="ru">Ангола — Россия</span></> : tx('Escola Superior de Guerra')}</small>
             </span>
           </Link>
           <button type="button" className="navbar-mobile-toggler" onClick={() => setMenuMovel(!menuMovel)} aria-label={tx('Abrir menu')}>
@@ -253,8 +253,8 @@ function Layout({ children }) {
           <div className="menu">
             <div className="esg-marca">
               <img src={Brasao} alt={tx('Brasão da Escola Superior de Guerra')} className="esg-marca-brasao" />
-              <div className="esg-marca-nome">{tx('Escola Superior de Guerra')}</div>
-              <div className="esg-marca-sub">{tx('Forças Armadas Angolanas')}</div>
+              <div className="esg-marca-nome">{sistema === 'revista' ? tx('Revista da Escola Superior de Guerra') : tx('Escola Superior de Guerra')}</div>
+              <div className="esg-marca-sub">{sistema === 'revista' ? tx('Redacção · Angola — Rússia') : tx('Forças Armadas Angolanas')}</div>
               <Link to="/perfil" className="esg-marca-utilizador">
                 <AvatarConta utilizador={utilizador} className="admin-avatar admin-avatar-grande" />
                 <span>
@@ -342,14 +342,25 @@ function Layout({ children }) {
               { para: '/comentarios', icone: 'fa-comments', texto: tx('Comentários'), ver: pode('comentarios.ver'), contador: comentariosPorRever },
               { para: '/colecao/publicidade', icone: 'fa-bullhorn', texto: tx('Publicidade'), ver: pode('publicidade.ver') },
             ]} />
-            <GrupoMenu icone="fa-newspaper" texto={tx('Revista')} aoAbrir={abrirMenu} itens={[
+            {sistema === 'revista' && <>
+              <div className="menu-header">{tx('Redacção')}</div>
+              <ItemMenu para="/" fim icone="fa-columns" texto={tx('Painel editorial')} />
+              {daEquipa(pode) && <ItemMenu para="/revista/textos" icone="fa-file-alt" texto={tx('Textos recebidos')} />}
+              {pode('revista.avaliar') && <ItemMenu para="/revista/avaliacoes" icone="fa-clipboard-check" texto={tx('As minhas avaliações')} />}
+              {daEquipa(pode) && <ItemMenu para="/revista/numeros" icone="fa-book-open" texto={tx('Números (montagem)')} />}
+              <div className="menu-header">{tx('A revista')}</div>
+              {daEquipa(pode) && <ItemMenu para="/revista/seccoes" icone="fa-layer-group" texto={tx('Secções')} />}
+              {daEquipa(pode) && <ItemMenu para="/revista/configuracao" icone="fa-cog" texto={tx('Configuração e equipa')} />}
+              <div className="menu-item"><a href={`${window.location.origin}/Revista`} target="_blank" rel="noopener noreferrer" className="menu-link"><div className="menu-icon"><i className="fa fa-external-link-alt" /></div><div className="menu-text">{tx('A revista no site')}</div></a></div>
+            </>}
+            {sistema !== 'revista' && <GrupoMenu icone="fa-newspaper" texto={tx('Revista')} aoAbrir={abrirMenu} itens={[
               { para: '/revista', icone: 'fa-home', texto: tx('Painel da revista'), fim: true, ver: pode('revista.ver') || pode('revista.avaliar') },
               { para: '/revista/textos', icone: 'fa-file-alt', texto: tx('Textos'), ver: daEquipa(pode) },
               { para: '/revista/avaliacoes', icone: 'fa-clipboard-check', texto: tx('As minhas avaliações'), ver: pode('revista.avaliar') },
               { para: '/revista/numeros', icone: 'fa-book-open', texto: tx('Números (montagem)'), ver: daEquipa(pode) },
               { para: '/revista/seccoes', icone: 'fa-layer-group', texto: tx('Secções'), ver: daEquipa(pode) },
               { para: '/revista/configuracao', icone: 'fa-cog', texto: tx('Configuração'), ver: daEquipa(pode) },
-            ]} />
+            ]} />}
             <GrupoMenu icone="fa-book" texto={tx('Biblioteca')} aoAbrir={abrirMenu} itens={[
               { para: '/biblioteca', icone: 'fa-book', texto: tx('Catálogo'), fim: true, ver: pode('biblioteca.ver') },
               { para: '/biblioteca/emprestimos', icone: 'fa-hand-holding', texto: tx('Empréstimos'), ver: pode('biblioteca.ver') },

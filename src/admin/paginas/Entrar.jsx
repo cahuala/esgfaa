@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSessao } from '../sessaoContexto'
 import Brasao from '../../assets/Logo-ecra.webp'
 import Sede from '../../assets/Escola De Guerra-ecra.webp'
+import CapaRevista from '../../assets/revista-esg-n2-capa.jpg'
 import { API_URL } from '../../conteudo/api'
 import { t as tx } from '../../i18n/linguas'
 import LinguasEntrada from '../../i18n/LinguasEntrada'
@@ -13,6 +14,7 @@ import { nomeDoSistema, useSistema } from '../sistema'
 function Entrar() {
   const { entrar } = useSessao()
   const sistema = useSistema()
+  const revista = sistema === 'revista'
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [verSenha, setVerSenha] = useState(false)
@@ -45,16 +47,25 @@ function Entrar() {
 
   return (
     <div id="app" className="app">
-      <div className="login login-with-news-feed entrada-esg">
-        {/* Fotografia da sede */}
+      <div className={`login login-with-news-feed entrada-esg ${revista ? 'entrada-revista' : ''}`}>
+        {/* Fotografia da sede (na Revista, a capa: é o sistema da redacção da revista da Escola e da Rússia) */}
         <div className="news-feed">
-          <div className="news-image" style={{ backgroundImage: `url("${Sede}")` }} />
-          <div className="news-caption entrada-legenda">
-            <span className="entrada-sobretitulo">{tx('Forças Armadas Angolanas')}</span>
-            <h4 className="caption-title">{tx('Escola Superior de Guerra')}</h4>
-            <p>{tx('Formar quem comanda. Servir Angola com competência, disciplina e integridade.')}</p>
-            <span className="entrada-bandeira" aria-hidden="true"><i /><i /><i /></span>
-          </div>
+          <div className="news-image" style={{ backgroundImage: `url("${revista ? CapaRevista : Sede}")` }} />
+          {revista ? (
+            <div className="news-caption entrada-legenda">
+              <span className="entrada-sobretitulo">{tx('Edição Angola — Rússia')} · <span lang="ru">Издание Ангола — Россия</span></span>
+              <h4 className="caption-title">{tx('Revista da Escola Superior de Guerra')}</h4>
+              <p>{tx('Estratégia · Segurança · Defesa')}<br /><span lang="ru" className="entrada-ru">Стратегия · Безопасность · Оборона</span></p>
+              <span className="entrada-bandeira" aria-hidden="true"><i /><i /><i /></span>
+            </div>
+          ) : (
+            <div className="news-caption entrada-legenda">
+              <span className="entrada-sobretitulo">{tx('Forças Armadas Angolanas')}</span>
+              <h4 className="caption-title">{tx('Escola Superior de Guerra')}</h4>
+              <p>{tx('Formar quem comanda. Servir Angola com competência, disciplina e integridade.')}</p>
+              <span className="entrada-bandeira" aria-hidden="true"><i /><i /><i /></span>
+            </div>
+          )}
         </div>
 
         {/* Formulário */}
@@ -63,9 +74,9 @@ function Entrar() {
           <div className="entrada-cabecalho">
             <img src={Brasao} alt={tx('Brasão da Escola Superior de Guerra')} className="entrada-brasao" />
             <div>
-              <span className="entrada-sobretitulo">{tx('Área reservada')}</span>
+              <span className="entrada-sobretitulo">{revista ? tx('Redacção') : tx('Área reservada')}</span>
               <h1>{tx(nomeDoSistema(sistema))}</h1>
-              <p>{tx('Escola Superior de Guerra · FAA')}</p>
+              <p>{revista ? tx('Escola Superior de Guerra · Cooperação Angola — Rússia') : tx('Escola Superior de Guerra · FAA')}</p>
             </div>
           </div>
 
@@ -73,7 +84,7 @@ function Entrar() {
             {/* a revista: quem quer enviar um texto não precisa de conta */}
             {sistema === 'revista' && (
               <div className="alert alert-light border small mb-3">
-                {tx('Quer publicar na revista?')} <a href="#/enviar" className="fw-bold">{tx('Envie o seu texto')}</a> · <a href="#/estado">{tx('Acompanhe um envio')}</a>
+                {tx('Quer publicar na revista?')} <a href={`${window.location.origin}/Revista/enviar`} className="fw-bold">{tx('Envie o seu texto')}</a> · <a href={`${window.location.origin}/Revista/acompanhar`}>{tx('Acompanhe um envio')}</a>
               </div>
             )}
             <form onSubmit={submeter} className="fs-13px">

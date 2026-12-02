@@ -100,7 +100,9 @@
   font-weight: 400;
   color: var(--texto-fraco);
 }
+.campo > label > span { font-size: 13.5px; font-weight: 600; }
 .campo input,
+.campo select,
 .campo textarea {
   width: 100%;
   padding: 10px 12px;
@@ -116,6 +118,7 @@
   min-height: 140px;
 }
 .campo input:focus,
+.campo select:focus,
 .campo textarea:focus {
   outline: none;
   border-color: var(--marca);
@@ -310,3 +313,5 @@
   hyphens: auto;
   -webkit-hyphens: auto;
 }
+/* as caixas de escolha como os outros campos (a seta desenhada, depois do fundo) */
+.campo select { appearance: none; background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 34px !important; cursor: pointer; }

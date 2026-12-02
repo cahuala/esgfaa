@@ -1,0 +1,48 @@
+/* As folhas da Revista (A4): o cabeçalho da revista em português e russo, filetes, serifa, papel */
+.rvf-pagina { max-width: 900px; margin: 0 auto; }
+.rvf-acoes { display: flex; gap: 8px; margin-bottom: 14px; }
+.rvf-folha { background: #fff; color: #121212; width: 210mm; min-height: 297mm; margin: 0 auto 30px; padding: 16mm 18mm 14mm; box-shadow: 0 2px 14px rgba(0,0,0,.15); font: 11pt/1.5 'Source Serif 4', Georgia, serif; display: flex; flex-direction: column; }
+.rvf-cabeca { display: flex; align-items: center; gap: 14px; }
+.rvf-cabeca img { height: 17mm; }
+.rvf-cabeca-nome { flex: 1; display: flex; flex-direction: column; }
+.rvf-cabeca-nome b { font: 800 17pt/1.1 'Playfair Display', Georgia, serif; }
+.rvf-cabeca-nome span { font: 600 10pt Georgia, serif; color: #6d6a66; }
+.rvf-cabeca-nome small { font: 600 7.5pt Inter, Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #a5121b; margin-top: 2px; }
+.rvf-cabeca-lado { text-align: right; font: 600 7.5pt/1.6 Inter, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #6d6a66; }
+.rvf-faixa { display: flex; height: 1.4mm; margin: 4mm 0 7mm; }
+.rvf-faixa i { flex: 1; background: #a5121b; }
+.rvf-faixa i:nth-child(2) { background: #121212; }
+.rvf-faixa i:nth-child(3) { background: #d9a400; }
+.rvf-titulo { font: 800 18pt/1.15 'Playfair Display', Georgia, serif; margin: 0 0 6mm; text-align: center; text-transform: uppercase; letter-spacing: .04em; }
+.rvf-titulo span { display: block; font: 600 10pt Georgia, serif; text-transform: none; letter-spacing: 0; color: #6d6a66; margin-top: 2px; }
+.rvf-codigo { font: 700 9pt Inter, Arial, sans-serif; letter-spacing: .14em; color: #a5121b; }
+.rvf-texto-titulo { font: 700 15pt/1.25 'Playfair Display', Georgia, serif; margin: 2mm 0 5mm; }
+.rvf-dados { width: 100%; border-collapse: collapse; margin-bottom: 5mm; }
+.rvf-dados th { width: 42mm; text-align: left; vertical-align: top; padding: 1.6mm 3mm 1.6mm 0; font: 700 8pt Inter, Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #6d6a66; border-bottom: .2mm solid #e4ddd1; }
+.rvf-dados th span, .rvf-grade td span { display: block; font: 400 7.5pt Georgia, serif; letter-spacing: 0; text-transform: none; color: #9a948c; }
+.rvf-dados td { padding: 1.6mm 0; border-bottom: .2mm solid #e4ddd1; }
+.rvf-seccao { font: 700 11pt 'Playfair Display', Georgia, serif; margin: 5mm 0 2.5mm; padding-bottom: 1.2mm; border-bottom: .5mm solid #121212; }
+.rvf-seccao span { font: 400 9pt Georgia, serif; color: #6d6a66; margin-left: 6px; }
+.rvf-resumo { text-align: justify; }
+.rvf-resumo p { margin: 0 0 2mm; }
+.rvf-grade { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+.rvf-grade th { background: #121212; color: #fff; font: 700 8pt Inter, Arial, sans-serif; letter-spacing: .06em; text-align: left; padding: 1.8mm 2mm; }
+.rvf-grade td { border: .2mm solid #d7d2ca; padding: 1.8mm 2mm; vertical-align: top; }
+.rvf-criterios td:not(:first-child) { text-align: center; font-size: 13pt; width: 22mm; }
+.rvf-opcoes { display: flex; gap: 10mm; flex-wrap: wrap; font-size: 11pt; }
+.rvf-caixa { min-height: 30mm; border: .3mm solid #d7d2ca; padding: 3mm; white-space: pre-line; }
+.rvf-destinatario { margin: 2mm 0 7mm auto; width: 75mm; line-height: 1.45; }
+.rvf-assunto { margin-bottom: 5mm; }
+.rvf-carta { text-align: justify; }
+.rvf-assinatura { margin: 14mm 0 0 auto; width: 70mm; text-align: center; font: 700 8.5pt Inter, Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; }
+.rvf-assinatura span { display: block; font: 400 8.5pt Georgia, serif; letter-spacing: 0; text-transform: none; color: #6d6a66; }
+.rvf-linha { border-top: .3mm solid #121212; margin-bottom: 2mm; }
+.rvf-rodape { margin-top: auto; padding-top: 6mm; border-top: .2mm solid #d7d2ca; font: 600 7.5pt Inter, Arial, sans-serif; letter-spacing: .08em; color: #8b867f; text-align: center; }
+@media print {
+  @page { size: A4; margin: 0; }
+  body * { visibility: hidden; }
+  .rvf-folha, .rvf-folha * { visibility: visible; }
+  .rvf-folha { position: absolute; left: 0; top: 0; margin: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rvf-acoes { display: none; }
+}
+@media (max-width: 900px) { .rvf-folha { width: 100%; min-height: 0; padding: 18px; } }

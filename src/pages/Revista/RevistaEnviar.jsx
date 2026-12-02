@@ -6,6 +6,8 @@ import { pedirRevista } from '../../conteudo/revista'
 import { t } from '../../i18n/linguas'
 import ed from '../../styles/editorial.module.css'
 import styles from './RevistaEnviar.module.css'
+import b from '../Biblioteca/Biblioteca.module.css'
+import formulario from '../Contactos/Contactos.module.css'
 import { INSTITUICOES } from '../../data/instituicoes'
 
 /*
@@ -64,8 +66,11 @@ function EscolhaInstituicao({ id, valor, aoMudar, obrigatorio = false }) {
   )
 }
 
+const PASSOS = [t('O texto'), t('Os autores'), t('O resumo'), t('Ficheiro e contacto'), t('Confirmar')]
+
 export function RevistaEnviar() {
   const [info, erroInfo] = useInfo()
+  const [passo, setPasso] = useState(0)
   const [f, setF] = useState({ titulo: '', tipo: 'artigo', seccaoId: '', lingua: 'pt', resumo: '', palavras: '', instituicao: '', contactoNome: '', contactoEmail: '', site: '' })
   const [autores, setAutores] = useState([])
   const [novo, setNovo] = useState(VAZIO_AUTOR)
@@ -88,10 +93,15 @@ export function RevistaEnviar() {
     setNovo({ ...VAZIO_AUTOR, instituicao: novo.instituicao })
   }
   const mover = (i, d) => setAutores((l) => { const n = [...l]; [n[i], n[i + d]] = [n[i + d], n[i]]; return n })
-  async function enviar(ev) {
-    ev.preventDefault()
-    if (!autores.length) { setErro(t('Acrescente pelo menos um autor à lista.')); return }
-    if (f.tipo === 'artigo' && carResumo < 50) { setErro(t('O resumo do artigo deve ter pelo menos 50 caracteres.')); return }
+  // o que cada passo precisa para continuar
+  const pode = [
+    f.instituicao.trim().length >= 3 && f.titulo.trim().length >= 5,
+    autores.length > 0,
+    f.tipo !== 'artigo' || carResumo >= 50,
+    Boolean(ficheiro) && emailOk(f.contactoEmail) && f.contactoEmail.includes('@'),
+    aceito,
+  ]
+  async function enviar() {
     setErro(''); setAEnviar(true)
     const fd = new FormData()
     for (const [k, v] of Object.entries(f)) if (v !== '' || k === 'site') fd.append(k, v)
@@ -103,99 +113,112 @@ export function RevistaEnviar() {
   if (feito) {
     return (
       <Moldura titulo={t('Texto recebido')} migalha={t('Enviar um texto')}>
-        <section className={styles.caixa}>
-          <div className={styles.sucesso} role="status">
-            <span className={styles.sucessoIcone}><FaCheck /></span>
-            <p>{t('O código do seu envio é')}</p>
-            <div className={styles.codigo}>{feito.codigo}</div>
-            <p>{t('Guarde-o: com ele e o seu e-mail acompanha o estado do texto. Enviámos-lhe também um e-mail de confirmação.')}</p>
-            <Link to="/Revista/acompanhar" className={ed.botao}><FaSearch aria-hidden="true" /> {t('Acompanhar o envio')}</Link>
-          </div>
-        </section>
+        <div className={b.cartao} style={{ textAlign: 'center', maxWidth: 640, margin: '0 auto' }} role="status">
+          <span className={styles.sucessoIcone} style={{ margin: '0 auto 10px' }}><FaCheck /></span>
+          <h3>{t('Recebemos o seu texto')}</h3>
+          <p className={b.ajuda}>{t('O código do envio é:')}</p>
+          <div className={b.codigo}>{feito.codigo}</div>
+          <p className={b.ajuda}>{t('Guarde-o: com ele e o seu e-mail acompanha o estado do texto. Enviámos-lhe também um e-mail de confirmação.')}</p>
+          <Link to="/Revista/acompanhar" className={ed.botao}><FaSearch aria-hidden="true" /> {t('Acompanhar o envio')}</Link>
+        </div>
       </Moldura>
     )
   }
-  const seccoes = (info?.seccoes ?? []).filter((s) => !s.tipos.length || s.tipos.includes(f.tipo))
+  const seccoes = (info?.seccoes ?? []).filter((x) => !x.tipos.length || x.tipos.includes(f.tipo))
   return (
     <Moldura titulo={t('Enviar um texto à Revista')} migalha={t('Enviar um texto')} entrada={t('Artigos, entrevistas, recensões e outras peças de instituições militares e civis, em português, russo, inglês, espanhol ou francês. Cada artigo é avaliado às cegas e decidido pela direcção da revista.')}>
-      {erroInfo && <p className={styles.erro}>{erroInfo}</p>}
-      <div className={styles.disposicao}>
-        <form className={styles.formulario} onSubmit={enviar} noValidate={false}>
-          <section className={styles.bloco}>
-            <h2 className={styles.blocoTitulo}><span>1</span>{t('A instituição')}</h2>
-            <label className={styles.campo} htmlFor="re-inst"><span>{t('Instituição que envia')} <em>({t('militar ou civil')})</em></span></label>
-            <EscolhaInstituicao id="re-inst" valor={f.instituicao} aoMudar={(v) => setF({ ...f, instituicao: v })} obrigatorio />
-          </section>
-
-          <section className={styles.bloco}>
-            <h2 className={styles.blocoTitulo}><span>2</span>{t('O texto')}</h2>
-            <div className={styles.grelha}>
-              <label className={`${styles.campo} ${styles.inteiro}`}><span>{t('Título')}</span><input required minLength={5} maxLength={300} {...campo('titulo')} /></label>
-              <label className={styles.campo}><span>{t('Tipo de texto')}</span><select {...campo('tipo')}>{Object.entries(info?.tipos ?? { artigo: 'Artigo científico' }).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
-              <label className={styles.campo}><span>{t('Secção')}</span><select {...campo('seccaoId')}><option value="">{t('— a revista escolhe —')}</option>{seccoes.map((s) => <option key={s.id} value={s.id}>{s.nome.pt}</option>)}</select></label>
-              <label className={styles.campo}><span>{t('Língua do texto')}</span><select {...campo('lingua')}>{(info?.linguas ?? ['pt']).map((l) => <option key={l} value={l}>{LINGUAS[l] ?? l}</option>)}</select></label>
-              <label className={styles.campo}><span>{t('Palavras-chave')} <em>({t('separadas por ponto e vírgula')})</em></span><input maxLength={300} {...campo('palavras')} /></label>
-              <div className={`${styles.campo} ${styles.inteiro}`}><label htmlFor="re-resumo"><span>{t('Resumo')} <em>({t('nos artigos científicos, pelo menos 50 caracteres')})</em></span></label><Suspense fallback={<div className={styles.dica}>{t('A abrir o editor…')}</div>}><EditorResumo id="re-resumo" valor={f.resumo} aoMudar={(html, n) => { setF((x) => ({ ...x, resumo: html })); setCarResumo(n) }} placeholder={t('Escreva ou cole aqui o resumo (do Word, a formatação fica).')} /></Suspense></div>
-            </div>
-          </section>
-
-          <section className={styles.bloco}>
-            <h2 className={styles.blocoTitulo}><span>3</span>{t('Os autores')} {autores.length > 0 && <small>({autores.length})</small>}</h2>
-            {autores.length > 0 ? (
-              <ol className={styles.autoresLista}>
-                {autores.map((a, i) => (
-                  <li key={a.nome}>
-                    <span className={styles.autorNumero}>{i + 1}</span>
-                    <span className={styles.autorDados}><strong>{a.nome}</strong><small>{[a.instituicao, a.email, a.orcid && `ORCID ${a.orcid}`].filter(Boolean).join(' · ')}</small>{i === 0 && <em className={styles.autorPrincipal}>{t('autor principal')}</em>}</span>
-                    <span className={styles.autorAccoes}>
-                      <button type="button" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={t('Subir')}>↑</button>
-                      <button type="button" disabled={i === autores.length - 1} onClick={() => mover(i, 1)} aria-label={t('Descer')}>↓</button>
-                      <button type="button" className={styles.autorTirar} onClick={() => setAutores(autores.filter((_, k) => k !== i))} aria-label={t('Tirar {n}', { n: a.nome })}>✕</button>
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : <p className={styles.dica}>{t('Acrescente os autores um a um, pela ordem em que aparecem no texto. O primeiro é o autor principal.')}</p>}
-            <div className={styles.novoAutor}>
-              <div className={styles.grelha}>
-                <label className={styles.campo}><span>{t('Nome completo')} <em>({t('com o posto, se for militar')})</em></span><input {...campoNovo('nome')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); juntarAutor() } }} /></label>
-                <label className={styles.campo} htmlFor="re-ainst"><span>{t('Instituição')} <em>({t('se for outra')})</em></span><EscolhaInstituicao id="re-ainst" valor={novo.instituicao} aoMudar={(v) => setNovo({ ...novo, instituicao: v })} /></label>
-                <label className={styles.campo}><span>{t('E-mail')}</span><input type="email" {...campoNovo('email')} aria-invalid={!emailOk(novo.email)} /></label>
-                <label className={styles.campo}><span>ORCID <em>({t('opcional')})</em></span><input {...campoNovo('orcid')} placeholder="0000-0000-0000-0000" aria-invalid={!orcidOk(novo.orcid)} /></label>
-              </div>
-              <button type="button" className={styles.outro} disabled={!podeJuntar} onClick={juntarAutor}><FaPlus aria-hidden="true" /> {t('Acrescentar à lista')}</button>
-            </div>
-          </section>
-
-          <section className={styles.bloco}>
-            <h2 className={styles.blocoTitulo}><span>4</span>{t('O ficheiro e o contacto')}</h2>
-            <div className={styles.grelha}>
-              <label className={`${styles.campo} ${styles.inteiro}`}><span>{t('O texto (Word ou PDF)')}</span><input type="file" required accept=".doc,.docx,.pdf" onChange={(e) => setFicheiro(e.target.files?.[0] ?? null)} /></label>
-              <label className={styles.campo}><span>{t('Pessoa de contacto')} <em>({t('se não for o autor principal')})</em></span><input maxLength={150} {...campo('contactoNome')} /></label>
-              <label className={styles.campo}><span>{t('E-mail para os avisos')}</span><input type="email" required {...campo('contactoEmail')} /></label>
-            </div>
-            {/* armadilha para robôs: as pessoas não vêem este campo */}
-            <input type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className={styles.escondido} {...campo('site')} />
-          </section>
-
-          {erro && <p className={styles.erro} role="alert">{erro}</p>}
-          <div className={styles.enviarLinha}>
-            <label className={styles.consentimento}><input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} /> <span>{t('Declaro que o texto é original, não está classificado e que os autores concordam com o envio.')}</span></label>
-            <button type="submit" className={ed.botao} disabled={!aceito || aEnviar || !autores.length}><FaPaperPlane aria-hidden="true" /> {aEnviar ? t('A enviar…') : t('Enviar à Revista')}</button>
-          </div>
-        </form>
-        <aside className={styles.lado}>
-          <h3>{t('Antes de enviar')}</h3>
-          {info?.normas ? <p className={styles.normasTexto}>{info.normas}</p> : null}
-          <ol className={styles.passos}>
-            <li><b>{t('Recebido')}</b> — {t('recebe um código por e-mail')}</li>
-            <li><b>{t('Avaliação às cegas')}</b> — {t('os avaliadores não vêem os autores')}</li>
-            <li><b>{t('Decisão da direcção')}</b> — {t('aceite, correcções ou recusa')}</li>
-            <li><b>{t('Publicação')}</b> — {t('num número da Revista, em várias línguas')}</li>
-          </ol>
-          <Link to="/Revista/acompanhar" className={styles.ladoLigacao}>{t('Já enviou? Acompanhe o envio')} →</Link>
-        </aside>
+      {erroInfo && <p className={formulario.erro}>{erroInfo}</p>}
+      <div className={b.passos} role="list">
+        {PASSOS.map((p, i) => (
+          <button key={p} type="button" role="listitem" className={`${b.passo} ${i < passo ? b.feito : ''} ${i === passo ? b.atual : ''}`} style={{ width: `${100 / PASSOS.length}%` }} onClick={() => (i <= passo || pode.slice(0, i).every(Boolean) ? setPasso(i) : null)} aria-current={i === passo ? 'step' : undefined}>
+            <i>{i < passo ? <FaCheck /> : i + 1}</i>{p}
+          </button>
+        ))}
       </div>
+      <div className={b.cartao}>
+        {passo === 0 && (
+          <>
+            <h3>{t('O texto e a instituição')}</h3>
+            <p className={b.ajuda}>{t('A instituição que envia (escolha da lista ou escreva o nome), o título e o tipo de texto.')}</p>
+            <div className={formulario.campos}>
+              <div className={`${formulario.campo} ${styles.inteiro}`}><label htmlFor="re-inst"><span>{t('Instituição que envia')}</span></label><EscolhaInstituicao id="re-inst" valor={f.instituicao} aoMudar={(v) => setF({ ...f, instituicao: v })} obrigatorio /></div>
+              <label className={`${formulario.campo} ${styles.inteiro}`}><span>{t('Título')}</span><input minLength={5} maxLength={300} {...campo('titulo')} /></label>
+              <label className={formulario.campo}><span>{t('Tipo de texto')}</span><select {...campo('tipo')}>{Object.entries(info?.tipos ?? { artigo: 'Artigo científico' }).map(([k, v]) => <option key={k} value={k}>{t(v)}</option>)}</select></label>
+              <label className={formulario.campo}><span>{t('Secção')}</span><select {...campo('seccaoId')}><option value="">{t('— a revista escolhe —')}</option>{seccoes.map((x) => <option key={x.id} value={x.id}>{x.nome.pt}</option>)}</select></label>
+              <label className={formulario.campo}><span>{t('Língua do texto')}</span><select {...campo('lingua')}>{(info?.linguas ?? ['pt']).map((l) => <option key={l} value={l}>{LINGUAS[l] ?? l}</option>)}</select></label>
+              <label className={formulario.campo}><span>{t('Palavras-chave')} <em>({t('separadas por ponto e vírgula')})</em></span><input maxLength={300} {...campo('palavras')} /></label>
+            </div>
+          </>
+        )}
+        {passo === 1 && (
+          <>
+            <h3>{t('Os autores')}</h3>
+            <p className={b.ajuda}>{t('Acrescente os autores um a um, pela ordem em que aparecem no texto. O primeiro é o autor principal.')}</p>
+            {autores.map((a, i) => (
+              <div key={a.nome} className={b.escolhido}>
+                <span className={styles.autorNumero}>{i + 1}</span>
+                <div style={{ flex: 1, minWidth: 0 }}><b>{a.nome}</b>{i === 0 && <em className={styles.autorPrincipal}> · {t('autor principal')}</em>}<br /><small>{[a.instituicao, a.email, a.orcid && `ORCID ${a.orcid}`].filter(Boolean).join(' · ')}</small></div>
+                <span className={styles.autorAccoes}>
+                  <button type="button" disabled={i === 0} onClick={() => mover(i, -1)} aria-label={t('Subir')}>↑</button>
+                  <button type="button" disabled={i === autores.length - 1} onClick={() => mover(i, 1)} aria-label={t('Descer')}>↓</button>
+                </span>
+                <button type="button" onClick={() => setAutores(autores.filter((_, k) => k !== i))} aria-label={t('Tirar {n}', { n: a.nome })}>×</button>
+              </div>
+            ))}
+            <div className={formulario.campos} style={{ marginTop: 14 }}>
+              <label className={formulario.campo}><span>{t('Nome completo')} <em>({t('com o posto, se for militar')})</em></span><input {...campoNovo('nome')} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); juntarAutor() } }} /></label>
+              <div className={formulario.campo}><label htmlFor="re-ainst"><span>{t('Instituição')} <em>({t('se for outra')})</em></span></label><EscolhaInstituicao id="re-ainst" valor={novo.instituicao} aoMudar={(v) => setNovo({ ...novo, instituicao: v })} /></div>
+              <label className={formulario.campo}><span>{t('E-mail')}</span><input type="email" {...campoNovo('email')} aria-invalid={!emailOk(novo.email)} /></label>
+              <label className={formulario.campo}><span>ORCID <em>({t('opcional')})</em></span><input {...campoNovo('orcid')} placeholder="0000-0000-0000-0000" aria-invalid={!orcidOk(novo.orcid)} /></label>
+            </div>
+            <button type="button" className={`${ed.botao} ${ed.botaoContorno}`} style={{ marginTop: 12 }} disabled={!podeJuntar} onClick={juntarAutor}><FaPlus aria-hidden="true" /> {t('Acrescentar à lista')}</button>
+            {erro && <p className={formulario.erro} role="alert">{erro}</p>}
+          </>
+        )}
+        {passo === 2 && (
+          <>
+            <h3>{t('O resumo')}</h3>
+            <p className={b.ajuda}>{f.tipo === 'artigo' ? t('Nos artigos científicos, pelo menos 50 caracteres. Pode colar do Word: a formatação fica.') : t('Uma apresentação curta do texto. Pode colar do Word: a formatação fica.')}</p>
+            <Suspense fallback={<p className={b.ajuda}>{t('A abrir o editor…')}</p>}><EditorResumo id="re-resumo" valor={f.resumo} aoMudar={(html, n) => { setF((x) => ({ ...x, resumo: html })); setCarResumo(n) }} placeholder={t('Escreva ou cole aqui o resumo.')} /></Suspense>
+          </>
+        )}
+        {passo === 3 && (
+          <>
+            <h3>{t('O ficheiro e o contacto')}</h3>
+            <p className={b.ajuda}>{t('O texto completo em Word ou PDF, e o e-mail para onde vão os avisos (o código, as decisões, os pedidos de correcção).')}</p>
+            <div className={formulario.campos}>
+              <label className={`${formulario.campo} ${styles.inteiro}`}><span>{t('O texto (Word ou PDF)')}</span><input type="file" accept=".doc,.docx,.pdf" onChange={(e) => setFicheiro(e.target.files?.[0] ?? null)} /></label>
+              <label className={formulario.campo}><span>{t('Pessoa de contacto')} <em>({t('se não for o autor principal')})</em></span><input maxLength={150} {...campo('contactoNome')} /></label>
+              <label className={formulario.campo}><span>{t('E-mail para os avisos')}</span><input type="email" {...campo('contactoEmail')} /></label>
+            </div>
+            {ficheiro && <p className={b.ajuda} style={{ marginTop: 10 }}>{t('Ficheiro escolhido')}: <b>{ficheiro.name}</b></p>}
+            <input type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className={formulario.escondido} {...campo('site')} />
+          </>
+        )}
+        {passo === 4 && (
+          <>
+            <h3>{t('Confirmar o envio')}</h3>
+            <dl className={b.resumoVisita}>
+              <dt>{t('Instituição')}</dt><dd>{f.instituicao}</dd>
+              <dt>{t('Título')}</dt><dd>{f.titulo}</dd>
+              <dt>{t('Tipo')}</dt><dd>{t(info?.tipos?.[f.tipo] ?? f.tipo)} · {LINGUAS[f.lingua]}</dd>
+              <dt>{t('Autores')}</dt><dd>{autores.map((a) => a.nome).join('; ')}</dd>
+              <dt>{t('Resumo')}</dt><dd>{t('{n} caracteres', { n: carResumo })}</dd>
+              <dt>{t('Ficheiro')}</dt><dd>{ficheiro?.name}</dd>
+              <dt>{t('Avisos para')}</dt><dd>{f.contactoEmail}</dd>
+            </dl>
+            <label className={formulario.consentimento}><input type="checkbox" checked={aceito} onChange={(e) => setAceito(e.target.checked)} /> <span>{t('Declaro que o texto é original, não está classificado e que os autores concordam com o envio.')}</span></label>
+            {erro && <p className={formulario.erro} role="alert">{erro}</p>}
+          </>
+        )}
+        <div className={b.navegar}>
+          {passo > 0 ? <button type="button" className={`${ed.botao} ${ed.botaoContorno}`} onClick={() => { setErro(''); setPasso(passo - 1) }}>{t('Voltar')}</button> : <span />}
+          {passo < PASSOS.length - 1
+            ? <button type="button" className={ed.botao} disabled={!pode[passo]} onClick={() => { setErro(''); setPasso(passo + 1) }}>{t('Continuar')}</button>
+            : <button type="button" className={ed.botao} disabled={!aceito || aEnviar} onClick={enviar}><FaPaperPlane aria-hidden="true" /> {aEnviar ? t('A enviar…') : t('Enviar à Revista')}</button>}
+        </div>
+      </div>
+      {info?.normas && <p className={b.ajuda} style={{ maxWidth: 760, margin: '18px auto 0', whiteSpace: 'pre-line' }}><b>{t('Normas')}:</b> {info.normas}</p>}
     </Moldura>
   )
 }

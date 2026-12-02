@@ -1003,3 +1003,10 @@ fieldset:disabled .bloco-topo .btn-group {
 .form-select { text-overflow: ellipsis; }
 @media (max-width: 575px) { .btn-group:not(.btn-group-vertical) { flex-wrap: wrap; } }
 .esg-cartao-link, .esg-cartao-link:hover, .esg-cartao-link * { text-decoration: none !important; }
+
+/* ---------- Sistema da Revista: a identidade da revista (Escola Superior de Guerra e Rússia) ---------- */
+.entrada-revista .news-image { background-position: center 22%; filter: saturate(1.05); }
+.entrada-revista .entrada-legenda .caption-title { font-family: 'Playfair Display', Georgia, serif; font-weight: 800; letter-spacing: -.01em; }
+.entrada-revista .entrada-ru { color: #d9a400; font-size: .92em; }
+.entrada-revista .entrada-sobretitulo { color: #d9a400; }
+.entrada-revista .entrada-cabecalho h1 { font-family: 'Playfair Display', Georgia, serif; }

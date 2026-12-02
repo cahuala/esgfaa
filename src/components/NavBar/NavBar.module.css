@@ -135,7 +135,16 @@
 .hamburguerAberto span:nth-child(2) { opacity: 0; }
 .hamburguerAberto span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
-@media (max-width: 1024px) {
+/* ecrãs de portátil (1181–1440 px): o menu aperta para o «Portal Académico» caber sem a página fugir para o lado */
+@media (min-width: 1181px) and (max-width: 1440px) {
+  .nav { gap: 14px; }
+  .menu { gap: 0; }
+  .menu a { padding: 8px 9px; font-size: 13px; white-space: nowrap; }
+  .acoes { gap: 8px; }
+  .botao { padding: 8px 14px; }
+}
+
+@media (max-width: 1180px) {
   .nav {
     height: 64px;
     justify-content: space-between;

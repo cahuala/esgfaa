@@ -48,7 +48,9 @@ export function Avaliar() {
   const entregar = (corpo, texto) => api(`/revista/avaliacoes/${a.id}`, { metodo: 'POST', corpo }).then((r) => { setA(r); setAviso({ texto }) }).catch((e) => setAviso({ tipo: 'erro', texto: e.message }))
   return (
     <>
-      <CabecalhoPagina titulo={a.texto.titulo} subtitulo={`${a.texto.codigo} · ${a.texto.tipo}${a.texto.seccao ? ` · ${a.texto.seccao}` : ''}`} migalhas={[{ rotulo: tx('As minhas avaliações'), para: '/revista/avaliacoes' }, { rotulo: a.texto.codigo }]} />
+      <CabecalhoPagina titulo={a.texto.titulo} subtitulo={`${a.texto.codigo} · ${a.texto.tipo}${a.texto.seccao ? ` · ${a.texto.seccao}` : ''}`} migalhas={[{ rotulo: tx('As minhas avaliações'), para: '/revista/avaliacoes' }, { rotulo: a.texto.codigo }]}>
+        <Link to={`/revista/avaliacoes/${a.id}/folha`} className="btn btn-white"><i className="fa fa-file-alt me-1" />{tx('Folha de avaliação')}</Link>
+      </CabecalhoPagina>
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
       <div className="row">
         <div className="col-xl-6">

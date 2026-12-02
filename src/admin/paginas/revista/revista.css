@@ -1,0 +1,58 @@
+/* O Sistema da Revista: o aspecto da redacção de uma revista (a tinta, o vermelho e o dourado da revista; títulos
+   em serifa, filetes, papel) — Revista da Escola Superior de Guerra, edição Angola — Rússia */
+.rv-painel { --rv-verm: #a5121b; --rv-ouro: #d9a400; --rv-tinta: #121212; --rv-papel: #fbf9f4; --rv-linha: #e4ddd1; --rv-cinza: #6d6a66; }
+.rv-mancha { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; background: var(--rv-tinta); color: #fff; padding: 26px 28px 22px; margin: -4px 0 22px; border-bottom: 4px solid var(--rv-verm); position: relative; }
+.rv-mancha::after { content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 4px; background: linear-gradient(90deg, var(--rv-verm) 0 33%, var(--rv-tinta) 33% 66%, var(--rv-ouro) 66%); }
+.rv-mancha-sobre { font: 700 11px/1 Inter, system-ui, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: var(--rv-ouro); }
+.rv-mancha h1 { font: 800 30px/1.1 'Playfair Display', Georgia, serif; margin: 8px 0 6px; color: #fff; }
+.rv-mancha p { margin: 0; color: #d9d4cb; font-size: 14px; }
+.rv-mancha-ola { color: #d9d4cb; font-size: 13px; }
+.rv-espera { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.rv-espera-item { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 6px; text-decoration: none !important; color: var(--rv-tinta) !important; background: #fff; border: 1px solid var(--rv-linha); border-left: 5px solid var(--rv-ouro); }
+.rv-espera-item i { font-size: 26px; color: var(--rv-ouro); }
+.rv-espera-item b { display: block; font-size: 16px; }
+.rv-espera-item span { color: var(--rv-cinza); font-size: 13px; font-weight: 400; }
+.rv-decidir { border-left-color: var(--rv-verm); }
+.rv-decidir i { color: var(--rv-verm); }
+.rv-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.rv-numero { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: #fff; border: 1px solid var(--rv-linha); border-top: 3px solid var(--rv-tinta); text-decoration: none !important; color: var(--rv-tinta) !important; }
+.rv-numero span { font: 700 11px Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--rv-cinza); }
+.rv-numero b { font: 800 34px/1 'Playfair Display', Georgia, serif; }
+.rv-numero small { color: var(--rv-cinza); font-size: 12.5px; }
+.rv-alerta { border-top-color: var(--rv-verm); }
+.rv-alerta b { color: var(--rv-verm); }
+.rv-bloco { background: #fff; border: 1px solid var(--rv-linha); padding: 18px 20px; margin-bottom: 18px; }
+.rv-bloco h2 { display: flex; justify-content: space-between; align-items: baseline; font: 700 18px/1.2 'Playfair Display', Georgia, serif; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 2px solid var(--rv-tinta); color: var(--rv-tinta); }
+.rv-bloco h2 a { font: 600 12.5px Inter, system-ui, sans-serif; }
+.rv-nota { color: var(--rv-cinza); font-size: 12.5px; margin: 12px 0 0; }
+.rv-duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; }
+.rv-duas .rv-bloco { margin-bottom: 18px; }
+.rv-circuito { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; border: 1px solid var(--rv-linha); }
+.rv-fase { display: flex; flex-direction: column; gap: 6px; padding: 14px; text-decoration: none !important; color: var(--rv-tinta) !important; border-left: 1px solid var(--rv-linha); position: relative; }
+.rv-fase:first-child { border-left: 0; }
+.rv-fase:hover { background: var(--rv-papel); }
+.rv-fase-n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--rv-tinta); color: #fff; font: 700 12px Inter, sans-serif; }
+.rv-fase-nome { font: 600 12.5px Inter, system-ui, sans-serif; color: var(--rv-cinza); }
+.rv-fase b { font: 800 30px/1 'Playfair Display', Georgia, serif; }
+.rv-fase-aceite .rv-fase-n { background: #1e7d4b; }
+.rv-fase-recusada .rv-fase-n { background: var(--rv-verm); }
+.rv-fase-em_decisao .rv-fase-n, .rv-fase-correcoes .rv-fase-n { background: var(--rv-ouro); color: var(--rv-tinta); }
+.rv-lista { list-style: none; margin: 0; padding: 0; }
+.rv-lista li a { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rv-linha); text-decoration: none !important; color: var(--rv-tinta) !important; font-weight: 400 !important; }
+.rv-filete { width: 4px; align-self: stretch; border-radius: 2px; flex: 0 0 4px; }
+.rv-lista-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.rv-lista-texto b { font-family: 'Playfair Display', Georgia, serif; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rv-lista-texto small { color: var(--rv-cinza); font-size: 12px; }
+.rv-capas { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+.rv-capa { display: flex; flex-direction: column; gap: 4px; aspect-ratio: 3 / 4; padding: 14px 12px; background: var(--rv-tinta); color: #fff !important; text-decoration: none !important; border-bottom: 4px solid var(--rv-verm); position: relative; box-shadow: 2px 3px 10px rgba(0,0,0,.18); }
+.rv-capa-n { font: 700 11px Inter, sans-serif; letter-spacing: .18em; color: var(--rv-ouro); text-transform: uppercase; }
+.rv-capa-t { font: 800 16px/1.15 'Playfair Display', Georgia, serif; }
+.rv-capa-d { margin-top: auto; font-size: 11.5px; color: #cfc9be; }
+.rv-capa-e { font: 700 10px Inter, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--rv-ouro); }
+.rv-publicado { color: #7fd1a6; }
+.rv-barra { display: grid; grid-template-columns: 180px 1fr 34px; align-items: center; gap: 10px; padding: 5px 0; font-size: 13px; }
+.rv-barra span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-barra i { display: block; height: 8px; background: #f0ebe3; }
+.rv-barra em { display: block; height: 100%; background: var(--rv-verm); }
+.rv-barra b { text-align: right; }
+@media (max-width: 900px) { .rv-circuito { grid-template-columns: repeat(3, 1fr); } .rv-duas { grid-template-columns: 1fr; } .rv-barra { grid-template-columns: 120px 1fr 30px; } }

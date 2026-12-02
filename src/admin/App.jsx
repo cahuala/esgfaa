@@ -13,6 +13,7 @@ import ConfiguracaoRevista from './paginas/revista/Configuracao'
 import { Avaliar as AvaliarRevista, MinhasAvaliacoes as AvaliacoesRevista } from './paginas/revista/Avaliacoes'
 import { EnviarTexto, EstadoTexto } from './paginas/revista/Publica'
 import { daEquipa } from './paginas/revista/comum'
+import { CartaDecisao, FolhaAvaliacao, FolhaRosto } from './paginas/revista/Folhas'
 import { NumeroRevista, NumerosRevista } from './paginas/revista/Numeros'
 import PapelRevista from './paginas/revista/papel/Papel'
 import Painel from './paginas/Painel'
@@ -121,6 +122,9 @@ function App() {
         {(pode('revista.ver') || pode('revista.avaliar')) && <Route path="/revista" element={<PainelRevista />} />}
         {daEquipa(pode) && <Route path="/revista/textos" element={<TextosRevista />} />}
         {daEquipa(pode) && <Route path="/revista/textos/:id" element={<TextoRevista />} />}
+        {daEquipa(pode) && <Route path="/revista/textos/:id/folha-rosto" element={<FolhaRosto />} />}
+        {daEquipa(pode) && <Route path="/revista/textos/:id/carta" element={<CartaDecisao />} />}
+        {pode('revista.avaliar') && <Route path="/revista/avaliacoes/:id/folha" element={<FolhaAvaliacao />} />}
         {pode('revista.avaliar') && <Route path="/revista/avaliacoes" element={<AvaliacoesRevista />} />}
         {pode('revista.avaliar') && <Route path="/revista/avaliacoes/:id" element={<AvaliarRevista />} />}
         {daEquipa(pode) && <Route path="/revista/numeros" element={<NumerosRevista />} />}

@@ -514,6 +514,25 @@ export class ServicoRevista {
       const l = await this.prisma.revistaSubmissao.findMany({ where: { estado: 'em_decisao' }, select: { ronda: true, decisoes: { select: { utilizadorId: true, ronda: true } } } })
       porDecidir = l.filter((s) => !s.decisoes.some((d) => d.ronda === s.ronda && d.utilizadorId === ctx.actor.id)).length
     }
-    return { contagem, minhasAvaliacoes, porDecidir, estados: ESTADOS }
+    if (!EQUIPA.some((p) => ctx.actor.pode(p))) return { contagem, minhasAvaliacoes, porDecidir, estados: ESTADOS }
+    // o painel editorial: o ano, a aceitação, o tempo até à decisão, as avaliações em atraso, as línguas, as instituições
+    const agora = this.relogio.agora()
+    const inicioAno = new Date(Date.UTC(agora.getUTCFullYear(), 0, 1))
+    const todos = await this.prisma.revistaSubmissao.findMany({ select: { id: true, codigo: true, titulo: true, estado: true, lingua: true, instituicao: true, tipo: true, criadoEm: true, atualizadoEm: true, seccao: { select: { nome: true, cor: true } }, decisoes: { select: { em: true }, orderBy: { em: 'desc' }, take: 1 } }, orderBy: { criadoEm: 'desc' } })
+    const decididos = todos.filter((x) => ['aceite', 'recusada'].includes(x.estado))
+    const dias = decididos.map((x) => ((x.decisoes[0]?.em ?? x.atualizadoEm) - x.criadoEm) / 86_400_000).filter((d) => d >= 0)
+    const contar = (f) => { const m = {}; for (const x of todos) { const k = f(x) || '—'; m[k] = (m[k] ?? 0) + 1 } return Object.entries(m).sort((a, b) => b[1] - a[1]) }
+    const atrasadas = await this.prisma.revistaAvaliacao.count({ where: { estado: 'pedida', prazo: { lt: agora } } })
+    const numeros = await this.prisma.revistaNumero.findMany({ orderBy: { numero: 'desc' }, take: 6, select: { id: true, numero: true, titulo: true, data: true, estado: true, _count: { select: { itens: true } } } })
+    return {
+      contagem, minhasAvaliacoes, porDecidir, estados: ESTADOS,
+      total: todos.length, desteAno: todos.filter((x) => x.criadoEm >= inicioAno).length,
+      aceitacao: decididos.length ? Math.round((decididos.filter((x) => x.estado === 'aceite').length / decididos.length) * 100) : null,
+      diasAteDecisao: dias.length ? Math.round(dias.reduce((a, b) => a + b, 0) / dias.length) : null,
+      avaliacoesAtrasadas: atrasadas,
+      porLingua: contar((x) => x.lingua), porInstituicao: contar((x) => x.instituicao).slice(0, 8), porSeccao: contar((x) => x.seccao?.nome?.pt),
+      numeros: numeros.map(({ _count, ...n }) => ({ ...n, textos: _count.itens })),
+      ultimos: todos.slice(0, 8).map((x) => ({ id: x.id, codigo: x.codigo, titulo: x.titulo, estado: x.estado, instituicao: x.instituicao, lingua: x.lingua, criadoEm: x.criadoEm, seccao: x.seccao })),
+    }
   }
 }

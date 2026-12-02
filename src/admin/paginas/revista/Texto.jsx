@@ -37,7 +37,11 @@ export default function Texto() {
   return (
     <>
       <CabecalhoPagina titulo={t.titulo} subtitulo={`${t.codigo} · ${t.tipoNome}${t.ronda > 1 ? ` · ${tx('versão {0}', { 0: t.ronda })}` : ''}`} migalhas={[{ rotulo: tx('Revista'), para: '/revista' }, { rotulo: tx('Textos'), para: '/revista/textos' }, { rotulo: t.codigo }]}>
-        <span className={`badge fs-6 ${ESTADOS[t.estado]?.[1]}`}>{ESTADOS[t.estado]?.[0]}</span>
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          <Link to={`/revista/textos/${t.id}/folha-rosto`} className="btn btn-white"><i className="fa fa-file-alt me-1" />{tx('Folha de rosto')}</Link>
+          {['aceite', 'correcoes', 'recusada'].includes(t.estado) && <Link to={`/revista/textos/${t.id}/carta`} className="btn btn-white"><i className="fa fa-envelope-open-text me-1" />{tx('Carta ao autor')}</Link>}
+          <span className={`badge fs-6 ${ESTADOS[t.estado]?.[1]}`}>{ESTADOS[t.estado]?.[0]}</span>
+        </div>
       </CabecalhoPagina>
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
 
