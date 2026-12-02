@@ -40,4 +40,15 @@ describe('Listas do ano e cópia dos docentes do ano anterior', () => {
     assert.equal(d.horas, 40)
     assert.equal(d.cadeiras[0].nome, 'Estratégia')
   })
+
+  it('a turma inactiva de um ano fechado aparece na alocação e recebe docentes (registo de quem leccionou)', async () => {
+    const prisma = amb.contentor.prisma
+    await prisma.turma.update({ where: { id: antiga.turmaId }, data: { ativa: false } })
+    await prisma.anoLetivo.update({ where: { id: '2025/2026' }, data: { fechado: true } }).catch(() => {})
+    const a = (await ensino.get('/api/admin/academico/alocacao').expect(200)).body
+    assert.ok(a.cadeiras.some((c) => c.id === antiga.id))
+    assert.ok(a.docentes.find((x) => x.docente.id === prof.id).cadeiras.some((c) => c.anoLetivo === '2025/2026'))
+    const r = (await ensino.put(`/api/admin/academico/cadeiras/${antiga.id}/docentes`).send({ docentes: [{ docenteId: prof.id, papel: 'regente', horas: 45 }] }).expect(200)).body
+    assert.equal(r.docentes[0].horas, 45)
+  })
 })

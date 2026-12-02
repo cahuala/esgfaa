@@ -66,9 +66,12 @@ function Alocacao() {
   const anoDe = (c) => anos.find((a) => a.id === c.turma?.anoLetivo)
   const semRegente = doFiltro.filter((c) => !c.docentes.some((x) => x.papel === 'regente'))
   const semDocentes = doFiltro.filter((c) => c.docentes.length === 0)
-  const horasTotal = d.docentes.reduce((s, x) => s + x.horas, 0)
+  // a carga horária de cada docente só no ano escolhido (todos os anos: tudo)
+  const docentesAno = d.docentes.map((x) => { const cs = x.cadeiras.filter((c) => !ano || c.anoLetivo === ano); return { ...x, cadeiras: cs, horas: cs.reduce((s2, c) => s2 + c.horas, 0) } })
+    .sort((a, b) => b.horas - a.horas || a.docente.nome.localeCompare(b.docente.nome))
+  const horasTotal = docentesAno.reduce((s, x) => s + x.horas, 0)
   const cadeiras = filtro === 'sem-regente' ? semRegente : doFiltro
-  const maxHoras = Math.max(1, ...d.docentes.map((x) => x.horas))
+  const maxHoras = Math.max(1, ...docentesAno.map((x) => x.horas))
   // as cadeiras agrupadas por turma (pela ordem em que vêm)
   const grupos = new Map()
   for (const c of cadeiras) {
@@ -90,8 +93,8 @@ function Alocacao() {
   }))
 
   const widgets = [
-    ['bg-dark', 'fa-chalkboard-teacher', tx('DOCENTES'), d.docentes.length, tx('{0} com cadeiras', { 0: d.docentes.filter((x) => x.cadeiras.length).length })],
-    ['bg-red', 'fa-book', tx('CADEIRAS (TURMAS ACTIVAS)'), doFiltro.length, tx('{0} sem docentes', { 0: semDocentes.length })],
+    ['bg-dark', 'fa-chalkboard-teacher', tx('DOCENTES'), d.docentes.length, tx('{0} com cadeiras', { 0: docentesAno.filter((x) => x.cadeiras.length).length })],
+    ['bg-red', 'fa-book', tx('CADEIRAS'), doFiltro.length, tx('{0} sem docentes', { 0: semDocentes.length })],
     ['bg-orange', 'fa-user-clock', tx('SEM REGENTE'), semRegente.length, tx('precisam de alocação')],
     ['bg-teal', 'fa-clock', tx('HORAS ALOCADAS'), horasTotal, tx('em todas as cadeiras')],
   ]
@@ -127,6 +130,9 @@ function Alocacao() {
         ))}
       </div>
 
+      {ano && anos.find((a) => a.id === ano)?.fechado && (
+        <div className="alert alert-info d-flex align-items-start"><i className="fa fa-history fa-lg me-2 mt-1" /><div>{tx('O ano lectivo {0} está fechado: aqui regista-se quem leccionou cada cadeira (para o histórico e as declarações). Fica logo aprovado, sem passar pelo Comandante e sem dar acesso ao portal. As notas e as turmas desse ano continuam fechadas.', { 0: ano })}</div></div>
+      )}
       {!gere && (
         <div className="alert alert-info d-flex align-items-start">
           <i className="fa fa-info-circle fa-lg me-2 mt-1" />
@@ -175,8 +181,8 @@ function Alocacao() {
         <div className="col-xl-5">
           <Painel titulo={tx('Carga horária por docente')} corpo={false}>
             <div className="list-group list-group-flush">
-              {d.docentes.length === 0 && <div className="list-group-item text-muted">{tx('Ainda não há docentes registados: o registo é feito pela Repartição de Pessoal e Quadros.')}</div>}
-              {d.docentes.map((x) => (
+              {docentesAno.length === 0 && <div className="list-group-item text-muted">{tx('Ainda não há docentes registados: o registo é feito pela Repartição de Pessoal e Quadros.')}</div>}
+              {docentesAno.map((x) => (
                 <div key={x.docente.id} className="list-group-item">
                   <div className="d-flex justify-content-between align-items-baseline">
                     <ComFoto conta={x.docente}><span className="fw-bold">{x.docente.nome} {!x.docente.ativo && <span className="badge bg-secondary">{tx('Inactivo')}</span>}</span></ComFoto>

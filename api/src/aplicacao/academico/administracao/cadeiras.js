@@ -163,13 +163,15 @@ export class ServicoCadeiras {
   // visão geral: cada docente com as suas cadeiras e horas; cadeiras sem regente
   async alocacao(ctx) {
     ctx.actor.exigir('academico.ver')
-    const [docentes, cadeiras] = await Promise.all([this.contas.listar({ tipo: 'docente' }), this.academico.todasCadeiras({ soAtivas: true })])
+    // as turmas de todos os anos (as dos anos anteriores, vindas do arquivo, ficam inactivas): o ecrã filtra pelo ano,
+    // e nos anos anteriores regista-se quem leccionou cada cadeira
+    const [docentes, cadeiras] = await Promise.all([this.contas.listar({ tipo: 'docente' }), this.academico.todasCadeiras()])
     const porDocente = new Map(docentes.map((d) => [d.id, { docente: { id: d.id, nome: d.nome, numero: d.numero, email: d.email, ativo: d.ativo }, cadeiras: [], horas: 0 }]))
     for (const c of cadeiras) {
       for (const d of [...c.docentes, ...c.docentesPropostos]) {
         const linha = porDocente.get(d.id)
         if (!linha) continue
-        linha.cadeiras.push({ id: c.id, codigo: c.codigo, nome: c.nome, turma: c.turma?.nome, periodo: c.periodo, papel: d.papel, horas: d.horas, estado: d.estado })
+        linha.cadeiras.push({ id: c.id, codigo: c.codigo, nome: c.nome, turma: c.turma?.nome, anoLetivo: c.turma?.anoLetivo ?? '', periodo: c.periodo, papel: d.papel, horas: d.horas, estado: d.estado })
         linha.horas += d.horas
       }
     }
