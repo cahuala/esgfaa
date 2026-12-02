@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import CabecalhoEditorial from '../../components/CabecalhoEditorial/CabecalhoEditorial'
 import AvisoLingua from '../../components/AvisoLingua/AvisoLingua'
 import LeitorPdf from '../../leitor/LeitorPdf'
+import RevistaFolhear from '../../leitor/RevistaFolhear'
 import NaoEncontrado from '../NaoEncontrado/NaoEncontrado'
 import { useConteudo } from '../../conteudo/contexto'
 import { t } from '../../i18n/linguas'
@@ -10,7 +11,7 @@ import { formatarMesAno as mesAno } from '../../utils/datas'
 import ed from '../../styles/editorial.module.css'
 import styles from './Revista.module.css'
 
-// Um número da revista aberto no leitor; o sumário salta para a página de cada artigo
+// Um número da revista aberto no leitor (a folhear, como em papel, ou em página contínua, com o texto seleccionável); o sumário salta para a página de cada artigo
 function RevistaLeitura() {
   const { slug } = useParams()
   const [procura] = useSearchParams()
@@ -18,6 +19,7 @@ function RevistaLeitura() {
   const r = revistaPorSlug(slug)
   const leitor = useRef(null)
   const pagina = Number(procura.get('pagina')) || 0
+  const [modo, setModo] = useState('folhear')
   // a barra do leitor fica presa logo abaixo do cabeçalho do site (que também está preso)
   const [topo] = useState(() => Math.round(document.querySelector('header')?.getBoundingClientRect().height ?? 0))
 
@@ -44,8 +46,16 @@ function RevistaLeitura() {
       <div className={`contentor ${styles.leitura}`}>
         <AvisoLingua item={r} />
         <div id="leitor" className={styles.ancora}>
+          {r.pdf && (
+            <div className={styles.modos} role="group" aria-label={t('Como ler')}>
+              <button type="button" aria-pressed={modo === 'folhear'} onClick={() => setModo('folhear')}>{t('Folhear')}</button>
+              <button type="button" aria-pressed={modo === 'continua'} onClick={() => setModo('continua')}>{t('Página contínua')}</button>
+            </div>
+          )}
           {r.pdf
-            ? <LeitorPdf key={r.slug} ref={leitor} fonte={r.pdf} titulo={`${r.numero} — ${r.titulo}`} descarregar={r.pdf} nomeFicheiro={nomeFicheiro} topo={topo} />
+            ? modo === 'folhear'
+              ? <RevistaFolhear key={r.slug} ref={leitor} fonte={r.pdf} titulo={`${r.numero} — ${r.titulo}`} descarregar={r.pdf} nomeFicheiro={nomeFicheiro} />
+              : <LeitorPdf key={`${r.slug}-c`} ref={leitor} fonte={r.pdf} titulo={`${r.numero} — ${r.titulo}`} descarregar={r.pdf} nomeFicheiro={nomeFicheiro} topo={topo} />
             : <p className={styles.vazio}>{t('Este número ainda não tem o PDF.')}</p>}
         </div>
 

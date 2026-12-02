@@ -1,0 +1,86 @@
+/* A revista em papel: as páginas aos pares sobre a mesa, a lombada ao meio e a folha a virar */
+.leitor {
+  --folhear-texto: var(--texto, #2d353c);
+  --folhear-suave: var(--texto-suave, #6c757d);
+  --folhear-linha: var(--linha, #e4e7ea);
+  --folhear-fundo: var(--superficie, #fff);
+  position: relative;
+  color: var(--folhear-texto);
+}
+.inteiro { height: 100vh; overflow: auto; background: #2b2a28; }
+.inteiro .barra { background: #1f1e1c; color: #eee; border-color: #000; }
+.inteiro .barra .botao, .inteiro .contador { color: #eee; }
+
+.barra {
+  display: flex; align-items: center; gap: 6px 14px; flex-wrap: wrap;
+  padding: 6px 8px; border-bottom: 1px solid var(--folhear-linha); background: var(--folhear-fundo);
+}
+.titulo { flex: 1 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--folhear-suave); }
+.grupo { display: flex; align-items: center; gap: 2px; }
+.botao {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 8px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--folhear-texto); font: inherit; cursor: pointer; text-decoration: none;
+}
+.botao:hover:not(:disabled) { background: color-mix(in srgb, currentColor 10%, transparent); }
+.botao:disabled { opacity: .35; cursor: default; }
+.ativo { background: color-mix(in srgb, currentColor 14%, transparent); }
+.contador { min-width: 84px; text-align: center; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* a mesa: um fundo escuro e quente, como a revista pousada */
+.palco {
+  display: flex; justify-content: center; align-items: center;
+  padding: 44px 16px 44px;
+  background: radial-gradient(ellipse at 50% 35%, #4a4743 0%, #2e2c29 70%, #252321 100%);
+  min-height: 320px; overflow: hidden;
+}
+.livro { position: relative; perspective: 2600px; }
+.livro::after { /* a sombra da revista sobre a mesa */
+  content: ''; position: absolute; left: 3%; right: 3%; bottom: -14px; height: 22px; z-index: -1;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,.55), transparent 70%); filter: blur(4px);
+}
+
+.pagina { position: absolute; top: 0; background: #fbf9f4; overflow: hidden; }
+.pagina img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+.esq { left: 0; box-shadow: -2px 3px 10px rgba(0,0,0,.45); border-radius: 3px 0 0 3px; }
+.dir { right: 0; box-shadow: 2px 3px 10px rgba(0,0,0,.45); border-radius: 0 3px 3px 0; }
+.simples .dir { border-radius: 3px; }
+.vazia { visibility: hidden; }
+.numero { position: absolute; inset: 0; display: grid; place-items: center; font: 700 40px Georgia, serif; color: #d8d2c6; }
+/* o papel curva para a lombada: mais escuro junto ao meio, uma luz suave na margem */
+.brilho { position: absolute; inset: 0; pointer-events: none; }
+.esq .brilho { background: linear-gradient(90deg, rgba(255,255,255,.06) 0%, rgba(0,0,0,0) 70%, rgba(0,0,0,.10) 90%, rgba(0,0,0,.28) 100%); }
+.dir .brilho { background: linear-gradient(270deg, rgba(255,255,255,.06) 0%, rgba(0,0,0,0) 70%, rgba(0,0,0,.10) 90%, rgba(0,0,0,.28) 100%); }
+.simples .dir .brilho { background: linear-gradient(90deg, rgba(0,0,0,.14) 0%, rgba(0,0,0,0) 6%); }
+.lombada {
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 30px; transform: translateX(-50%); pointer-events: none; z-index: 2;
+  background: linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.18) 42%, rgba(0,0,0,.32) 50%, rgba(0,0,0,.18) 58%, rgba(0,0,0,0) 100%);
+}
+
+/* a folha que vira: a frente é a página que sai, o verso a que entra */
+.folha { position: absolute; top: 0; z-index: 3; transform-style: preserve-3d; animation-duration: var(--duracao); animation-timing-function: cubic-bezier(.45,.05,.35,1); animation-fill-mode: forwards; }
+.folhaDir { right: 0; transform-origin: left center; animation-name: virarDir; }
+.folhaEsq { left: 0; transform-origin: right center; animation-name: virarEsq; }
+.folhaSimples.folhaDir { right: 0; }
+.frente, .verso { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.verso { transform: rotateY(180deg); }
+.folha .pagina { left: 0; right: auto; }
+@keyframes virarDir { from { transform: rotateY(0deg); } to { transform: rotateY(-180deg); } }
+@keyframes virarEsq { from { transform: rotateY(0deg); } to { transform: rotateY(180deg); } }
+@media (prefers-reduced-motion: reduce) { .folha { animation-duration: 1ms; } }
+
+/* clicar na metade da página */
+.zona { position: absolute; top: 0; bottom: 0; width: 50%; z-index: 4; border: 0; background: transparent; cursor: pointer; }
+.zona:disabled { cursor: default; }
+.zonaEsq { left: 0; cursor: w-resize; }
+.zonaDir { right: 0; cursor: e-resize; }
+
+.aviso { color: #eee; text-align: center; }
+.barraProgresso { width: 220px; height: 4px; background: rgba(255,255,255,.2); border-radius: 2px; overflow: hidden; margin: 0 auto 8px; }
+.barraProgresso span { display: block; height: 100%; background: #d9a400; }
+
+.miniaturas { display: flex; gap: 14px; overflow-x: auto; padding: 14px 16px; background: #1f1e1c; }
+.mini { flex: 0 0 auto; border: 0; background: transparent; padding: 4px; border-radius: 4px; cursor: pointer; color: #ddd; }
+.miniAtual { outline: 2px solid #d9a400; }
+.miniPar { display: flex; height: 96px; justify-content: center; }
+.miniPar img, .miniPar i { height: 96px; width: auto; aspect-ratio: 3 / 4; display: block; background: #3a3936; box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.miniNumero { display: block; font-size: 11px; text-align: center; margin-top: 4px; }

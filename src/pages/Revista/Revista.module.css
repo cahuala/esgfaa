@@ -351,3 +351,8 @@
   line-clamp: 4;
   overflow: hidden;
 }
+
+/* folhear (como em papel) ou página contínua */
+.modos { display: inline-flex; margin: 0 0 12px; border: 1px solid var(--linha, #d7d2ca); border-radius: 999px; overflow: hidden; }
+.modos button { border: 0; background: transparent; padding: 6px 16px; font: 600 13px/1.2 inherit; color: inherit; cursor: pointer; }
+.modos button[aria-pressed='true'] { background: var(--texto, #121212); color: var(--superficie, #fff); }
