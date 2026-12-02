@@ -67,7 +67,7 @@ remoto "grep -q '^COPIAS_CHAVE=' deploy/teste.env || echo \"COPIAS_CHAVE=\$(open
 # CONTAS-SERVIDOR-TESTE.md, neste computador) e a base de dados esgfaa_revista
 if ! remoto "grep -q '^REVISTA_ADMIN_SENHA=' deploy/teste.env"; then
   echo "→ Sistema da Revista: chaves e administrador"
-  SENHA_REVISTA="Revista-$(openssl rand -hex 6)-$(date +%Y)"
+  SENHA_REVISTA="Esg-$(openssl rand -hex 6)-$(date +%Y)"
   remoto "umask 077; { echo \"REVISTA_JWT_SECRET=\$(openssl rand -hex 32)\"; echo \"REVISTA_DADOS_CHAVE=\$(openssl rand -hex 32)\"; echo REVISTA_ADMIN_EMAIL=admin@revista.esg.ao; echo REVISTA_ADMIN_SENHA=$SENHA_REVISTA; } >> deploy/teste.env"
   printf '\n## Sistema da Revista (servidor de teste)\n\n- Endereço: https://%s/sistema-revista/\n- Administrador: admin@revista.esg.ao\n- Palavra-passe inicial: %s\n' "$DOMINIO" "$SENHA_REVISTA" >> "$RAIZ/CONTAS-SERVIDOR-TESTE.md"
 fi
