@@ -38,6 +38,9 @@ A ORDEM (podem ficar todos no mesmo servidor; cada um tem a sua pasta, a sua bas
 3. SISTEMA DE GESTÃO DO SITE (novo) — ESG-GESTAO\INSTALAR-GESTAO-DO-SITE-WINDOWS.bat   (C:\ESG-Gestao-Site, porta 3003)
 4. SISTEMA DE BIBLIOTECA (novo) — ESG-GESTAO\INSTALAR-BIBLIOTECA-WINDOWS.bat            (C:\ESG-Biblioteca, porta 3004)
 5. SISTEMA DE CIBERSEGURANÇA (novo) — ESG-GESTAO\INSTALAR-CIBERSEGURANCA-WINDOWS.bat     (C:\ESG-Ciberseguranca, porta 3005)
+6. SISTEMA DO COMANDANTE (novo) — ESG-GESTAO\INSTALAR-SISTEMA-DO-COMANDANTE-WINDOWS.bat   (C:\ESG-Comandante, porta 3006)
+   Só a conta do Comandante entra. Em «Ligações aos sistemas» põe-se o endereço de cada sistema (Gestão Escolar,
+   Gestão do Site, Biblioteca e a Revista online); a chave de integração é a mesma dos outros sistemas.
    O último, para já encontrar todos os outros. Vigia-os de minuto a minuto: se respondem, o servidor, a
    segurança, a comunicação entre os sistemas e as actualizações do site e do Portal. A partir daqui, toda a
    comunicação entre os sistemas deste servidor passa por ela (verifica cada pedido antes de o entregar).

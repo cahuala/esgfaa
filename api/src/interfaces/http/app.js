@@ -10,6 +10,7 @@ import { rotasPortal } from './rotas/portal.js'
 import { rotasPacotes } from './rotas/pacotes.js'
 import { rotasLti } from './rotas/lti.js'
 import { rotasIntegracao } from './rotas/integracao.js'
+import { rotasComandante } from './rotas/comandante.js'
 import { rotasReplicacao } from './rotas/replicacao.js'
 import { pedidoDeMonitorValido } from '../../aplicacao/monitorizacao.js'
 import { criarCacheConteudo } from './cacheConteudo.js'
@@ -87,6 +88,8 @@ export function criarApp(contentor, { registarErro } = {}) {
   }
   if (sistema === 'online') app.use('/api/replicacao', semCache, soPelaCiber, rotasReplicacao({ contentor }))
   // o Sistema de Pessoal: as contas e as assinaturas para a Gestão Escolar; o efectivo e o «nada consta» para a Biblioteca
+  // a caixa do Comandante deste sistema, para o Sistema do Comandante (pedido assinado com INTEGRACAO_CHAVE)
+  if (sistema !== 'online' && sistema !== 'comandante') app.use('/api/integracao/comandante', semCache, soPelaCiber, rotasComandante({ servicos, config, sistema, contentor }))
   if (tem('escolar', 'biblioteca')) app.use('/api/integracao', semCache, soPelaCiber, rotasIntegracao({ servicos, config, escolar: tem('escolar'), biblioteca: tem('biblioteca') }))
   app.use(express.json({ limit: '2mb', strict: true }))
   // as gravações da fila sem ligação não se repetem (X-Id-Pedido)
@@ -120,7 +123,7 @@ export function criarApp(contentor, { registarErro } = {}) {
   app.use('/api/publico', apagarSeMudou, rotasPublicas({ servicos, config, cache }))
   // o Sistema da Revista: a página pública (enviar um texto, ver o estado) e o painel da equipa (na internet)
   if (tem('revista')) app.use('/api/revista', semCache, rotasRevistaPublicas({ servicos, config, privados }))
-  if (tem('escolar', 'site', 'biblioteca', 'ciberseguranca', 'revista')) app.use('/api/admin', soRedeInterna(config.painelRedes), semCache, apagarSeMudou, rotasAdmin({ servicos, config, armazenamento, privados }))
+  if (tem('escolar', 'site', 'biblioteca', 'ciberseguranca', 'revista', 'comandante')) app.use('/api/admin', soRedeInterna(config.painelRedes), semCache, apagarSeMudou, rotasAdmin({ servicos, config, armazenamento, privados }))
   if (tem('online')) {
     app.use('/api/pacotes', rotasPacotes({ servicos, config }))
     app.use('/api/lti', semCache, rotasLti({ servicos, config }))

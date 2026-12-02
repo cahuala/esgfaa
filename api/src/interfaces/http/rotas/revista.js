@@ -9,7 +9,7 @@ const pId = z.object({ id: E.idNumerico })
 const curto = (n) => z.string().max(n).optional()
 // os campos de um texto (chegam em multipart: os autores vêm em JSON)
 const camposTexto = z.object({
-  tipo: curto(30), titulo: curto(300), resumo: curto(4000), palavras: curto(300), lingua: curto(5), seccaoId: z.coerce.number().int().optional(),
+  tipo: curto(30), titulo: curto(300), resumo: curto(40_000), palavras: curto(300), lingua: curto(5), seccaoId: z.coerce.number().int().optional(),
   autores: z.string().max(20000).optional(), instituicao: curto(200), contactoNome: curto(150), contactoEmail: curto(200), notas: curto(2000), origem: curto(20),
   // armadilha para robôs: um campo escondido que as pessoas deixam vazio
   site: z.string().max(0, 'Pedido recusado.').optional(),

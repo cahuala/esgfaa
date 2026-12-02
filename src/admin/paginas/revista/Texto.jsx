@@ -4,7 +4,7 @@ import { api, obterFicheiro } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import { t as tx } from '../../../i18n/linguas'
-import { DECISOES, ESTADOS, LINGUAS, PARECERES, nomeSeccao } from './comum'
+import { DECISOES, ESTADOS, LINGUAS, PARECERES, nomeSeccao, resumoHtml } from './comum'
 import TextoParaRevista from './TextoParaRevista'
 
 const dataHora = (v) => (v ? new Date(v).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '')
@@ -55,7 +55,7 @@ export default function Texto() {
         <div className="col-xl-7">
           <Painel titulo={tx('O texto')}>
             <dl className="row mb-0 small">
-              <dt className="col-sm-3">{tx('Resumo')}</dt><dd className="col-sm-9">{t.resumo || '—'}</dd>
+              <dt className="col-sm-3">{tx('Resumo')}</dt><dd className="col-sm-9 rv-resumo">{resumoHtml(t.resumo) ? <div dangerouslySetInnerHTML={resumoHtml(t.resumo)} /> : t.resumo || '—'}</dd>
               <dt className="col-sm-3">{tx('Palavras-chave')}</dt><dd className="col-sm-9">{t.palavras || '—'}</dd>
               <dt className="col-sm-3">{tx('Língua')}</dt><dd className="col-sm-9">{LINGUAS[t.lingua] ?? t.lingua}</dd>
               <dt className="col-sm-3">{tx('Secção')}</dt>

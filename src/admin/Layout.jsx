@@ -265,7 +265,13 @@ function Layout({ children }) {
             </div>
 
             {/* no Sistema da Revista, o menu é só o da revista (a página inicial é o painel da revista) */}
-            {sistema !== 'revista' && <>
+            {/* no Sistema do Comandante: o que espera por ele em todos os sistemas e as ligações */}
+            {sistema === 'comandante' && <>
+              <div className="menu-header">{tx('Comandante')}</div>
+              <ItemMenu para="/" fim icone="fa-stamp" texto={tx('Por decidir (todos os sistemas)')} />
+              <ItemMenu para="/ligacoes" icone="fa-plug" texto={tx('Ligações aos sistemas')} />
+            </>}
+            {sistema !== 'revista' && sistema !== 'comandante' && <>
               <div className="menu-header">{tx('Geral')}</div>
               <ItemMenu para="/" fim icone="fa-th-large" texto={tx('Painel')} />
               {aprova && <ItemMenu para="/publicacoes" icone="fa-stamp" texto={tx('Por aprovar')} contador={porAprovar} />}

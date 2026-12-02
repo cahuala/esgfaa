@@ -119,6 +119,7 @@ import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
 import { ServicoDoacoesBiblioteca } from './aplicacao/biblioteca/doacoes.js'
 import { ServicoRelatoriosBiblioteca } from './aplicacao/biblioteca/relatorios.js'
 import { ServicoRevista } from './aplicacao/revista/revista.js'
+import { ServicoComandante } from './aplicacao/comandante.js'
 import { ServicoNumerosRevista } from './aplicacao/revista/numeros.js'
 import { ServicoListas } from './aplicacao/academico/administracao/listas.js'
 import { ServicoAgendamentos } from './aplicacao/biblioteca/agendamentos.js'
@@ -393,6 +394,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   servicos.fichasPessoal = fichasPessoal
   // o Sistema da Revista (as suas tabelas só existem para ele; nos outros sistemas fica sem uso)
   servicos.revista = new ServicoRevista({ prisma, paginas: r.paginas, utilizadores: r.utilizadores, papeis: r.papeis, auditoria, relogio, privados, cifraDados, correio, registar: (x) => console.error(JSON.stringify(x)) })
+  // o Sistema do Comandante: o que espera por ele em todos os sistemas, num só lugar
+  servicos.comandante = new ServicoComandante({ paginas: r.paginas, config, buscar: externos.buscarComandante ?? fetch, auditoria, relogio })
   // a montagem dos números (o texto de cada artigo para a revista, a capa, o editorial, a ordem e o sumário)
   servicos.revistaNumeros = new ServicoNumerosRevista({ prisma, privados, auditoria, revista: servicos.revista })
   // o Director de curso escolhe-se entre todos os docentes: quem ainda não tem conta no painel recebe-a do Pessoal

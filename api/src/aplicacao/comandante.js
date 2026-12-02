@@ -1,0 +1,100 @@
+import crypto from 'node:crypto'
+import { ErroValidacao, SemPermissao } from '../dominio/comum/erros.js'
+
+/*
+  O Sistema do Comandante (SISTEMA=comandante, instalado na Escola): um só lugar para o que o Comandante faz em cada
+  sistema (a Gestão Escolar, a Gestão do Site e a Biblioteca, na rede da Escola; a Revista, online). O Pessoal fica
+  de fora: a Secretária digital é só do Pessoal. Não guarda
+  os assuntos — pede a cada sistema, pela ligação assinada (INTEGRACAO_CHAVE, a chave que os sistemas partilham; com
+  a Cibersegurança, pela passagem dela), o que espera pela decisão dele, e envia-lhe a decisão. Cada decisão fica
+  feita no próprio sistema, em nome do Comandante (e na auditoria dos dois). Só a conta do Comandante entra.
+  As ligações (o endereço da API de cada sistema e o do seu painel) configuram-se aqui.
+*/
+export const SISTEMAS = {
+  escolar: 'Gestão Escolar', site: 'Gestão do Site', biblioteca: 'Biblioteca', revista: 'Revista', ciberseguranca: 'Cibersegurança',
+}
+const CHAVE = 'comandante-ligacoes'
+const url = (v) => { const t = String(v ?? '').trim().replace(/\/$/, ''); if (!t) return ''; try { const u = new URL(t); return /^https?:$/.test(u.protocol) ? u.href.replace(/\/$/, '') : null } catch { return null } }
+
+export class ServicoComandante {
+  constructor({ paginas, config, buscar = fetch, auditoria, relogio }) {
+    Object.assign(this, { paginas, config, buscar, auditoria, relogio })
+  }
+
+  #exigir(ctx) {
+    if (ctx.actor?.papel !== 'comandante') throw new SemPermissao('Só o Comandante.')
+  }
+
+  async #ligacoes() {
+    return (await this.paginas.ler(CHAVE)) ?? {}
+  }
+
+  async ligacoes(ctx) {
+    this.#exigir(ctx)
+    const g = await this.#ligacoes()
+    return { sistemas: Object.entries(SISTEMAS).map(([k, nome]) => ({ sistema: k, nome, api: g[k]?.api ?? '', painel: g[k]?.painel ?? '' })), chave: Boolean(this.config.chaveIntegracaoPessoal), ciberseguranca: Boolean(this.config.ciberseguranca?.url) }
+  }
+
+  async guardarLigacoes(ctx, lista) {
+    this.#exigir(ctx)
+    const novo = {}
+    for (const l of lista ?? []) {
+      if (!SISTEMAS[l.sistema]) continue
+      const api = url(l.api)
+      const painel = url(l.painel)
+      if (api === null || painel === null) throw new ErroValidacao(`${SISTEMAS[l.sistema]}: endereço inválido (ex.: http://10.0.0.5:3001).`, { campo: l.sistema })
+      if (api || painel) novo[l.sistema] = { api, painel }
+    }
+    await this.paginas.guardar(CHAVE, novo, ctx.actor.id)
+    await this.auditoria.registar(ctx, { acao: 'ligacoes_comandante', colecao: 'comandante', alvoTitulo: Object.keys(novo).join(', ') })
+    return this.ligacoes(ctx)
+  }
+
+  // o pedido assinado a um sistema (pela Cibersegurança, se houver)
+  async #pedir(base, caminho, corpo) {
+    const chave = this.config.chaveIntegracaoPessoal
+    if (!chave) throw new ErroValidacao('Falta a chave de integração (INTEGRACAO_CHAVE) neste sistema.')
+    const bruto = JSON.stringify(corpo ?? {})
+    const data = String(Math.floor(this.relogio.agora().getTime() / 1000))
+    const assinatura = crypto.createHmac('sha256', chave).update(`${data}.${bruto}`).digest('hex')
+    const destino = `${base}/api/integracao/comandante/${caminho}`
+    const ciber = this.config.ciberseguranca?.url
+    const r = await this.buscar(ciber ? `${ciber}/api/passagem` : destino, {
+      method: 'POST', body: bruto, signal: AbortSignal.timeout(20_000),
+      headers: { 'Content-Type': 'application/json', 'X-Esg-Data': data, 'X-Esg-Assinatura': assinatura, 'X-Esg-Sistema': 'comandante', ...(ciber ? { 'X-Esg-Destino': destino } : {}) },
+    })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) throw Object.assign(new Error(j.erro || `O sistema respondeu ${r.status}.`), { estado: r.status })
+    return j
+  }
+
+  // o que espera pelo Comandante em todos os sistemas (cada sistema à parte: um que não responde não impede os outros)
+  async pendentes(ctx) {
+    this.#exigir(ctx)
+    const g = await this.#ligacoes()
+    const ligados = Object.keys(SISTEMAS).filter((k) => g[k]?.api)
+    const r = await Promise.all(ligados.map(async (k) => {
+      try {
+        const x = await this.#pedir(g[k].api, 'pendentes', {})
+        return { sistema: k, nome: SISTEMAS[k], painel: g[k].painel, ok: true, itens: x.itens ?? [] }
+      } catch (e) {
+        return { sistema: k, nome: SISTEMAS[k], painel: g[k].painel, ok: false, erro: e.name === 'TimeoutError' ? 'Não respondeu a tempo.' : e.message, itens: [] }
+      }
+    }))
+    return { sistemas: r, porLigar: Object.keys(SISTEMAS).filter((k) => !g[k]?.api).map((k) => ({ sistema: k, nome: SISTEMAS[k] })), em: this.relogio.agora().toISOString() }
+  }
+
+  async decidir(ctx, { sistema, colecao, id, decisao, motivo }) {
+    this.#exigir(ctx)
+    const g = await this.#ligacoes()
+    if (!g[sistema]?.api) throw new ErroValidacao('Esse sistema não está ligado.', { campo: 'sistema' })
+    let r
+    try {
+      r = await this.#pedir(g[sistema].api, 'decidir', { colecao, id: String(id), decisao, ...(motivo ? { motivo } : {}) })
+    } catch (e) {
+      throw new ErroValidacao(`${SISTEMAS[sistema]}: ${e.message}`)
+    }
+    await this.auditoria.registar(ctx, { acao: 'decisao_comandante', colecao: sistema, alvoId: String(id), alvoTitulo: `${SISTEMAS[sistema]} · ${colecao} · ${decisao}`, detalhes: motivo ? { motivo } : {} })
+    return { ok: true, resultado: r }
+  }
+}

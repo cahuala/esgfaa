@@ -5,6 +5,7 @@
                                            departamentos, Comando, Biblioteca, registo dos estudantes e docentes);
     INSTALAR-GESTAO-DO-SITE-WINDOWS.bat  — Sistema de Gestão do Site (notícias, páginas, cursos, eventos, comentários);
     INSTALAR-BIBLIOTECA-WINDOWS.bat      — Sistema de Biblioteca (catálogo, exemplares, empréstimos; os livros leem-se no portal).
+    INSTALAR-SISTEMA-DO-COMANDANTE-WINDOWS.bat — Sistema do Comandante (num só lugar, o que espera pela decisão dele em cada sistema).
     INSTALAR-CIBERSEGURANCA-WINDOWS.bat  — Sistema de Cibersegurança (vigia todos os sistemas, a comunicação e as actualizações).
     ENTRAR-NO-SISTEMA-WINDOWS.bat        — o endereço certo do painel de cada sistema e, se preciso, uma palavra-passe nova
                                            para o administrador (quando ninguém consegue entrar).
@@ -122,7 +123,7 @@ async function main() {
   for (const f of ['instalar-gestao.ps1', 'diagnostico-gestao.ps1', 'entrar-no-sistema.ps1', 'religar-sem-ciberseguranca.ps1', 'diagnostico-ligacoes.ps1']) fs.copyFileSync(path.join(AQUI, 'windows', f), path.join(DESTINO, 'windows', f))
   // o diagnóstico do lado do Pessoal (copia-se para o Pessoal deste servidor ao correr DIAGNOSTICAR-LIGACOES)
   fs.copyFileSync(path.join(RAIZ, 'api-pessoal', 'scripts', 'diagnostico-ligacao.js'), path.join(DESTINO, 'windows', 'diagnostico-ligacao-pessoal.js'))
-  for (const f of ['INSTALAR-GESTAO-ESCOLAR-WINDOWS.bat', 'INSTALAR-GESTAO-DO-SITE-WINDOWS.bat', 'INSTALAR-BIBLIOTECA-WINDOWS.bat', 'INSTALAR-CIBERSEGURANCA-WINDOWS.bat', 'DIAGNOSTICAR-E-LIMPAR-GESTAO-ESCOLAR.bat', 'ACTUALIZAR-GESTAO-ESCOLAR-WINDOWS.bat', 'ENTRAR-NO-SISTEMA-WINDOWS.bat', 'RELIGAR-SISTEMAS-SEM-CIBERSEGURANCA-WINDOWS.bat', 'DIAGNOSTICAR-LIGACOES-WINDOWS.bat']) fs.copyFileSync(path.join(AQUI, f), path.join(DESTINO, f))
+  for (const f of ['INSTALAR-GESTAO-ESCOLAR-WINDOWS.bat', 'INSTALAR-GESTAO-DO-SITE-WINDOWS.bat', 'INSTALAR-BIBLIOTECA-WINDOWS.bat', 'INSTALAR-CIBERSEGURANCA-WINDOWS.bat', 'INSTALAR-SISTEMA-DO-COMANDANTE-WINDOWS.bat', 'DIAGNOSTICAR-E-LIMPAR-GESTAO-ESCOLAR.bat', 'ACTUALIZAR-GESTAO-ESCOLAR-WINDOWS.bat', 'ENTRAR-NO-SISTEMA-WINDOWS.bat', 'RELIGAR-SISTEMAS-SEM-CIBERSEGURANCA-WINDOWS.bat', 'DIAGNOSTICAR-LIGACOES-WINDOWS.bat']) fs.copyFileSync(path.join(AQUI, f), path.join(DESTINO, f))
   fs.copyFileSync(path.join(AQUI, 'LEIA-ME-GESTAO.txt'), path.join(DESTINO, 'LEIA-ME.txt'))
   fs.copyFileSync(path.join(AQUI, 'LEIA-PRIMEIRO-ORDEM.txt'), path.join(DESTINO, 'LEIA-PRIMEIRO-ORDEM.txt'))
   // a ligação ao servidor online (endereço e chaves partilhadas), se se deu

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { Conflito, ErroValidacao, NaoEncontrado } from '../../dominio/comum/erros.js'
 import { limparTexto } from '../../dominio/comum/texto.js'
-import { LINGUAS_REVISTA, TIPOS_PECA } from './revista.js'
+import { LINGUAS_REVISTA, TIPOS_PECA, textoDoResumo } from './revista.js'
 import { extrairDocx, extrairPdf } from './extrair.js'
 
 /*
@@ -37,7 +37,7 @@ export class ServicoNumerosRevista {
   async paginacao(ctx, id) {
     ctx.actor.exigir(...EQUIPA)
     const s = await this.#texto(id)
-    return { id: s.id, lingua: s.lingua, titulo: s.titulo, resumo: s.resumo, estado: s.estado, paginacao: s.paginacao ?? {}, imagens: (s.imagens ?? []).map((i) => i.nome), numero: s.noNumero?.numero ?? null, temFicheiro: s.ficheiros.length > 0 }
+    return { id: s.id, lingua: s.lingua, titulo: s.titulo, resumo: textoDoResumo(s.resumo), estado: s.estado, paginacao: s.paginacao ?? {}, imagens: (s.imagens ?? []).map((i) => i.nome), numero: s.noNumero?.numero ?? null, temFicheiro: s.ficheiros.length > 0 }
   }
 
   // tirar o texto do ficheiro mais recente (a versão final) para a língua do texto; as imagens antigas saem
@@ -57,7 +57,7 @@ export class ServicoNumerosRevista {
     }
     for (const i of s.imagens ?? []) { try { this.privados.apagar(this.privados.absoluto(i.caminho)) } catch { /* já não existe */ } }
     const imagens = r.imagens.map((i) => ({ nome: i.nome, tipo: i.tipo, caminho: this.privados.guardar(i.dados, i.tipo).caminho }))
-    const paginacao = { ...(s.paginacao ?? {}), [s.lingua]: { titulo: s.titulo, resumo: s.resumo, texto: longo(r.texto, 400_000) } }
+    const paginacao = { ...(s.paginacao ?? {}), [s.lingua]: { titulo: s.titulo, resumo: textoDoResumo(s.resumo), texto: longo(r.texto, 400_000) } }
     await this.prisma.revistaSubmissao.update({ where: { id }, data: { paginacao, imagens } })
     await this.auditoria.registar(ctx, { acao: 'extrair_texto_revista', colecao: 'revista', alvoId: id, alvoTitulo: `${s.codigo} — ${imagens.length} imagem(ns)` })
     return this.paginacao(ctx, id)
@@ -195,7 +195,7 @@ export class ServicoNumerosRevista {
       const p = s.paginacao?.[l]?.texto?.trim() ? s.paginacao[l] : s.paginacao?.[s.lingua]
       return {
         id: s.id, tipo: s.tipo, tipoNome: TIPOS_PECA[s.tipo] ?? s.tipo, lingua: p === s.paginacao?.[l] ? l : s.lingua, traduzido: Boolean(s.paginacao?.[l]?.texto?.trim()),
-        titulo: p?.titulo || s.titulo, resumo: p?.resumo ?? s.resumo, texto: p?.texto ?? '', palavras: s.palavras,
+        titulo: p?.titulo || s.titulo, resumo: p?.resumo ?? textoDoResumo(s.resumo), texto: p?.texto ?? '', palavras: s.palavras,
         autores: (s.autores ?? []).map((a) => ({ nome: a.nome, instituicao: a.instituicao })), seccao: s.seccao ? { nome: s.seccao.nome?.[l] || s.seccao.nome?.pt, cor: s.seccao.cor } : null,
         imagens: (s.imagens ?? []).map((i) => i.nome),
       }

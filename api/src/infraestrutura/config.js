@@ -69,7 +69,7 @@ const ESQUEMA = z.object({
   // escolar = Gestão Escolar (interno); site = Gestão do Site (interno); biblioteca = Biblioteca (interna);
   // online = o site público e o Portal (internet)
   // revista = o Sistema da Revista (no servidor do site, com a sua base de dados; não troca dados com os outros)
-  SISTEMA: z.enum(['completo', 'escolar', 'site', 'biblioteca', 'online', 'ciberseguranca', 'revista']).default('completo'),
+  SISTEMA: z.enum(['completo', 'escolar', 'site', 'biblioteca', 'online', 'ciberseguranca', 'revista', 'comandante']).default('completo'),
   // chave partilhada entre os sistemas (a mesma nos três) e, nos internos, o endereço do servidor online
   REPLICACAO_CHAVE: z.union([z.literal(''), z.string().min(32, 'REPLICACAO_CHAVE deve ter pelo menos 32 caracteres.')]).default(''),
   REPLICACAO_URL: z.union([z.literal(''), z.url()]).default(''),
@@ -139,7 +139,7 @@ export function criarConfig(env = process.env, extras = {}) {
     throw new Error('JWT_SECRET demasiado curto: use pelo menos 32 caracteres aleatórios.')
   }
 
-  if (!['completo', 'revista'].includes(e.SISTEMA) && !e.REPLICACAO_CHAVE) throw new Error(`O sistema ${e.SISTEMA} precisa de REPLICACAO_CHAVE (a mesma nos três sistemas).`)
+  if (!['completo', 'revista', 'comandante'].includes(e.SISTEMA) && !e.REPLICACAO_CHAVE) throw new Error(`O sistema ${e.SISTEMA} precisa de REPLICACAO_CHAVE (a mesma nos três sistemas).`)
   if (['escolar', 'site', 'biblioteca'].includes(e.SISTEMA) && !e.REPLICACAO_URL && producao) throw new Error(`O sistema ${e.SISTEMA} precisa de REPLICACAO_URL (o endereço do servidor online).`)
   if (producao && !e.DADOS_CHAVE) throw new Error('Defina DADOS_CHAVE (32 bytes aleatórios: openssl rand -hex 32) antes de arrancar em produção: encripta os dados pessoais.')
   if (!e.DATABASE_URL && producao) throw new Error('Defina DATABASE_URL (PostgreSQL) antes de arrancar a API em produção.')

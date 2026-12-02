@@ -8,12 +8,14 @@
     -Sistema biblioteca  Sistema de Biblioteca: catálogo, exemplares, empréstimos (os livros leem-se no portal).
     -Sistema ciberseguranca  Sistema de Cibersegurança: vigia todos os sistemas de minuto a minuto (se respondem, o
                       servidor, a segurança, a comunicação entre eles e as actualizações do site e do Portal).
+    -Sistema comandante  Sistema do Comandante: num só lugar, o que espera pela decisão do Comandante em cada sistema
+                      (Gestão Escolar, Gestão do Site, Biblioteca e a Revista online); só a conta do Comandante entra.
   Cada um tem a sua pasta, a sua base de dados e as suas portas (podem ficar no mesmo servidor) e troca os dados com o
   servidor online (o site público e o Portal dos estudantes e docentes) — REPLICACAO_URL e REPLICACAO_CHAVE.
   Se já estiver instalado, actualiza (os dados, as chaves e a configuração ficam).
   Em caso de falha escreve no pendrive registos\ERRO-INSTALACAO-<SISTEMA>-<data>.txt com a causa e o que fazer.
 #>
-param([ValidateSet('escolar', 'site', 'biblioteca', 'ciberseguranca')][string]$Sistema = 'escolar', [switch]$SoActualizar)
+param([ValidateSet('escolar', 'site', 'biblioteca', 'ciberseguranca', 'comandante')][string]$Sistema = 'escolar', [switch]$SoActualizar)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
@@ -23,6 +25,7 @@ $N = @{
   site = @{ titulo = 'Sistema de Gestão do Site'; pasta = 'C:\ESG-Gestao-Site'; svc = 'ESG-Site'; bd = 5435; api = 3003; dominio = 'gestao-site.esg.emfaa.gov.ao'; outro = 'escolar' }
   biblioteca = @{ titulo = 'Sistema de Biblioteca'; pasta = 'C:\ESG-Biblioteca'; svc = 'ESG-Biblioteca'; bd = 5436; api = 3004; dominio = 'biblioteca.esg.emfaa.gov.ao'; outro = 'escolar' }
   ciberseguranca = @{ titulo = 'Sistema de Cibersegurança'; pasta = 'C:\ESG-Ciberseguranca'; svc = 'ESG-Ciberseguranca'; bd = 5437; api = 3005; dominio = 'ciberseguranca.esg.emfaa.gov.ao'; outro = 'escolar' }
+  comandante = @{ titulo = 'Sistema do Comandante'; pasta = 'C:\ESG-Comandante'; svc = 'ESG-Comandante'; bd = 5438; api = 3006; dominio = 'comandante.esg.emfaa.gov.ao'; outro = 'escolar' }
 }[$Sistema]
 $Titulo = $N.titulo
 $Svc = $N.svc
@@ -269,12 +272,13 @@ if ($Endereco -notmatch '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-
 #>
 function LerEnv($f) { $h = @{}; if (Test-Path $f) { foreach ($l in Get-Content $f -Encoding UTF8) { if ($l -match '^([A-Z_]+)=(.*)$') { $h[$Matches[1]] = $Matches[2].Trim() } } }; $h }
 # os outros sistemas internos que já estejam neste servidor
-$Outros = @('C:\ESG-Gestao-Escolar\config\escolar.env', 'C:\ESG-Gestao-Site\config\site.env', 'C:\ESG-Biblioteca\config\biblioteca.env', 'C:\ESG-Ciberseguranca\config\ciberseguranca.env') | Where-Object { $_ -ne (Join-Path $N.pasta "config\$Sistema.env") }
+$Outros = @('C:\ESG-Gestao-Escolar\config\escolar.env', 'C:\ESG-Gestao-Site\config\site.env', 'C:\ESG-Biblioteca\config\biblioteca.env', 'C:\ESG-Ciberseguranca\config\ciberseguranca.env', 'C:\ESG-Comandante\config\comandante.env') | Where-Object { $_ -ne (Join-Path $N.pasta "config\$Sistema.env") }
 $Lig = @{}
 foreach ($fonte in @(($Outros | ForEach-Object { LerEnv $_ }) + @(LerEnv (Join-Path $Pen 'ligacao-online.txt')))) {
-  foreach ($k in 'REPLICACAO_URL', 'REPLICACAO_CHAVE', 'DADOS_CHAVE') { if (-not $Lig[$k] -and $fonte[$k]) { $Lig[$k] = $fonte[$k] } }
+  foreach ($k in 'REPLICACAO_URL', 'REPLICACAO_CHAVE', 'DADOS_CHAVE', 'INTEGRACAO_CHAVE') { if (-not $Lig[$k] -and $fonte[$k]) { $Lig[$k] = $fonte[$k] } }
 }
-if (-not $Atualizar -and -not $Lig.REPLICACAO_URL) {
+# o Sistema do Comandante não troca dados com o servidor online (pergunta aos sistemas pela ligação assinada)
+if (-not $Atualizar -and -not $Lig.REPLICACAO_URL -and $Sistema -ne 'comandante') {
   Write-Host ''
   Write-Host 'SERVIDOR ONLINE (o site público e o Portal dos estudantes e docentes)' -ForegroundColor Cyan
   $Lig.REPLICACAO_URL = "$(Read-Host '  Endereço (ex.: https://portal.esg.emfaa.gov.ao; Enter = indicar depois)')".Trim().TrimEnd('/')
@@ -288,9 +292,11 @@ if (-not $ip) { $ip = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction Silentl
 $SenhaEscolhida = $false
 if (-not $Atualizar) {
   Write-Host ''
-  Write-Host "CONTA DE ADMINISTRADOR DO PAINEL (entra com o e-mail e a palavra-passe$(if ($Sistema -ne 'escolar') { '; na 1.ª entrada liga a verificação em dois passos' }))" -ForegroundColor Cyan
-  $AdminNome = if ($env:ESG_ADMIN_NOME) { $env:ESG_ADMIN_NOME } else { Read-Host "  Nome [Administrador do $Titulo]" }
-  if (-not $AdminNome) { $AdminNome = "Administrador do $Titulo" }
+  if ($Sistema -eq 'comandante') { Write-Host 'CONTA DO COMANDANTE (só ela entra neste sistema; entra com o e-mail e a palavra-passe)' -ForegroundColor Cyan }
+  else { Write-Host "CONTA DE ADMINISTRADOR DO PAINEL (entra com o e-mail e a palavra-passe$(if ($Sistema -ne 'escolar') { '; na 1.ª entrada liga a verificação em dois passos' }))" -ForegroundColor Cyan }
+  $NomePadrao = if ($Sistema -eq 'comandante') { 'Comandante da Escola Superior de Guerra' } else { "Administrador do $Titulo" }
+  $AdminNome = if ($env:ESG_ADMIN_NOME) { $env:ESG_ADMIN_NOME } else { Read-Host "  Nome [$NomePadrao]" }
+  if (-not $AdminNome) { $AdminNome = $NomePadrao }
   $AdminNome = $AdminNome -replace '"', ''
   do {
     $AdminEmail = if ($env:ESG_ADMIN_EMAIL) { $env:ESG_ADMIN_EMAIL } else { Read-Host '  E-mail [admin@esgfaa.gov.ao]' }
@@ -432,6 +438,14 @@ if (-not $Atualizar) {
   # tiver uma, usa-se essa; senão cria-se e o Pessoal fica ligado abaixo)
   $ChaveIntegracao = $null
   if (Test-Path $PessoalEnv) { $ChaveIntegracao = (Select-String -Path $PessoalEnv -Pattern '^INTEGRACAO_CHAVE=(.{32,})$' -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 }
+  # a mesma dos outros sistemas internos (do servidor ou do pendrive): o Sistema do Comandante assina com ela
+  if (-not $ChaveIntegracao -and $Lig.INTEGRACAO_CHAVE) { $ChaveIntegracao = $Lig.INTEGRACAO_CHAVE }
+  if (-not $ChaveIntegracao -and $Sistema -eq 'comandante') {
+    Write-Host ''
+    Write-Host 'CHAVE DE INTEGRAÇÃO DOS SISTEMAS (INTEGRACAO_CHAVE, a mesma da Gestão Escolar: está em C:\ESG-Gestao-Escolar\config\escolar.env)' -ForegroundColor Cyan
+    $ChaveIntegracao = "$(Read-Host '  Cole a chave (Enter = criar uma nova e pô-la depois nos outros sistemas)')".Trim()
+    if ($ChaveIntegracao -and $ChaveIntegracao.Length -lt 32) { Falha 'A chave de integração tem pelo menos 32 caracteres.' }
+  }
   if (-not $ChaveIntegracao) { $ChaveIntegracao = Aleatorio 64 }
   $env_ = @(
     "# $Titulo da ESG — criado pelo instalador em $(Get-Date -Format 'yyyy-MM-dd HH:mm')",

@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import nodemailer from 'nodemailer'
 import { Conflito, ErroValidacao, NaoEncontrado, SemPermissao } from '../../dominio/comum/erros.js'
+import sanitizeHtml from 'sanitize-html'
 import { limparTexto } from '../../dominio/comum/texto.js'
 
 /*
@@ -52,6 +53,16 @@ const texto = (v, max, campo, rotulo, { min = 0 } = {}) => {
   const t = limparTexto(String(v ?? '')).slice(0, max)
   if (t.length < min) throw new ErroValidacao(min > 1 ? `${rotulo}: pelo menos ${min} caracteres.` : `${rotulo}: obrigatório.`, { campo })
   return t
+}
+// o resumo vem do editor do formulário (formatado, como no Word): fica só a formatação do texto; o tamanho conta no texto
+const RESUMO_HTML = { allowedTags: ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'sub', 'sup', 'ul', 'ol', 'li', 'blockquote'], allowedAttributes: { p: ['style'] }, allowedStyles: { p: { 'text-align': [/^(left|right|center|justify)$/] } } }
+export const textoDoResumo = (html) => sanitizeHtml(String(html ?? ''), { allowedTags: [], allowedAttributes: {} }).replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
+function resumoFormatado(v) {
+  const t = String(v ?? '')
+  if (!/<[a-z][\s\S]*>/i.test(t)) return limparTexto(t).slice(0, 4000)
+  const html = sanitizeHtml(t.slice(0, 40_000), RESUMO_HTML).trim()
+  if (textoDoResumo(html).length > 4000) throw new ErroValidacao('O resumo tem no máximo 4000 caracteres.', { campo: 'resumo' })
+  return textoDoResumo(html) ? html : ''
 }
 const emailValido = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(e ?? '').trim())
 const cor = (c) => (/^#[0-9a-f]{6}$/i.test(String(c ?? '')) ? String(c).toLowerCase() : null)
@@ -244,14 +255,14 @@ export class ServicoRevista {
       const c = await this.#config()
       const dados = {
         codigo: this.#codigo(), tipo, seccaoId,
-        titulo: texto(d.titulo, 300, 'titulo', 'Título', { min: 5 }), resumo: texto(d.resumo, 4000, 'resumo', 'Resumo'),
+        titulo: texto(d.titulo, 300, 'titulo', 'Título', { min: 5 }), resumo: resumoFormatado(d.resumo),
         palavras: texto(d.palavras, 300, 'palavras', 'Palavras-chave'), lingua: c.linguas.includes(d.lingua) ? d.lingua : 'pt',
         autores, instituicao: texto(d.instituicao || autores[0].instituicao, 200, 'instituicao', 'Instituição'),
         contactoNome: texto(d.contactoNome || autores[0].nome, 150, 'contactoNome', 'Nome'), contactoEmail,
         origem: pelaSecretaria ? (d.origem === 'painel' ? 'painel' : 'email') : 'sistema',
         notas: pelaSecretaria ? texto(d.notas, 2000, 'notas', 'Notas') : '',
       }
-      if (tipo === 'artigo' && dados.resumo.length < 50) throw new ErroValidacao('O resumo do artigo deve ter pelo menos 50 caracteres.', { campo: 'resumo' })
+      if (tipo === 'artigo' && textoDoResumo(dados.resumo).length < 50) throw new ErroValidacao('O resumo do artigo deve ter pelo menos 50 caracteres.', { campo: 'resumo' })
       const s = await this.prisma.revistaSubmissao.create({
         data: { ...dados, ficheiros: { create: { versao: 1, nome: ficheiro.nome, caminho: this.privados.relativo(ficheiro.caminho), tipo: ficheiro.tipo, tamanho: ficheiro.tamanho ?? 0, enviadoPor: pelaSecretaria ? 'secretaria' : 'autor' } } },
       })

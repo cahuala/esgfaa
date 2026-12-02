@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api, obterFicheiro } from '../../api'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Painel } from '../../componentes/Ui'
 import { t as tx } from '../../../i18n/linguas'
-import { LINGUAS, PARECERES } from './comum'
+import { LINGUAS, PARECERES, resumoHtml } from './comum'
 
 const data = (v) => (v ? new Date(v).toLocaleDateString('pt-PT') : '')
 
@@ -54,7 +54,7 @@ export function Avaliar() {
         <div className="col-xl-6">
           <Painel titulo={tx('O texto')}>
             <dl className="row small mb-2">
-              <dt className="col-sm-3">{tx('Resumo')}</dt><dd className="col-sm-9">{a.texto.resumo || '—'}</dd>
+              <dt className="col-sm-3">{tx('Resumo')}</dt><dd className="col-sm-9 rv-resumo">{resumoHtml(a.texto.resumo) ? <div dangerouslySetInnerHTML={resumoHtml(a.texto.resumo)} /> : a.texto.resumo || '—'}</dd>
               <dt className="col-sm-3">{tx('Palavras-chave')}</dt><dd className="col-sm-9">{a.texto.palavras || '—'}</dd>
               <dt className="col-sm-3">{tx('Língua')}</dt><dd className="col-sm-9">{LINGUAS[a.texto.lingua] ?? a.texto.lingua}</dd>
               <dt className="col-sm-3">{tx('Prazo')}</dt><dd className="col-sm-9">{data(a.prazo)}</dd>

@@ -40,6 +40,7 @@ PORTAS E PASTAS (podem ficar os dois no mesmo servidor, e também o Pessoal)
   - Gestão Escolar: C:\ESG-Gestao-Escolar, API 3001 e base de dados 5434 (só nesta máquina); serviços ESG-Escolar*.
   - Gestão do Site: C:\ESG-Gestao-Site, API 3003 e base de dados 5435 (só nesta máquina); serviços ESG-Site*.
   - Biblioteca: C:\ESG-Biblioteca, API 3004 e base de dados 5436 (só nesta máquina); serviços ESG-Biblioteca*.
+  - Sistema do Comandante: C:\ESG-Comandante, API 3006 e base de dados 5438 (só nesta máquina); serviços ESG-Comandante*.
   - HTTPS na 443 (se estiver ocupada, na 8443, 9443 ou 10443). Nenhum serviço do servidor é desligado.
 
 O PESSOAL

@@ -106,6 +106,8 @@ services:
       ADMIN_EMAIL: ${REVISTA_ADMIN_EMAIL:-admin@revista.esg.ao}
       ADMIN_PASSWORD: ${REVISTA_ADMIN_SENHA:?defina REVISTA_ADMIN_SENHA}
       DADOS_FORA_DE_ANGOLA: "nao"
+      # a caixa do Comandante (o Sistema do Comandante pergunta e decide com a chave partilhada)
+      INTEGRACAO_CHAVE: ${INTEGRACAO_CHAVE:?defina INTEGRACAO_CHAVE}
     volumes:
       - dados-revista:/app/api/dados
 

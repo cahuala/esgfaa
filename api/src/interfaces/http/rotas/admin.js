@@ -15,6 +15,7 @@ import { rotasBiblioteca } from './biblioteca.js'
 import { rotasRevistaPainel } from './revista.js'
 import { rotasIntegridade } from './integridade.js'
 import { rotasTraducoes } from './traducoes.js'
+import { criarPorAprovar } from './porAprovar.js'
 import { sessaoEmCookie } from '../middlewares/sessaoCookie.js'
 import { provaRobo } from '../middlewares/provaRobo.js'
 import { otimizarImagem } from '../../../infraestrutura/ficheiros/imagens.js'
@@ -108,17 +109,20 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   const avisosGerais = servicos.administracaoEscolar.avisos
   const inqueritos = servicos.qualidade.inqueritos
   const aprovacoesEnsino = servicos.administracaoEscolar.aprovacoes
+  const porAprovar = criarPorAprovar(servicos)
+  // o Sistema do Comandante: as ligações aos sistemas, o que espera por ele em todos e as decisões
+  if (['comandante', 'completo'].includes(config.sistema ?? 'completo')) {
+    const cmd = servicos.comandante
+    r.get('/comandante/ligacoes', async (req, res) => res.json(await cmd.ligacoes(ctx(req))))
+    r.put('/comandante/ligacoes', validar({ body: z.object({ sistemas: z.array(z.object({ sistema: z.string().max(20), api: z.string().max(300).default(''), painel: z.string().max(300).default('') })).max(10) }) }), async (req, res) => res.json(await cmd.guardarLigacoes(ctx(req), req.dados.body.sistemas)))
+    r.get('/comandante/pendentes', async (req, res) => res.json(await cmd.pendentes(ctx(req))))
+    r.post('/comandante/decidir', validar({ body: z.object({ sistema: z.string().max(20), colecao: z.string().max(40), id: z.string().max(200), decisao: z.string().max(30), motivo: z.string().max(2000).optional() }) }), async (req, res) => res.json(await cmd.decidir(ctx(req), req.dados.body)))
+  }
   r.get('/publicacoes', async (req, res) => {
     const c = ctx(req)
-    // o Director de Ensino (academico.conselho) vê aqui as notas por publicar
-    if (!c.actor.pode('utilizadores.aprovar') && !c.actor.pode('academico.homologar') && !c.actor.pode('academico.conselho')) c.actor.exigir('publicacoes.aprovar')
-    const site = c.actor.pode('publicacoes.aprovar') ? [...(await servicos.conteudos.paraAprovar(c)), ...(await servicos.paginas.paraAprovar(c))] : []
-    const contas = c.actor.pode('utilizadores.aprovar') ? (await servicos.utilizadores.listar(c)).filter((u) => u.aprovacao).map((u) => ({
-      colecao: 'utilizadores', id: String(u.id), titulo: u.nome, tipo: u.aprovacao.tipo === 'criar' ? 'conta' : 'papel', pedidoPor: u.aprovacao.pedidoPor, pedidoEm: u.aprovacao.pedidoEm,
-      email: u.email, papel: u.aprovacao.papel, de: u.aprovacao.de ?? null,
-    })) : []
-    const lista = [...site, ...(await servicos.biblioteca.catalogo.paraAprovar(c)), ...(await servicos.biblioteca.agendamentos.paraAprovar(c)), ...(await avisosGerais.paraAprovar(c)), ...(await inqueritos.paraAprovar(c)), ...(await servicos.interacoes.paraAprovar(c)), ...contas, ...(await aprovacoesEnsino.paraAprovar(c))]
-    enviar(req, res, lista.sort((a, b) => String(a.pedidoEm).localeCompare(String(b.pedidoEm))))
+    // o Director de Ensino (academico.conselho / academico.distribuir) vê aqui o que é dele
+    if (!c.actor.pode('utilizadores.aprovar') && !c.actor.pode('academico.homologar') && !c.actor.pode('academico.conselho') && !c.actor.pode('academico.distribuir')) c.actor.exigir('publicacoes.aprovar')
+    enviar(req, res, await porAprovar.listar(c))
   })
   r.get('/publicacoes/contagem', async (req, res) => {
     const c = ctx(req)
@@ -130,26 +134,7 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   })
   r.post('/publicacoes/:colecao/:id/decisao', validar({ params: z.object({ colecao: z.string().max(40), id: z.string().max(200) }), body: E.decisaoPublicacao }), async (req, res) => {
     const { colecao, id } = req.dados.params
-    const c = ctx(req)
-    // só a distribuição dos docentes distingue «refazer» de «rejeitar»; nas outras é recusar
-    const corpo = colecao === 'distribuicao_docente' || req.dados.body.decisao === 'aprovar' ? req.dados.body : { ...req.dados.body, decisao: 'recusar' }
-    // o Director de Ensino: aprovar (vai ao Comandante) ou devolver à Repartição
-    const decidir = {
-      paginas: () => servicos.paginas.decidir(c, id, corpo),
-      biblioteca_obras: () => servicos.biblioteca.catalogo.decidir(c, id, corpo),
-      visitas_biblioteca: () => servicos.biblioteca.agendamentos.decidirComandante(c, id, corpo),
-      avisos_gerais: () => avisosGerais.decidir(c, id, corpo),
-      inqueritos: () => inqueritos.decidir(c, id, corpo),
-      utilizadores: () => servicos.utilizadores.decidir(c, id, corpo),
-      comentarios: () => servicos.interacoes.decidir(c, id, corpo),
-      distribuicao_docente: () => aprovacoesEnsino.decidirDistribuicao(c, id, corpo),
-      distribuicao_director: () => aprovacoesEnsino.decidirDirector(c, id, { decisao: corpo.decisao === 'aprovar' ? 'aprovar' : 'devolver', motivo: corpo.motivo }),
-      publicacao_notas: () => aprovacoesEnsino.decidirNotas(c, id, corpo),
-      director_curso: () => aprovacoesEnsino.decidirDirectorCurso(c, id, corpo),
-      certificados_curso: () => servicos.administracaoEscolar.conclusao.decidirCertificados(c, id, corpo),
-      ano_letivo: () => servicos.administracaoEscolar.anosLetivos.decidir(c, id, corpo),
-    }[colecao] ?? (() => servicos.conteudos.decidirPublicacao(c, colecao, id, corpo))
-    enviar(req, res, await decidir())
+    enviar(req, res, await porAprovar.decidir(ctx(req), colecao, id, req.dados.body))
   })
 
   r.get('/estatisticas', validar({ query: E.dias }), async (req, res) => {

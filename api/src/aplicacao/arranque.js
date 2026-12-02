@@ -33,7 +33,8 @@ export async function prepararSistema({ servicos, repositorios, cifra, config })
   const motivo = motivoSenhaFraca(senha, { email, nome })
   if (motivo && config.producao) throw new Error(`ADMIN_PASSWORD fraca: ${motivo}`)
 
-  const admin = Utilizador.novo({ nome, email, papel: ADMINISTRADOR, senhaCifrada: await cifra.cifrar(senha), deveMudarSenha: gerada || Boolean(motivo) })
+  // no Sistema do Comandante, a conta inicial é a do Comandante (só ela entra)
+  const admin = Utilizador.novo({ nome, email, papel: config.sistema === 'comandante' ? 'comandante' : ADMINISTRADOR, senhaCifrada: await cifra.cifrar(senha), deveMudarSenha: gerada || Boolean(motivo) })
   await repositorios.utilizadores.criar(admin)
   return { administradorCriado: { email: admin.email, senha: gerada ? senha : null, gerada } }
 }

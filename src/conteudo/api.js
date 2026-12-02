@@ -6,7 +6,9 @@ const BASE = (URL_BUILD === 'mesma-origem' ? (typeof window === 'undefined' ? ''
 // o Sistema da Revista no servidor do site: o painel abre em /sistema-revista/ e a API dele está em /sistema-revista/api
 // (o /Revista do site é a página de leitura das revistas)
 const NA_REVISTA = typeof window !== 'undefined' && /^\/sistema-revista(\/|$)/.test(window.location.pathname)
-export const API_URL = NA_REVISTA && BASE ? `${window.location.origin}/sistema-revista` : BASE
+// o Sistema do Comandante, do mesmo modo, em /sistema-comandante/
+const NO_COMANDANTE = typeof window !== 'undefined' && /^\/sistema-comandante(\/|$)/.test(window.location.pathname)
+export const API_URL = NA_REVISTA && BASE ? `${window.location.origin}/sistema-revista` : NO_COMANDANTE && BASE ? `${window.location.origin}/sistema-comandante` : BASE
 
 export async function pedido(caminho, opcoes = {}) {
   if (!API_URL) throw new Error('API não configurada')

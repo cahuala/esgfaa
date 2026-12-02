@@ -227,6 +227,8 @@ const DA_REVISTA = new Set(['revista'])
 export function permissoesDoSistema(permissoes, sistema = 'completo') {
   // o Sistema da Revista: só a revista e a administração do sistema (contas, papéis, actividades, segurança)
   if (sistema === 'revista') return [...permissoes].filter((p) => ['revista', 'utilizadores', 'papeis', 'atividades', 'seguranca'].includes(p.split('.')[0]))
+  // o Sistema do Comandante: só a administração do próprio sistema (o resto decide-se em cada sistema, pela ligação)
+  if (sistema === 'comandante') return [...permissoes].filter((p) => ['utilizadores', 'papeis', 'atividades', 'seguranca'].includes(p.split('.')[0]))
   if (sistema === 'ciberseguranca') return [...permissoes].filter((p) => ['seguranca', 'utilizadores', 'papeis', 'atividades'].includes(p.split('.')[0]))
   if (!['site', 'escolar', 'biblioteca'].includes(sistema)) return [...permissoes]
   const fora = new Set([...(sistema === 'site' ? [] : DO_SITE), ...(sistema === 'escolar' ? [] : DO_ESCOLAR), ...(sistema === 'biblioteca' ? [] : DA_BIBLIOTECA), ...DA_REVISTA])

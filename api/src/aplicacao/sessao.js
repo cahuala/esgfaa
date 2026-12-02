@@ -50,6 +50,11 @@ export class ServicoSessao {
       throw new NaoAutenticado(CREDENCIAIS_ERRADAS)
     }
 
+    // o Sistema do Comandante: só a conta do Comandante entra
+    if (this.sistema === 'comandante' && u.papel !== 'comandante') {
+      await this.auditoria.registar(ctx, { acao: 'falha_entrada', detalhes: 'não é o Comandante (Sistema do Comandante)', utilizador: u })
+      throw new SemPermissao('Só a conta do Comandante entra no Sistema do Comandante.')
+    }
     if (!u.ativo) {
       await this.auditoria.registar(ctx, { acao: 'falha_entrada', detalhes: 'conta desactivada', utilizador: u })
       throw new SemPermissao(u.aprovacao ? 'A conta ainda espera a aprovação do Comandante.' : 'Esta conta está desactivada. Contacte um administrador.')
@@ -86,6 +91,7 @@ export class ServicoSessao {
     const u = await this.utilizadores.porId(sessao.utilizadorId)
     if (!u || !u.ativo) throw new NaoAutenticado('Conta inexistente ou desactivada.')
     if (u.versaoToken !== sessao.versao) throw new NaoAutenticado('A sessão foi terminada. Entre novamente.')
+    if (this.sistema === 'comandante' && u.papel !== 'comandante') throw new NaoAutenticado('Só a conta do Comandante entra no Sistema do Comandante.')
     // as permissões leem-se sempre da base: mudar um papel (ou as da conta) tem efeito imediato;
     // as escolhidas pelo Comandante para esta conta mandam sobre as do papel
     const papel = await this.papeis.porId(u.papel)
