@@ -6,6 +6,11 @@ import { dataHora, dataCurta } from '../../src/admin/formatar'
 describe('texto', () => {
   it('iniciais ignoram a patente abreviada', () => {
     expect(iniciais('Gen. Carlos Vieira')).toBe('CV')
+    // sem nome (ou só a patente) fica vazio, sem rebentar a página Institucional
+    expect(iniciais('')).toBe('')
+    expect(iniciais(undefined)).toBe('')
+    expect(iniciais('Gen.')).toBe('')
+    expect(iniciais('Ana')).toBe('A')
   })
 
   it('tempo de leitura conta texto simples e HTML', () => {

@@ -1,7 +1,9 @@
 // "Gen. Carlos Vieira" -> "CV" (ignora a patente abreviada)
+// (sem nome, ou só com a patente, fica vazio em vez de rebentar a página)
 export function iniciais(nome) {
-  const partes = nome.split(' ').filter((p) => !p.endsWith('.'))
-  return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase()
+  const partes = String(nome ?? '').split(/\s+/).filter((p) => p && !p.endsWith('.'))
+  if (!partes.length) return ''
+  return ((partes[0][0] ?? '') + (partes.length > 1 ? partes[partes.length - 1][0] : '')).toUpperCase()
 }
 
 // minutos de leitura a partir dos blocos de conteúdo (~200 palavras por minuto)
