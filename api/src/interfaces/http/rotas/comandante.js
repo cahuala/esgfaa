@@ -74,5 +74,40 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
       res.json(await porAprovar.decidir(c, colecao, id, { decisao, motivo }))
     } catch (e) { next(e) }
   })
+  // ---------- o resto do que o Comandante faz em cada sistema ----------
+  // entrar no painel deste sistema como Comandante (código de uso único)
+  r.post('/entrar', ...receber(z.object({}).passthrough()), async (req, res, next) => {
+    try { res.json({ codigo: await servicos.sessao.codigoComandante(), painel: config.urlPainel || '' }) } catch (e) { next(e) }
+  })
+  // os utilizadores do painel deste sistema e os papéis
+  r.post('/utilizadores', ...receber(z.object({}).passthrough()), async (req, res, next) => {
+    try {
+      const c = await comandante()
+      const [lista, { papeis }] = await Promise.all([servicos.utilizadores.listar(c), servicos.papeis.listar(c)])
+      const nomes = new Map(papeis.map((p) => [p.id, p.nome]))
+      res.json({
+        papeis: papeis.map((p) => ({ id: p.id, nome: p.nome })),
+        utilizadores: lista.map((u) => ({ id: u.id, nome: u.nome, email: u.email, papel: u.papel, nomePapel: nomes.get(u.papel) ?? u.papel, ativo: u.ativo, bloqueadoAte: u.bloqueadoAte ?? null, ultimoAcesso: u.ultimoAcesso ?? null, aprovacao: Boolean(u.aprovacao), atividades: u.atividades ?? 0 })),
+      })
+    } catch (e) { next(e) }
+  })
+  // bloquear (desactivar e terminar as sessões), desbloquear (activar) ou mudar o papel
+  r.post('/utilizadores/accao', ...receber(z.object({ id: z.number().int().positive(), accao: z.enum(['bloquear', 'desbloquear', 'papel']), papel: z.string().max(60).optional() })), async (req, res, next) => {
+    try {
+      const c = await comandante()
+      const { id, accao, papel } = req.dados
+      if (c.actor.id === id) return res.status(400).json({ erro: 'A conta do Comandante não se bloqueia daqui.', codigo: 'validacao' })
+      const dados = accao === 'papel' ? { papel } : { ativo: accao === 'desbloquear' }
+      res.json(await servicos.utilizadores.editar(c, id, dados))
+    } catch (e) { next(e) }
+  })
+  // o que se fez neste sistema (as últimas entradas da actividade)
+  r.post('/actividade', ...receber(z.object({ limite: z.number().int().min(1).max(200).optional() }).passthrough()), async (req, res, next) => {
+    try {
+      const c = await comandante()
+      const l = await servicos.auditoria.listar(c, { pagina: 1, porPagina: req.dados.limite ?? 80 })
+      res.json({ total: l.total, actividade: l.linhas.map((x) => ({ em: x.data, quem: x.utilizador_nome ?? '', acao: x.acao, alvo: x.alvo_titulo ?? '', colecao: x.colecao ?? '', ip: x.ip ?? '' })) })
+    } catch (e) { next(e) }
+  })
   return r
 }

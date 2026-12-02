@@ -53,12 +53,12 @@ export default function TabelaSalarialCivis() {
   const semValor = dados.filter((l) => !l.definida).length
   return (
     <>
-      <Cabecalho titulo={<><i className="fa fa-table me-2 pes-ouro" />Tabela Salarial dos Civis por Categoria</>} subtitulo={`${dados.length} categorias${semValor ? ` · ${semValor} ainda com o valor da carreira` : ''}`} migalhas={[['Carreiras'], ['Tabela salarial (civis)']]}>
+      <Cabecalho titulo={<><i className="fa fa-table me-2 pes-ouro" />Tabela Salarial dos Civis por Categoria</>} subtitulo={`${dados.length} categorias${semValor ? ` · ${semValor} ainda com o valor do nível (DPQ)` : ''}`} migalhas={[['Carreiras'], ['Tabela salarial (civis)']]}>
         {alterar && <button type="button" className="btn btn-theme" onClick={() => setCarregar(true)}><i className="fa fa-file-excel me-1" />Carregar da folha salarial</button>}
         <button type="button" className="btn btn-white" onClick={() => exportarExcel('Tabela Salarial dos Civis por Categoria', colunas, linhas)}><i className="fa fa-file-excel me-1 text-success" />Excel</button>
         <button type="button" className="btn btn-white" onClick={() => exportarPdf('Tabela Salarial dos Civis por Categoria', colunas, linhas)}><i className="fa fa-file-pdf me-1 text-danger" />PDF</button>
       </Cabecalho>
-      <div className="pes-info mb-3">O salário do funcionário civil é o da sua <b>categoria</b> (como nas folhas salariais), não o do cargo. Sem vencimento próprio na ficha, as declarações levam o líquido da categoria. As categorias sem valor ainda usam o da carreira.</div>
+      <div className="pes-info mb-3">O salário do funcionário civil é o da sua <b>categoria</b> (como nas folhas salariais), não o do cargo. Sem vencimento próprio na ficha, as declarações levam o líquido da categoria. Como no DPQ: a Segurança Social é 3 % do vencimento base e o IRT vai por escalões (taxa menos a parcela a deduzir); a categoria sem valor próprio fica com o do seu nível (os seis níveis do DPQ).</div>
       <input type="search" className="form-control mb-3" style={{ maxWidth: 420 }} placeholder="Procurar a categoria ou a carreira…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Procurar" />
       <div className="table-responsive card">
         <table className="table table-sm align-middle mb-0">
@@ -68,7 +68,7 @@ export default function TabelaSalarialCivis() {
               <tr key={`g-${g}`} className="table-light"><td colSpan={alterar ? 10 : 9} className="fw-bold">{g}</td></tr>,
               ...linhas.filter((l) => l.carreiraNome === g).map((l) => (
                 <tr key={l.chave}>
-                  <td>{l.nome}{!l.definida && <span className="badge bg-light text-muted border ms-1" title="Ainda sem valor próprio: vale o da carreira">da carreira</span>}</td>
+                  <td>{l.nome}{!l.definida && <span className="badge bg-light text-muted border ms-1" title="Ainda sem valor próprio: vale o do nível (DPQ)">do nível (DPQ)</span>}</td>
                   <td className="text-center">{l.pessoas || ''}</td>
                   {alterar ? ['vencimentoBase', 'subsidioAlimentacao', 'subsidioTransporte'].map((k) => <td key={k} className="text-end" style={{ width: 130 }}><input className="form-control form-control-sm text-end" value={valor(l, k)} onChange={(e) => mudar(l, k, e.target.value)} aria-label={`${k} de ${l.nome}`} /></td>)
                     : <><td className="text-end">{KZ(l.vencimentoBase)}</td><td className="text-end">{KZ(l.subsidioAlimentacao)}</td><td className="text-end">{KZ(l.subsidioTransporte)}</td></>}

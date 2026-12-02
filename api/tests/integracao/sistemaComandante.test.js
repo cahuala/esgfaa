@@ -58,4 +58,22 @@ describe('Sistema do Comandante: o que espera por ele em todos os sistemas, num 
     const depois = (await comandante.get('/api/admin/comandante/pendentes').expect(200)).body
     assert.ok(!depois.sistemas[0].itens.some((x) => x.colecao === 'distribuicao_docente'))
   })
+
+  it('em cada sistema: os utilizadores (bloquear e desbloquear), a actividade e entrar já como Comandante', async () => {
+    const vitima = await amb.criarUtilizador('ensino')
+    const u = (await comandante.get('/api/admin/comandante/escolar/utilizadores').expect(200)).body
+    assert.ok(u.papeis.some((p) => p.id === 'comandante'))
+    assert.ok(u.utilizadores.some((x) => x.id === vitima.id))
+    await comandante.post('/api/admin/comandante/escolar/utilizadores').send({ id: vitima.id, accao: 'bloquear' }).expect(200)
+    assert.equal((await amb.com(vitima.token).get('/api/admin/eu')).status, 401)
+    await comandante.post('/api/admin/comandante/escolar/utilizadores').send({ id: vitima.id, accao: 'desbloquear' }).expect(200)
+    const act = (await comandante.get('/api/admin/comandante/escolar/actividade').expect(200)).body
+    assert.ok(act.actividade.length > 0)
+    const { url } = (await comandante.post('/api/admin/comandante/escolar/entrar').expect(200)).body
+    const codigo = decodeURIComponent(/codigo-comandante=([^&]+)/.exec(url)[1])
+    const e = (await amb.http().post('/api/admin/entrar-comandante').send({ codigo }).expect(200)).body
+    assert.equal((await amb.com(e.token).get('/api/admin/eu').expect(200)).body.papel, 'comandante')
+    // o código só serve uma vez
+    assert.equal((await amb.http().post('/api/admin/entrar-comandante').send({ codigo })).status, 401)
+  })
 })

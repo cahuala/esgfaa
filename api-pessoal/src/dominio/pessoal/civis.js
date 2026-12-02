@@ -39,8 +39,9 @@ export function remuneracaoDaCategoria(chave, bases = {}) {
   if (!c || !vencimentoBase) return null
   const bruto = vencimentoBase + c.subsidioAlimentacao + c.subsidioTransporte
   const segSocial = Math.round(vencimentoBase * c.percSegSocial) / 100
-  const irt = Math.round(vencimentoBase * c.percIrt) / 100
-  return { vencimentoBase, subsidioAlimentacao: c.subsidioAlimentacao, subsidioTransporte: c.subsidioTransporte, bruto, segSocial, irt, liquido: bruto - segSocial - irt, percSegSocial: c.percSegSocial, percIrt: c.percIrt }
+  // o IRT por escalões, como no DPQ
+  const irt = irtCivil(vencimentoBase)
+  return { vencimentoBase, subsidioAlimentacao: c.subsidioAlimentacao, subsidioTransporte: c.subsidioTransporte, bruto, segSocial, irt, liquido: Math.round((bruto - segSocial - irt) * 100) / 100, percSegSocial: c.percSegSocial, percIrt: Math.round((irt / vencimentoBase) * 10000) / 100 }
 }
 
 /*
@@ -49,20 +50,41 @@ export function remuneracaoDaCategoria(chave, bases = {}) {
   classes: { [nome da categoria]: { base, subsidioAlimentacao?, subsidioTransporte? } } (a tabela dos civis);
   sem valor para a categoria, vale o da carreira.
 */
+/*
+  Como no DPQ (faa_categorias_civis e faa_tabela_irt_civil, 2025): os seis níveis do pessoal civil com o vencimento
+  base e os subsídios de referência, e o IRT por escalões (taxa sobre o vencimento base menos a parcela a deduzir);
+  a Segurança Social é 3 %. Uma categoria sem valor próprio fica com o do seu nível.
+*/
+export const NIVEIS_DPQ = {
+  1: { nome: 'Técnico Superior', base: 450000, alimentacao: 18000, transporte: 12000 },
+  2: { nome: 'Técnico Médio', base: 320000, alimentacao: 15000, transporte: 10000 },
+  3: { nome: 'Administrativo', base: 250000, alimentacao: 12000, transporte: 8000 },
+  4: { nome: 'Auxiliar de Escritório', base: 190000, alimentacao: 10000, transporte: 7000 },
+  5: { nome: 'Auxiliar de Serviços Gerais', base: 150000, alimentacao: 9000, transporte: 6000 },
+  6: { nome: 'Trabalhador Domiciliar', base: 130000, alimentacao: 8000, transporte: 5000 },
+}
+export const IRT_CIVIL = [
+  [0, 70000, 0, 0], [70001, 100000, 10, 7000.10], [100001, 150000, 13, 10000.13], [150001, 200000, 16, 14500.16],
+  [200001, 250000, 18, 18500.18], [250001, 500000, 19, 21000.19], [500001, 1000000, 20, 26000.20], [1000001, null, 25, 76000.25],
+]
+export function irtCivil(base) {
+  const e = IRT_CIVIL.find(([inf, sup]) => base >= inf && (sup === null || base <= sup)) ?? IRT_CIVIL.at(-1)
+  return Math.max(0, Math.round((base * e[2] / 100 - e[3]) * 100) / 100)
+}
 export const chaveClasse = (nome) => String(nome ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 export function remuneracaoDaClasse(classe, carreira, classes = {}, basesCarreira = {}) {
   const c = CARREIRAS_CIVIS[carreira] ?? Object.values(CARREIRAS_CIVIS).find((x) => x.categorias.some((k) => chaveClasse(k) === chaveClasse(classe)))
   const v = classes[chaveClasse(classe)]
-  const vencimentoBase = Number(v?.base ?? basesCarreira[carreira] ?? c?.vencimentoBase)
+  const n = NIVEIS_DPQ[c?.nivel] ?? null
+  const vencimentoBase = Number(v?.base ?? basesCarreira[carreira] ?? c?.vencimentoBase ?? n?.base)
   if (!vencimentoBase) return null
-  const subsidioAlimentacao = Number(v?.subsidioAlimentacao ?? c?.subsidioAlimentacao ?? 0)
-  const subsidioTransporte = Number(v?.subsidioTransporte ?? c?.subsidioTransporte ?? 0)
+  const subsidioAlimentacao = Number(v?.subsidioAlimentacao ?? (c?.subsidioAlimentacao || n?.alimentacao) ?? 0)
+  const subsidioTransporte = Number(v?.subsidioTransporte ?? (c?.subsidioTransporte || n?.transporte) ?? 0)
   const percSegSocial = c?.percSegSocial ?? 3
-  const percIrt = c?.percIrt ?? 7
   const bruto = vencimentoBase + subsidioAlimentacao + subsidioTransporte
   const segSocial = Math.round(vencimentoBase * percSegSocial) / 100
-  const irt = Math.round(vencimentoBase * percIrt) / 100
-  return { vencimentoBase, subsidioAlimentacao, subsidioTransporte, bruto, segSocial, irt, liquido: bruto - segSocial - irt, percSegSocial, percIrt, daCategoria: Boolean(v?.base) }
+  const irt = irtCivil(vencimentoBase)
+  return { vencimentoBase, subsidioAlimentacao, subsidioTransporte, bruto, segSocial, irt, liquido: Math.round((bruto - segSocial - irt) * 100) / 100, percSegSocial, percIrt: Math.round((irt / vencimentoBase) * 10000) / 100, daCategoria: Boolean(v?.base) }
 }
 
 export const VINCULOS_CIVIS = { nomeacao_definitiva: 'Nomeação definitiva', nomeacao_provisoria: 'Nomeação provisória', contrato: 'Contrato' }

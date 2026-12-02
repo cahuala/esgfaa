@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import { NaoAutenticado, SemPermissao, ContaBloqueada, ErroValidacao, CodigoEmFalta } from '../dominio/comum/erros.js'
 import { Actor } from '../dominio/identidade/actor.js'
 import { limparPermissoes, permissoesDoSistema } from '../dominio/identidade/permissoes.js'
@@ -81,6 +82,32 @@ export class ServicoSessao {
     }
     await this.auditoria.registar(ctx, { acao: 'entrar', utilizador: u })
     return { token: this.tokens.emitir(u), utilizador: { ...u.publico(), ultimoAcesso: agora.toISOString() } }
+  }
+
+  /*
+    A entrada do Comandante a partir do Sistema do Comandante (um clique, sem voltar a escrever a palavra-passe): o
+    Sistema do Comandante pede, pela ligação assinada, um código de uso único (válido 1 minuto) para a conta do
+    Comandante deste sistema e abre o painel com ele; o painel troca o código pela sessão.
+  */
+  #codigos = new Map()
+  async codigoComandante() {
+    const u = (await this.utilizadores.listar()).find((x) => x.papel === 'comandante' && x.ativo)
+    if (!u) throw new ErroValidacao('Este sistema ainda não tem a conta do Comandante.')
+    const agora = this.relogio.agora().getTime()
+    for (const [k, v] of this.#codigos) if (v.ate < agora) this.#codigos.delete(k)
+    const codigo = crypto.randomBytes(24).toString('base64url')
+    this.#codigos.set(codigo, { id: u.id, ate: agora + 60_000 })
+    return codigo
+  }
+
+  async entrarComCodigo(ctx, codigo) {
+    const x = this.#codigos.get(String(codigo ?? ''))
+    this.#codigos.delete(String(codigo ?? ''))
+    if (!x || x.ate < this.relogio.agora().getTime()) throw new NaoAutenticado('O pedido de entrada expirou. Volte a carregar em «Entrar no sistema» no Sistema do Comandante.')
+    const u = await this.utilizadores.porId(x.id)
+    if (!u || !u.ativo || u.papel !== 'comandante') throw new NaoAutenticado('Conta inexistente ou desactivada.')
+    await this.auditoria.registar(ctx, { acao: 'entrar', detalhes: 'pelo Sistema do Comandante', utilizador: u })
+    return { token: this.tokens.emitir(u), utilizador: u.publico() }
   }
 
   // valida o token e devolve quem está a fazer o pedido

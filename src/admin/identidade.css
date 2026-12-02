@@ -20,7 +20,25 @@ body {
 
 .app-content {
   background: #f2efeb;
+  /* o fundo vai até ao fim do ecrã, mesmo nas páginas curtas */
+  min-height: calc(100vh - 60px);
 }
+
+/* os botões «primary» (editar, gravar…) com as cores da Escola, não o azul do tema */
+.btn-primary {
+  --bs-btn-bg: var(--esg-vermelho-escuro); --bs-btn-border-color: var(--esg-vermelho-escuro); --bs-btn-color: #fff;
+  --bs-btn-hover-bg: #8f210c; --bs-btn-hover-border-color: #8f210c; --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: #7a1c0a; --bs-btn-active-border-color: #7a1c0a; --bs-btn-active-color: #fff;
+  --bs-btn-disabled-bg: var(--esg-vermelho-escuro); --bs-btn-disabled-border-color: var(--esg-vermelho-escuro); --bs-btn-disabled-color: #fff;
+}
+.btn-outline-primary {
+  --bs-btn-color: var(--esg-vermelho-escuro); --bs-btn-border-color: var(--esg-vermelho-escuro);
+  --bs-btn-hover-bg: var(--esg-vermelho-escuro); --bs-btn-hover-border-color: var(--esg-vermelho-escuro); --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: #8f210c; --bs-btn-active-border-color: #8f210c; --bs-btn-active-color: #fff;
+}
+/* os botões de contorno amarelo (avisos) e os textos amarelos: legíveis sobre o branco */
+.btn-outline-warning { --bs-btn-color: #8a6100; --bs-btn-border-color: #c9a227; --bs-btn-hover-bg: #c9a227; --bs-btn-hover-color: #14100e; --bs-btn-hover-border-color: #c9a227; }
+.text-warning { color: #8a6100 !important; }
 
 /* ---------- barra lateral ---------- */
 
@@ -480,3 +498,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .esg-espera-anel::before { animation-duration: 2.4s; }
 }
+
+/* os cartões de números (widget-stats) com as cores da Escola em todas as páginas, com o texto sempre legível */
+.widget.widget-stats.bg-red, .widget.widget-stats.bg-danger { background: var(--esg-vermelho) !important; color: #fff; }
+.widget.widget-stats.bg-orange, .widget.widget-stats.bg-warning { background: #a8841c !important; color: #fff; }
+.widget.widget-stats.bg-teal, .widget.widget-stats.bg-info, .widget.widget-stats.bg-success { background: #4a3b32 !important; color: #fff; }
+.widget.widget-stats.bg-dark, .widget.widget-stats.bg-black { background: var(--esg-preto) !important; color: #fff; }
+.widget.widget-stats.bg-theme, .widget.widget-stats.bg-primary { background: var(--esg-vermelho-escuro) !important; color: #fff; }
+.widget.widget-stats.bg-purple { background: #5b2333 !important; color: #fff; }
+.widget.widget-stats .stats-info h4, .widget.widget-stats .stats-link, .widget.widget-stats .stats-link a, .widget.widget-stats .stats-link span { color: rgba(255, 255, 255, .88) !important; }
+
+/* etiquetas: o texto sempre legível (sobre o amarelo e o laranja, escuro; o verde-azulado e o azul-claro, mais escuros) */
+.badge.bg-warning, .badge.bg-orange, .badge.bg-yellow { background-color: #f0b429 !important; color: #14100e !important; }
+.badge.bg-info, .badge.bg-cyan { background-color: #1f5f8b !important; color: #fff !important; }
+.badge.bg-teal, .badge.bg-success { background-color: #1e7d4b !important; color: #fff !important; }
+.badge.bg-danger, .badge.bg-red { background-color: #b42a10 !important; color: #fff !important; }
+.badge.bg-secondary { background-color: #5c4f47 !important; color: #fff !important; }

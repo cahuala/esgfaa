@@ -4,7 +4,9 @@ import { SessaoContexto } from './sessaoContexto'
 
 export function SessaoProvider({ children }) {
   const [utilizador, setUtilizador] = useState(null)
-  const [aVerificar, setAVerificar] = useState(() => Boolean(temSessao()))
+  // a entrada a partir do Sistema do Comandante: o endereço traz um código de uso único (…/#/?codigo-comandante=…)
+  const [codigoComandante] = useState(() => { try { return new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('codigo-comandante') } catch { return null } })
+  const [aVerificar, setAVerificar] = useState(() => Boolean(temSessao() || codigoComandante))
 
   const terminar = useCallback(() => {
     marcarSessao(null)
@@ -13,12 +15,23 @@ export function SessaoProvider({ children }) {
 
   useEffect(() => {
     definirAoExpirar(terminar)
+    if (codigoComandante) {
+      // tira o código do endereço (não fica no histórico) e troca-o pela sessão
+      try { window.history.replaceState(null, '', `${window.location.pathname}#/`) } catch { /* nada */ }
+      api('/entrar-comandante', { metodo: 'POST', corpo: { codigo: codigoComandante } })
+        .then((r) => confirmarSessao(r))
+        .then(() => api('/eu'))
+        .then(setUtilizador)
+        .catch(() => terminar())
+        .finally(() => setAVerificar(false))
+      return
+    }
     if (!temSessao()) return
     api('/eu')
       .then(setUtilizador)
       .catch(terminar)
       .finally(() => setAVerificar(false))
-  }, [terminar])
+  }, [terminar, codigoComandante])
 
   const valor = useMemo(() => ({
     utilizador,

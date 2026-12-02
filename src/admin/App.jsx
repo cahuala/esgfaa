@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSessao } from './sessaoContexto'
 import Layout from './Layout'
-import { LigacoesComandante, PainelComandante } from './paginas/comandante/Comandante'
+import { LigacoesComandante, PainelComandante, SistemaComandante } from './paginas/comandante/Comandante'
 import ListaDocentes from './paginas/academico/ListaDocentes'
 import Entrar from './paginas/Entrar'
 import PainelRevista from './paginas/revista/PainelRevista'
@@ -117,6 +117,7 @@ function App() {
         {/* no Sistema de Cibersegurança, a página inicial é o centro de monitorização */}
         <Route path="/" element={utilizador?.sistema === 'ciberseguranca' ? <Monitorizacao /> : utilizador?.sistema === 'revista' ? <PainelRevista /> : utilizador?.sistema === 'comandante' ? <PainelComandante /> : <Painel />} />
         {utilizador?.sistema === 'comandante' && <Route path="/ligacoes" element={<LigacoesComandante />} />}
+        {utilizador?.sistema === 'comandante' && <Route path="/sistema/:sistema" element={<SistemaComandante />} />}
         {(pode('revista.ver') || pode('revista.avaliar')) && <Route path="/revista" element={<PainelRevista />} />}
         {daEquipa(pode) && <Route path="/revista/textos" element={<TextosRevista />} />}
         {daEquipa(pode) && <Route path="/revista/textos/:id" element={<TextoRevista />} />}

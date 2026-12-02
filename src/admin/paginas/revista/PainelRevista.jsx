@@ -48,7 +48,7 @@ export default function PainelRevista() {
               </div>
             ))}
           </div>
-          <p className="small text-muted mt-3 mb-0">{tx('As instituições enviam os textos na página pública da revista (ou por e-mail: a secretaria regista-os em «Textos»). Os avaliadores dão o parecer às cegas; o texto só é aceite com o «sim» de todos os directores.')}</p>
+          <p className="small text-muted mt-3 mb-0">{tx('As instituições enviam os textos no site da Escola (Revista › Enviar um texto) ou por e-mail: a secretaria regista-os em «Textos». Os avaliadores dão o parecer às cegas; o texto só é aceite com o «sim» de todos os directores.')}</p>
         </Painel>
       )}
     </>

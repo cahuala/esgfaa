@@ -62,7 +62,7 @@ export default function Texto() {
               <dd className="col-sm-9">{editar && aberto
                 ? <select className="form-select form-select-sm w-auto" value={t.seccaoId ?? ''} onChange={(e) => mudar({ seccaoId: e.target.value ? Number(e.target.value) : null })}><option value="">—</option>{seccoes.map((s) => <option key={s.id} value={s.id}>{nomeSeccao(s)}</option>)}</select>
                 : t.seccao ? <span className="badge" style={{ background: t.seccao.cor }}>{nomeSeccao(t.seccao)}</span> : '—'}</dd>
-              <dt className="col-sm-3">{tx('Recebido')}</dt><dd className="col-sm-9">{dataHora(t.criadoEm)} · {t.origem === 'sistema' ? tx('pela página da revista') : t.origem === 'email' ? tx('por e-mail (registado pela secretaria)') : tx('entregue em mão')}</dd>
+              <dt className="col-sm-3">{tx('Recebido')}</dt><dd className="col-sm-9">{dataHora(t.criadoEm)} · {t.origem === 'sistema' ? tx('pelo site da Escola') : t.origem === 'email' ? tx('por e-mail (registado pela secretaria)') : tx('entregue em mão')}</dd>
               <dt className="col-sm-3">{tx('Contacto')}</dt><dd className="col-sm-9">{t.contactoNome} · <a href={`mailto:${t.contactoEmail}`}>{t.contactoEmail}</a></dd>
             </dl>
           </Painel>

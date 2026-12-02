@@ -120,7 +120,8 @@ describe('Documentos pessoais emitidos (declarações numeradas, guias, fichas) 
   it('tabela salarial dos civis: vencimento base por categoria, líquido nas declarações', async () => {
     const t = (await adm.get('/api/tabela-salarial-civis').expect(200)).body
     const aux = t.find((x) => x.categoria === 'auxiliar_servicos_gerais')
-    assert.deepEqual([aux.vencimentoBase, aux.liquido], [150000, 150000 + 9000 + 6000 - 4500 - 10500])
+    // IRT por escalões, como no DPQ: 150 000 × 13 % − 10 000,13 = 9 499,87
+    assert.deepEqual([aux.vencimentoBase, aux.irt, aux.liquido], [150000, 9499.87, 151000.13])
     const novo = (await adm.put('/api/tabela-salarial-civis/auxiliar_servicos_gerais').send({ base: 160000 }).expect(200)).body
     assert.equal(novo.find((x) => x.categoria === 'auxiliar_servicos_gerais').vencimentoBase, 160000)
     assert.equal((await adm.put('/api/tabela-salarial-civis/docente').send({ base: 1 })).status, 400)
@@ -135,7 +136,7 @@ describe('Documentos pessoais emitidos (declarações numeradas, guias, fichas) 
     await adm.put('/api/tabela-salarial-civis/categorias').send({ nome: 'Técnico Médio de 2.ª Classe', base: 285000, subsidioAlimentacao: 15000, subsidioTransporte: 10000 }).expect(200)
     const c = (await adm.post('/api/pessoas').send({ tipo: 'civil', vinculo: 'funcionario', nome: 'Jodiana Suja Manuel', genero: 'F', carreiraCivil: 'tecnico_medio', categoriaCivil: 'Técnico Médio de 2.ª Classe' })).body
     const r = (await adm.get(`/api/pessoas/${c.id}`)).body.remuneracao
-    assert.deepEqual([r.vencimentoBase, r.liquido], [285000, 285000 + 15000 + 10000 - 8550 - 19950])
+    assert.deepEqual([r.vencimentoBase, r.liquido], [285000, 268300.19])
     // da folha salarial: fica o vencimento que mais se repete em cada categoria
     const linhas = [{ categoria: 'Primeiro Oficial', base: 210000 }, { categoria: 'Primeiro Oficial', base: 210000 }, { categoria: 'Primeiro Oficial', base: 199000 }, { categoria: 'Motorista de Ligeiros', base: 140000 }]
     const sim = (await adm.post('/api/tabela-salarial-civis/categorias/carregar').send({ linhas }).expect(200)).body

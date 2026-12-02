@@ -88,7 +88,8 @@ export default function ListaDocentes() {
       carregar()
     } catch (x) { falhou(x) }
   }
-  const todosDa = (c) => [...c.docentes, ...c.docentesPropostos]
+  // a alocação já traz os aprovados e os propostos juntos (cada um com o estado)
+  const todosDa = (c) => c.docentes ?? []
   const porNaLista = () => {
     const c = cadeiras.find((x) => String(x.id) === String(f.cadeira))
     const doc = docentes.find((x) => String(x.id) === String(f.docente))

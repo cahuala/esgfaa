@@ -97,4 +97,44 @@ export class ServicoComandante {
     await this.auditoria.registar(ctx, { acao: 'decisao_comandante', colecao: sistema, alvoId: String(id), alvoTitulo: `${SISTEMAS[sistema]} · ${colecao} · ${decisao}`, detalhes: motivo ? { motivo } : {} })
     return { ok: true, resultado: r }
   }
+
+  // ---------- o resto, sistema a sistema ----------
+  async #sistema(sistema) {
+    const g = await this.#ligacoes()
+    if (!SISTEMAS[sistema] || !g[sistema]?.api) throw new ErroValidacao('Esse sistema não está ligado.', { campo: 'sistema' })
+    return g[sistema]
+  }
+
+  async #noSistema(ctx, sistema, caminho, corpo = {}) {
+    this.#exigir(ctx)
+    const g = await this.#sistema(sistema)
+    try {
+      return { ligacao: g, r: await this.#pedir(g.api, caminho, corpo) }
+    } catch (e) {
+      throw new ErroValidacao(`${SISTEMAS[sistema]}: ${e.name === 'TimeoutError' ? 'não respondeu a tempo.' : e.message}`)
+    }
+  }
+
+  async utilizadores(ctx, sistema) {
+    return (await this.#noSistema(ctx, sistema, 'utilizadores')).r
+  }
+
+  async accaoUtilizador(ctx, sistema, { id, accao, papel }) {
+    const { r } = await this.#noSistema(ctx, sistema, 'utilizadores/accao', { id: Number(id), accao, ...(papel ? { papel } : {}) })
+    await this.auditoria.registar(ctx, { acao: `utilizador_${accao}_comandante`, colecao: sistema, alvoId: String(id), alvoTitulo: `${SISTEMAS[sistema]} · ${r.nome ?? id}${papel ? ` → ${papel}` : ''}` })
+    return r
+  }
+
+  async actividade(ctx, sistema) {
+    return (await this.#noSistema(ctx, sistema, 'actividade', { limite: 100 })).r
+  }
+
+  // entrar no painel do sistema já como Comandante: o endereço com o código de uso único (1 minuto)
+  async entrar(ctx, sistema) {
+    const { ligacao, r } = await this.#noSistema(ctx, sistema, 'entrar')
+    const painel = (ligacao.painel || r.painel || '').replace(/\/$/, '')
+    if (!painel) throw new ErroValidacao(`${SISTEMAS[sistema]}: falta o endereço do painel (em «Ligações aos sistemas»).`)
+    await this.auditoria.registar(ctx, { acao: 'entrar_sistema_comandante', colecao: sistema, alvoTitulo: SISTEMAS[sistema] })
+    return { url: `${painel}/#/?codigo-comandante=${encodeURIComponent(r.codigo)}` }
+  }
 }

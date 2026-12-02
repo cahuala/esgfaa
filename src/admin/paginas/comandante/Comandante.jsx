@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { api } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
@@ -144,6 +144,116 @@ export function LigacoesComandante() {
         </div>
         <button type="button" className="btn btn-theme" onClick={guardar}><i className="fa fa-save me-1" />{tx('Guardar')}</button>
       </Painel>
+    </>
+  )
+}
+
+const ESTADO_CONTA = (u) => (u.aprovacao ? ['bg-warning text-dark', tx('À espera de aprovação')] : u.ativo ? ['bg-success', tx('Activa')] : ['bg-danger', tx('Bloqueada')])
+
+// um sistema: o que espera pelo Comandante, os utilizadores, a actividade e a entrada directa no painel dele
+// (ao mudar de sistema, a página começa de novo)
+export function SistemaComandante() {
+  const { sistema } = useParams()
+  return <UmSistema key={sistema} sistema={sistema} />
+}
+
+function UmSistema({ sistema }) {
+  const [aba, setAba] = useState('decidir')
+  const [pend, setPend] = useState(null)
+  const [us, setUs] = useState(null)
+  const [act, setAct] = useState(null)
+  const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState(null)
+  const [decidir, setDecidir] = useState(null)
+  const [aGravar, setAGravar] = useState(false)
+  const [q, setQ] = useState('')
+  const falhou = (e) => setAviso({ tipo: 'erro', texto: e.message })
+  const carregar = useCallback(() => {
+    api('/comandante/pendentes').then((x) => setErro('') || setPend(x.sistemas.find((s) => s.sistema === sistema) ?? { sistema, nome: sistema, ok: false, erro: tx('Este sistema não está ligado.'), itens: [] })).catch((e) => setErro(e.message))
+  }, [sistema])
+  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => {
+    if (aba === 'utilizadores' && !us) api(`/comandante/${sistema}/utilizadores`).then(setUs).catch(falhou)
+    if (aba === 'actividade' && !act) api(`/comandante/${sistema}/actividade`).then(setAct).catch(falhou)
+  }, [aba, sistema, us, act])
+  if (erro) return <Erro texto={erro} onRepetir={carregar} />
+  if (!pend) return <Carregando texto={tx('A perguntar ao sistema…')} />
+  const entrar = () => api(`/comandante/${sistema}/entrar`, { metodo: 'POST' }).then((r) => window.open(r.url, '_blank', 'noopener')).catch(falhou)
+  const executar = async (x, dec, motivo) => {
+    setAGravar(true)
+    try { await api('/comandante/decidir', { metodo: 'POST', corpo: { sistema, colecao: x.colecao, id: x.id, decisao: dec.valor, ...(motivo ? { motivo } : {}) } }); setAviso({ texto: tx('{0} — feito.', { 0: dec.rotulo }) }); setDecidir(null); carregar() } catch (e) { falhou(e) } finally { setAGravar(false) }
+  }
+  const accao = (u, a, papel) => api(`/comandante/${sistema}/utilizadores`, { metodo: 'POST', corpo: { id: u.id, accao: a, ...(papel ? { papel } : {}) } })
+    .then(() => { setAviso({ texto: a === 'bloquear' ? tx('{0} foi bloqueado (sessões terminadas).', { 0: u.nome }) : a === 'desbloquear' ? tx('{0} foi desbloqueado.', { 0: u.nome }) : tx('Papel de {0} mudado.', { 0: u.nome }) }); setUs(null) }).catch(falhou)
+  const termos = sem(q).split(/\s+/).filter(Boolean)
+  const filtra = (txt) => termos.every((t) => sem(txt).includes(t))
+  return (
+    <>
+      <CabecalhoPagina titulo={<><i className={`fa ${ICONES[sistema]} me-2`} style={{ color: CORES[sistema] }} />{pend.nome}</>} subtitulo={pend.ok ? tx('ligado') : pend.erro} migalhas={[{ rotulo: tx('Comandante'), para: '/' }, { rotulo: pend.nome }]}>
+        <button type="button" className="btn btn-theme" onClick={entrar} disabled={!pend.ok}><i className="fa fa-sign-in-alt me-1" />{tx('Entrar no sistema')}</button>
+      </CabecalhoPagina>
+      <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
+      <ul className="nav nav-tabs mb-3">
+        {[['decidir', 'fa-stamp', tx('Por decidir ({0})', { 0: pend.itens.length })], ['utilizadores', 'fa-users-cog', tx('Utilizadores')], ['actividade', 'fa-history', tx('Actividade')]].map(([k, i, r]) => (
+          <li key={k} className="nav-item"><button type="button" className={`nav-link ${aba === k ? 'active' : ''}`} onClick={() => setAba(k)}><i className={`fa ${i} me-1`} />{r}</button></li>
+        ))}
+        <li className="nav-item ms-auto"><input type="search" className="form-control form-control-sm" style={{ width: 240 }} placeholder={tx('Procurar…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tx('Procurar')} /></li>
+      </ul>
+      {aba === 'decidir' && (
+        <Painel titulo={tx('Por decidir')} corpo={false}>
+          <ul className="list-group list-group-flush">
+            {!pend.ok && <li className="list-group-item text-danger">{pend.erro}</li>}
+            {pend.ok && pend.itens.filter((x) => filtra(`${x.titulo} ${x.resumo ?? ''} ${x.pedidoPor ?? ''}`)).length === 0 && <li className="list-group-item text-center text-muted py-5"><i className="fa fa-check-circle fa-2x text-success d-block mb-2" />{tx('Nada à espera da sua decisão neste sistema.')}</li>}
+            {pend.itens.filter((x) => filtra(`${x.titulo} ${x.resumo ?? ''} ${x.pedidoPor ?? ''}`)).map((x) => (
+              <li key={`${x.colecao}-${x.id}`} className="list-group-item">
+                <div className="d-flex flex-wrap gap-2 align-items-start">
+                  <div className="flex-grow-1" style={{ minWidth: 260 }}>
+                    <b>{x.titulo}</b>
+                    {x.resumo && <div className="small text-muted" style={{ whiteSpace: 'pre-line', maxHeight: 140, overflow: 'auto' }}>{x.resumo}</div>}
+                    <div className="small text-muted">{[x.pedidoPor && tx('pedido por {0}', { 0: x.pedidoPor }), x.pedidoEm && dataHora(x.pedidoEm)].filter(Boolean).join(' · ')}</div>
+                  </div>
+                  <div className="d-flex flex-wrap gap-1">
+                    {(x.decisoes ?? []).map((dec) => <button key={dec.valor} type="button" disabled={aGravar} className={`btn btn-sm ${dec.motivo ? 'btn-outline-warning' : 'btn-success'}`} onClick={() => (dec.motivo ? setDecidir({ x: { ...x, sistema }, dec }) : window.confirm(tx('{0}: {1}?', { 0: dec.rotulo, 1: x.titulo })) && executar(x, dec))}>{dec.rotulo}</button>)}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Painel>
+      )}
+      {aba === 'utilizadores' && (!us ? <Carregando /> : (
+        <Painel titulo={tx('Utilizadores do {0} ({1})', { 0: pend.nome, 1: us.utilizadores.length })} corpo={false}>
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead><tr><th>{tx('Nome')}</th><th>{tx('Papel')}</th><th>{tx('Estado')}</th><th>{tx('Último acesso')}</th><th className="text-end">{tx('Acções')}</th></tr></thead>
+              <tbody>
+                {us.utilizadores.filter((u) => filtra(`${u.nome} ${u.email} ${u.nomePapel}`)).map((u) => (
+                  <tr key={u.id}>
+                    <td><b>{u.nome}</b><div className="small text-muted">{u.email}</div></td>
+                    <td style={{ minWidth: 200 }}>{u.papel === 'comandante' ? u.nomePapel : <select className="form-select form-select-sm" value={u.papel} onChange={(e) => window.confirm(tx('Mudar o papel de {0}?', { 0: u.nome })) && accao(u, 'papel', e.target.value)} aria-label={tx('Papel de {0}', { 0: u.nome })}>{us.papeis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>}</td>
+                    <td><span className={`badge ${ESTADO_CONTA(u)[0]}`}>{ESTADO_CONTA(u)[1]}</span></td>
+                    <td className="small text-nowrap">{u.ultimoAcesso ? dataHora(u.ultimoAcesso) : '—'}</td>
+                    <td className="text-end text-nowrap">{u.papel !== 'comandante' && (u.ativo
+                      ? <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => window.confirm(tx('Bloquear {0}? Sai logo do sistema e não volta a entrar até ser desbloqueado.', { 0: u.nome })) && accao(u, 'bloquear')}><i className="fa fa-lock me-1" />{tx('Bloquear')}</button>
+                      : <button type="button" className="btn btn-sm btn-outline-success" onClick={() => accao(u, 'desbloquear')}><i className="fa fa-lock-open me-1" />{tx('Desbloquear')}</button>)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Painel>
+      ))}
+      {aba === 'actividade' && (!act ? <Carregando /> : (
+        <Painel titulo={tx('O que se fez no {0} (últimas {1})', { 0: pend.nome, 1: act.actividade.length })} corpo={false}>
+          <div className="table-responsive">
+            <table className="table table-sm mb-0">
+              <thead><tr><th>{tx('Quando')}</th><th>{tx('Quem')}</th><th>{tx('O quê')}</th><th>{tx('Sobre')}</th></tr></thead>
+              <tbody>{act.actividade.filter((x) => filtra(`${x.quem} ${x.acao} ${x.alvo}`)).map((x, i) => <tr key={i}><td className="small text-nowrap">{dataHora(x.em)}</td><td className="small">{x.quem || '—'}</td><td className="small">{tx(String(x.acao).replace(/_/g, ' '))}</td><td className="small">{x.alvo}</td></tr>)}</tbody>
+            </table>
+          </div>
+        </Painel>
+      ))}
+      {decidir && <Motivo d={decidir} fechar={() => setDecidir(null)} executar={(x, dec, m) => executar(x, dec, m)} aGravar={aGravar} />}
     </>
   )
 }

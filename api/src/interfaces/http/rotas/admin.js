@@ -34,7 +34,7 @@ const nomeOriginal = (n) => limparTexto(Buffer.from(n, 'latin1').toString('utf8'
 export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   const r = Router()
   const ctx = (req) => req.contexto
-  r.use(sessaoEmCookie({ nome: COOKIE_PAINEL, caminho: `${config.prefixo ?? ''}/api/admin`, caminhos: ['/entrar', '/eu/senha'], seguro: config.producao, entreSites: config.sessaoEntreSites }))
+  r.use(sessaoEmCookie({ nome: COOKIE_PAINEL, caminho: `${config.prefixo ?? ''}/api/admin`, caminhos: ['/entrar', '/entrar-comandante', '/eu/senha'], seguro: config.producao, entreSites: config.sessaoEntreSites }))
   const enviar = (req, res, dados, estado = 200) => res.status(estado).json(absolutizar(dados, baseUrl(req, config)))
 
   // ---------- sessão ----------
@@ -55,6 +55,11 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
       res.json(await servicos.sessao.entrar(contextoAnonimo(req), req.dados.body))
     },
   )
+
+  // a entrada do Comandante pelo Sistema do Comandante (código de uso único, válido 1 minuto)
+  r.post('/entrar-comandante', limitar(config.limites.entrarIp), validar({ body: z.object({ codigo: z.string().min(20).max(80) }) }), async (req, res) => {
+    res.json(await servicos.sessao.entrarComCodigo(contextoAnonimo(req), req.dados.body.codigo))
+  })
 
   // tudo o que está abaixo exige sessão
   r.use(limitar(config.limites.semSessao))
@@ -116,6 +121,11 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
     r.get('/comandante/ligacoes', async (req, res) => res.json(await cmd.ligacoes(ctx(req))))
     r.put('/comandante/ligacoes', validar({ body: z.object({ sistemas: z.array(z.object({ sistema: z.string().max(20), api: z.string().max(300).default(''), painel: z.string().max(300).default('') })).max(10) }) }), async (req, res) => res.json(await cmd.guardarLigacoes(ctx(req), req.dados.body.sistemas)))
     r.get('/comandante/pendentes', async (req, res) => res.json(await cmd.pendentes(ctx(req))))
+    const pSis = z.object({ sistema: z.string().max(20) })
+    r.get('/comandante/:sistema/utilizadores', validar({ params: pSis }), async (req, res) => res.json(await cmd.utilizadores(ctx(req), req.dados.params.sistema)))
+    r.post('/comandante/:sistema/utilizadores', validar({ params: pSis, body: z.object({ id: z.number().int().positive(), accao: z.enum(['bloquear', 'desbloquear', 'papel']), papel: z.string().max(60).optional() }) }), async (req, res) => res.json(await cmd.accaoUtilizador(ctx(req), req.dados.params.sistema, req.dados.body)))
+    r.get('/comandante/:sistema/actividade', validar({ params: pSis }), async (req, res) => res.json(await cmd.actividade(ctx(req), req.dados.params.sistema)))
+    r.post('/comandante/:sistema/entrar', validar({ params: pSis }), async (req, res) => res.json(await cmd.entrar(ctx(req), req.dados.params.sistema)))
     r.post('/comandante/decidir', validar({ body: z.object({ sistema: z.string().max(20), colecao: z.string().max(40), id: z.string().max(200), decisao: z.string().max(30), motivo: z.string().max(2000).optional() }) }), async (req, res) => res.json(await cmd.decidir(ctx(req), req.dados.body)))
   }
   r.get('/publicacoes', async (req, res) => {
