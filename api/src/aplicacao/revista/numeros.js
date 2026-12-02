@@ -84,16 +84,16 @@ export class ServicoNumerosRevista {
   async listar(ctx) {
     ctx.actor.exigir(...EQUIPA)
     const l = await this.prisma.revistaNumero.findMany({ orderBy: { numero: 'desc' }, include: { _count: { select: { itens: true } } } })
-    return l.map(({ _count, capa, ...n }) => ({ ...n, temCapa: Boolean(capa), textos: _count.itens }))
+    return l.map(({ _count, capa, pdfs, ...n }) => ({ ...n, temCapa: Boolean(capa), textos: _count.itens, pdfs: Object.keys(pdfs ?? {}) }))
   }
 
   async numero(ctx, id) {
     ctx.actor.exigir(...EQUIPA)
     const n = await this.prisma.revistaNumero.findUnique({ where: { id }, include: { itens: { orderBy: { ordem: 'asc' }, include: { submissao: { include: { seccao: true } } } } } })
     if (!n) throw new NaoEncontrado('Número não encontrado.')
-    const { capa, itens, ...resto } = n
+    const { capa, itens, pdfs, ...resto } = n
     return {
-      ...resto, temCapa: Boolean(capa),
+      ...resto, temCapa: Boolean(capa), pdfs: Object.keys(pdfs ?? {}),
       itens: itens.map(({ submissao: s }) => ({ id: s.id, codigo: s.codigo, titulo: s.titulo, tipo: s.tipo, tipoNome: TIPOS_PECA[s.tipo] ?? s.tipo, lingua: s.lingua, autores: (s.autores ?? []).map((a) => a.nome), seccao: s.seccao ? { nome: s.seccao.nome, cor: s.seccao.cor } : null, linguas: Object.keys(s.paginacao ?? {}).filter((k) => s.paginacao[k]?.texto?.trim()) })),
     }
   }
@@ -177,6 +177,7 @@ export class ServicoNumerosRevista {
     if (n.estado === 'fechado') throw new Conflito('O número está fechado (já publicado): não se apaga.')
     await this.prisma.revistaNumero.delete({ where: { id } })
     if (n.capa) { try { this.privados.apagar(this.privados.absoluto(n.capa)) } catch { /* já não existe */ } }
+    for (const c of Object.values(n.pdfs ?? {})) { try { this.privados.apagar(this.privados.absoluto(c)) } catch { /* já não existe */ } }
     await this.auditoria.registar(ctx, { acao: 'apagar_numero_revista', colecao: 'revista', alvoId: id, alvoTitulo: `N.º ${n.numero}` })
   }
 
@@ -199,8 +200,8 @@ export class ServicoNumerosRevista {
         imagens: (s.imagens ?? []).map((i) => i.nome),
       }
     })
-    const { capa, itens, ...numero } = n
-    void itens
+    const { capa, itens, pdfs, ...numero } = n
+    void itens; void pdfs
     return { lingua: l, revista, numero: { ...numero, temCapa: Boolean(capa), editorial: n.editorial?.[l] ?? n.editorial?.pt ?? null }, textos, semTexto: textos.filter((x) => !x.texto.trim()).map((x) => x.titulo) }
   }
 
@@ -213,6 +214,53 @@ export class ServicoNumerosRevista {
     await this.prisma.revistaNumero.update({ where: { id }, data: { sumario, ...(fechar ? { estado: 'fechado' } : {}) } })
     if (fechar) await this.auditoria.registar(ctx, { acao: 'fechar_numero_revista', colecao: 'revista', alvoId: id, alvoTitulo: `N.º ${n.numero}` })
     return this.numero(ctx, id)
+  }
+
+  /*
+    Publicar no site: o PDF impresso de uma língua (o que saiu de «Montar em papel»). Com o PDF, o número fecha-se e
+    aparece no site (a capa, o sumário com as páginas e o PDF para ler e descarregar). Sem PDF (null), sai do site.
+  */
+  async guardarPdf(ctx, id, l, ficheiro) {
+    ctx.actor.exigir('revista.paginar', 'revista.gerir')
+    const apagarRecebido = () => { if (ficheiro?.caminho) this.privados.apagar(ficheiro.caminho) }
+    const n = await this.prisma.revistaNumero.findUnique({ where: { id } })
+    if (!n) { apagarRecebido(); throw new NaoEncontrado('Número não encontrado.') }
+    try { lingua(l) } catch (e) { apagarRecebido(); throw e }
+    if (ficheiro && (ficheiro.tipo !== 'application/pdf' || (this.privados.confirmarTipo && !this.privados.confirmarTipo(ficheiro.caminho, ficheiro.tipo)))) { apagarRecebido(); throw new ErroValidacao('Envie o PDF da revista (o que se guardou ao imprimir).', { campo: 'ficheiro' }) }
+    const pdfs = { ...(n.pdfs ?? {}) }
+    if (pdfs[l]) { try { this.privados.apagar(this.privados.absoluto(pdfs[l])) } catch { /* já não existe */ } }
+    if (ficheiro) pdfs[l] = this.privados.relativo(ficheiro.caminho); else delete pdfs[l]
+    await this.prisma.revistaNumero.update({ where: { id }, data: { pdfs, ...(ficheiro ? { estado: 'fechado' } : {}) } })
+    await this.auditoria.registar(ctx, { acao: ficheiro ? 'publicar_numero_revista' : 'retirar_numero_revista', colecao: 'revista', alvoId: id, alvoTitulo: `N.º ${n.numero} (${l})` })
+    return this.numero(ctx, id)
+  }
+
+  // ---------- para o site (sem sessão): só os números publicados ----------
+  async publicados(l = 'pt') {
+    const ling = LINGUAS_REVISTA.includes(l) ? l : 'pt'
+    const lista = await this.prisma.revistaNumero.findMany({ where: { estado: 'fechado' }, orderBy: [{ data: 'desc' }, { numero: 'desc' }] })
+    return lista.filter((n) => Object.keys(n.pdfs ?? {}).length).map((n) => {
+      const pdfs = n.pdfs ?? {}
+      const lp = pdfs[ling] ? ling : pdfs.pt ? 'pt' : Object.keys(pdfs)[0]
+      const sumario = n.sumario?.[lp] ?? n.sumario?.pt ?? []
+      return {
+        id: n.id, slug: `n-${n.numero}-${n.data}`, numero: n.numero, data: `${n.data}-01`, titulo: n.titulo, resumo: n.capaTexto || n.editorial?.[lp]?.titulo || '',
+        temCapa: Boolean(n.capa), lingua: lp, linguas: Object.keys(pdfs), sumario: sumario.map((x) => ({ titulo: x.titulo, autor: x.autor, pagina: x.pagina })),
+      }
+    })
+  }
+
+  async ficheiroPublico(id, tipo, l = 'pt') {
+    const n = await this.prisma.revistaNumero.findUnique({ where: { id } })
+    const pdfs = n?.pdfs ?? {}
+    if (!n || n.estado !== 'fechado' || !Object.keys(pdfs).length) throw new NaoEncontrado('Número não publicado.')
+    if (tipo === 'capa') {
+      if (!n.capa) throw new NaoEncontrado('Sem capa.')
+      const ext = path.extname(n.capa).toLowerCase()
+      return { caminho: this.privados.absoluto(n.capa), tipo: ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', nome: `capa-${n.numero}${ext}` }
+    }
+    const lp = pdfs[l] ? l : pdfs.pt ? 'pt' : Object.keys(pdfs)[0]
+    return { caminho: this.privados.absoluto(pdfs[lp]), tipo: 'application/pdf', nome: `Revista-ESG-N${n.numero}-${lp}.pdf` }
   }
 
   async reabrir(ctx, id) {

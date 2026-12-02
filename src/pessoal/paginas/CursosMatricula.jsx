@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import { useDados } from '../useDados'
@@ -13,7 +13,8 @@ import { Cabecalho, Campo, Carregando, Erro, Modal, Painel } from '../componente
   matrícula.
 */
 const anoAtual = () => { const d = new Date(); const a = d.getMonth() >= 8 ? d.getFullYear() : d.getFullYear() - 1; return `${a}/${a + 1}` }
-const anos = () => { const a = Number(anoAtual().slice(0, 4)); return [a + 1, a, a - 1, a - 2, a - 3].map((x) => `${x}/${x + 1}`) }
+// do próximo ano lectivo até 2010 (os cursos dos anos anteriores também se registam)
+const anos = () => { const a = Number(anoAtual().slice(0, 4)); return Array.from({ length: a + 2 - 2010 }, (_, i) => a + 1 - i).map((x) => `${x}/${x + 1}`) }
 
 export default function CursosMatricula() {
   const [ano, setAno] = useState(anoAtual)
@@ -68,15 +69,16 @@ export default function CursosMatricula() {
 }
 
 function EditarCurso({ c, fechar, feito }) {
-  const [f, setF] = useState({ nome: c.nome ?? '', sigla: c.sigla ?? '', edicao: c.edicao ?? '', vagas: c.vagas ?? 30 })
+  const [f, setF] = useState({ anoLetivo: c.anoLetivo, nome: c.nome ?? '', sigla: c.sigla ?? '', edicao: c.edicao ?? '', vagas: c.vagas ?? 30 })
   const [erro, setErro] = useState('')
-  const guardar = () => api(c.id ? `/cursos-matricula/${c.id}` : '/cursos-matricula', { metodo: c.id ? 'PUT' : 'POST', corpo: { ...(c.id ? {} : { anoLetivo: c.anoLetivo }), ...f, vagas: Number(f.vagas) || 0 } }).then(feito).catch((e) => setErro(e.message))
+  const guardar = () => api(c.id ? `/cursos-matricula/${c.id}` : '/cursos-matricula', { metodo: c.id ? 'PUT' : 'POST', corpo: { ...f, vagas: Number(f.vagas) || 0 } }).then(feito).catch((e) => setErro(e.message))
   const apagar = () => window.confirm('Apagar este curso? (só se não tiver estudantes)') && api(`/cursos-matricula/${c.id}`, { metodo: 'DELETE' }).then(() => fechar()).catch((e) => setErro(e.message))
   return (
-    <Modal titulo={c.id ? 'Editar o curso' : `Novo curso — ${c.anoLetivo}`} aoFechar={fechar} rodape={<>{c.id && <button type="button" className="btn btn-outline-danger me-auto" onClick={apagar}>Apagar</button>}<button type="button" className="btn btn-outline-secondary" onClick={fechar}>Cancelar</button><button type="button" className="btn btn-theme" onClick={guardar}>Guardar</button></>}>
+    <Modal titulo={c.id ? 'Editar o curso' : 'Novo curso'} aoFechar={fechar} rodape={<>{c.id && <button type="button" className="btn btn-outline-danger me-auto" onClick={apagar}>Apagar</button>}<button type="button" className="btn btn-outline-secondary" onClick={fechar}>Cancelar</button><button type="button" className="btn btn-theme" onClick={guardar}>Guardar</button></>}>
       {erro && <div className="alert alert-danger py-2">{erro}</div>}
       <div className="row">
-        <Campo rotulo="Nome do curso" col="col-12" obrigatorio><input className="form-control" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder="32.º Curso Superior de Comando e Direcção" /></Campo>
+        <Campo rotulo="Ano lectivo" col="col-md-4" obrigatorio ajuda={c.id ? 'Os estudantes acompanham o curso' : ''}><select className="form-select" value={f.anoLetivo} onChange={(e) => setF({ ...f, anoLetivo: e.target.value })}>{anos().map((a) => <option key={a} value={a}>{a}</option>)}</select></Campo>
+        <Campo rotulo="Nome do curso" col="col-md-8" obrigatorio><input className="form-control" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} placeholder="32.º Curso Superior de Comando e Direcção" /></Campo>
         <Campo rotulo="Sigla" col="col-md-4"><input className="form-control text-uppercase" value={f.sigla} onChange={(e) => setF({ ...f, sigla: e.target.value })} placeholder="CSCD" /></Campo>
         <Campo rotulo="Edição" col="col-md-4"><input className="form-control" value={f.edicao} onChange={(e) => setF({ ...f, edicao: e.target.value })} placeholder="32" /></Campo>
         <Campo rotulo="Vagas" col="col-md-4" ajuda="0 = sem limite"><input type="number" min={0} max={500} className="form-control" value={f.vagas} onChange={(e) => setF({ ...f, vagas: e.target.value })} /></Campo>
@@ -85,43 +87,90 @@ function EditarCurso({ c, fechar, feito }) {
   )
 }
 
+const sem = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const VINCULOS = [['estudante', 'Estudantes'], ['efectivo', 'Militares do efectivo da ESG'], ['docente', 'Docentes'], ['civil', 'Civis']]
+const SEM_FILTRO = { q: '', vinculo: '', ramo: '', posto: '', unidade: '', genero: '', origem: '' }
+
 function EstudantesDoCurso({ id, fechar }) {
   const [c, setC] = useState(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
-  const [q, setQ] = useState('')
+  const [f, setF] = useState(SEM_FILTRO)
+  const [marcados, setMarcados] = useState(() => new Set())
+  const [aJuntar, setAJuntar] = useState(false)
   const { dados: pessoas } = useDados('/pessoas', {})
   useEffect(() => { api(`/cursos-matricula/${id}`).then(setC).catch((e) => setErro(e.message)) }, [id])
-  const juntar = (p) => { setErro(''); api(`/cursos-matricula/${id}/estudantes`, { metodo: 'POST', corpo: { pessoaId: p.id } }).then((r) => { setC(r); setAviso(r.aviso ?? `${p.nome} entrou no curso.`); setQ('') }).catch((e) => setErro(e.message)) }
+  const juntar = async (lista) => {
+    setErro(''); setAJuntar(true)
+    let r = null
+    const falhas = []
+    for (const p of lista) {
+      try { r = await api(`/cursos-matricula/${id}/estudantes`, { metodo: 'POST', corpo: { pessoaId: p.id } }) } catch (e) { falhas.push(`${p.nome}: ${e.message}`); if (/cheia/i.test(e.message)) break }
+    }
+    if (r) setC(r)
+    setMarcados(new Set())
+    setAJuntar(false)
+    const feitos = lista.length - falhas.length
+    setAviso([feitos ? `${feitos} estudante(s) entraram no curso.` : '', r?.aviso ?? ''].filter(Boolean).join(' '))
+    if (falhas.length) setErro(falhas.join(' · '))
+  }
   const tirar = (e) => window.confirm(`Tirar ${e.nome} deste curso?`) && api(`/cursos-matricula/${id}/estudantes/${e.id}`, { metodo: 'DELETE' }).then(setC).catch((x) => setErro(x.message))
-  const termo = q.trim().toLowerCase()
   const ja = new Set((c?.estudantes ?? []).map((e) => e.id))
-  const achados = termo.length < 2 ? [] : (pessoas ?? []).filter((p) => !ja.has(p.id) && p.vinculo !== 'domiciliar' && [p.nome, p.nip, p.numeroAgente, p.postoNome, p.unidadeNome].filter(Boolean).join(' ').toLowerCase().includes(termo)).slice(0, 40)
+  // quem pode entrar: todas as fichas (menos os domiciliares e os que já estão no curso)
+  const base = useMemo(() => (pessoas ?? []).filter((p) => p.vinculo !== 'domiciliar'), [pessoas])
+  const opcoes = (fn) => [...new Set(base.map(fn).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt'))
+  const termos = sem(f.q).split(/\s+/).filter(Boolean)
+  const vinc = (p) => (f.vinculo === 'civil' ? p.tipo === 'civil' : f.vinculo === 'efectivo' ? p.vinculo === 'efectivo' || p.vinculo === 'agregado' : p.vinculo === f.vinculo || (p.outrosVinculos ?? []).includes(f.vinculo))
+  const comFiltro = Object.values(f).some(Boolean)
+  const achados = !comFiltro ? [] : base.filter((p) => !ja.has(p.id) && (!f.vinculo || vinc(p)) && (!f.ramo || p.ramo === f.ramo) && (!f.posto || p.postoNome === f.posto)
+    && (!f.unidade || (p.unidadeNome || p.unidadeOrigem) === f.unidade) && (!f.genero || p.genero === f.genero)
+    && (!f.origem || (f.origem === 'fora' ? Boolean(p.unidadeOrigem) && !p.unidadeNome : !p.unidadeOrigem))
+    && termos.every((x) => sem([p.nome, p.nomeGuerra, p.nip, p.numeroAgente, p.bi, p.postoNome, p.postoAbreviatura, p.postoExterno, p.unidadeNome, p.unidadeOrigem, p.telefone, p.email, p.ramo].join(' ')).includes(x)))
+  const vagasLivres = c?.vagas ? Math.max(0, c.vagas - c.inscritos) : Infinity
+  const mostrados = achados.slice(0, 200)
+  const alternar = (pid) => setMarcados((m) => { const n = new Set(m); if (n.has(pid)) n.delete(pid); else if (n.size < vagasLivres) n.add(pid); return n })
+  const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) })
   return (
     <Modal titulo={c ? `${c.nome} — ${c.anoLetivo}` : 'Estudantes do curso'} aoFechar={fechar} largo rodape={<button type="button" className="btn btn-theme" onClick={fechar}>Fechar</button>}>
       {!c ? <Carregando /> : <>
         <div className="d-flex align-items-center gap-3 mb-2">
           <b>{c.inscritos} estudante(s){c.vagas ? ` de ${c.vagas} vagas` : ''}</b>
+          {c.vagas > 0 && !c.cheio && <span className="text-muted small">{vagasLivres} vaga(s) livre(s)</span>}
           {c.cheio && <span className="badge bg-danger fs-6"><i className="fa fa-exclamation-triangle me-1" />Turma cheia</span>}
         </div>
-        {erro && <div className="alert alert-danger py-2">{erro}</div>}
+        {erro && <div className="alert alert-danger py-2 small">{erro}</div>}
         {aviso && <div className={`alert py-2 ${c.cheio ? 'alert-warning' : 'alert-success'}`}>{aviso}</div>}
         {!c.cheio ? (
           <div className="border rounded p-2 mb-3 bg-light">
-            <label className="form-label fw-bold small" htmlFor="cm-q">Pôr um estudante (já com ficha): escreva o nome, o NIP ou o n.º de agente</label>
-            <input id="cm-q" className="form-control" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
-            {achados.length > 0 && (
-              <div className="list-group mt-2" style={{ maxHeight: 260, overflowY: 'auto' }}>
-                {achados.map((p) => (
-                  <button key={p.id} type="button" className="list-group-item list-group-item-action d-flex align-items-center gap-2" onClick={() => juntar(p)}>
+            <div className="fw-bold small mb-1">Pôr estudantes (já com ficha): procure pelo nome, NIP, n.º de agente, BI, nome de guerra, telefone… ou use os filtros</div>
+            <div className="row g-2 mb-2">
+              <div className="col-md-12"><input className="form-control" placeholder="Nome, NIP, n.º de agente, BI, telefone, e-mail, unidade…" {...campo('q')} autoFocus aria-label="Procurar" /></div>
+              <div className="col-md-3 col-6"><select className="form-select form-select-sm" {...campo('vinculo')} aria-label="Quem"><option value="">Qualquer vínculo</option>{VINCULOS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
+              <div className="col-md-2 col-6"><select className="form-select form-select-sm" {...campo('ramo')} aria-label="Ramo"><option value="">Todos os Ramos</option>{opcoes((p) => p.ramo).map((r) => <option key={r} value={r}>{r}</option>)}</select></div>
+              <div className="col-md-3 col-6"><select className="form-select form-select-sm" {...campo('posto')} aria-label="Posto"><option value="">Todos os postos</option>{opcoes((p) => p.postoNome).map((r) => <option key={r} value={r}>{r}</option>)}</select></div>
+              <div className="col-md-4 col-6"><select className="form-select form-select-sm" {...campo('unidade')} aria-label="Unidade"><option value="">Todas as unidades</option>{opcoes((p) => p.unidadeNome || p.unidadeOrigem).map((r) => <option key={r} value={r}>{r}</option>)}</select></div>
+              <div className="col-md-3 col-6"><select className="form-select form-select-sm" {...campo('origem')} aria-label="Origem"><option value="">Da ESG ou de fora</option><option value="esg">Da ESG</option><option value="fora">De outras unidades</option></select></div>
+              <div className="col-md-3 col-6"><select className="form-select form-select-sm" {...campo('genero')} aria-label="Género"><option value="">Ambos os géneros</option><option value="M">Masculino</option><option value="F">Feminino</option></select></div>
+              <div className="col-md-6 d-flex align-items-center gap-2">
+                {comFiltro && <button type="button" className="btn btn-sm btn-link" onClick={() => setF(SEM_FILTRO)}>Limpar</button>}
+                {comFiltro && <span className="small text-muted">{achados.length} encontrado(s){achados.length > mostrados.length ? ` (os primeiros ${mostrados.length})` : ''}</span>}
+                <button type="button" className="btn btn-sm btn-theme ms-auto" disabled={!marcados.size || aJuntar} onClick={() => juntar(mostrados.filter((p) => marcados.has(p.id)))}><i className="fa fa-user-plus me-1" />{aJuntar ? 'A pôr…' : `Pôr os escolhidos (${marcados.size})`}</button>
+              </div>
+            </div>
+            {mostrados.length > 0 && (
+              <div className="list-group" style={{ maxHeight: 300, overflowY: 'auto' }}>
+                <label className="list-group-item small text-muted d-flex gap-2"><input type="checkbox" className="form-check-input" checked={marcados.size > 0 && mostrados.slice(0, vagasLivres).every((p) => marcados.has(p.id))} onChange={(e) => setMarcados(e.target.checked ? new Set(mostrados.slice(0, vagasLivres).map((p) => p.id)) : new Set())} />Escolher todos{Number.isFinite(vagasLivres) ? ` (até às ${vagasLivres} vagas livres)` : ''}</label>
+                {mostrados.map((p) => (
+                  <div key={p.id} className="list-group-item d-flex align-items-center gap-2">
+                    <input type="checkbox" className="form-check-input" checked={marcados.has(p.id)} onChange={() => alternar(p.id)} aria-label={`Escolher ${p.nome}`} />
                     <Foto pessoaId={p.id} fotoId={p.fotoId} nome={p.nome} />
-                    <span className="flex-grow-1"><b>{p.postoAbreviatura ? `${p.postoAbreviatura} ` : ''}{p.nome}</b><div className="small text-muted">{[p.nip ? `NIP ${p.nip}` : p.numeroAgente && `Agente ${p.numeroAgente}`, p.unidadeNome].filter(Boolean).join(' · ')}</div></span>
-                    <i className="fa fa-plus text-success" />
-                  </button>
+                    <span className="flex-grow-1"><b>{p.postoAbreviatura ? `${p.postoAbreviatura} ` : ''}{p.nome}</b><div className="small text-muted">{[p.nip ? `NIP ${p.nip}` : p.numeroAgente && `Agente ${p.numeroAgente}`, p.ramo, p.unidadeNome || p.unidadeOrigem, p.bi && `BI ${p.bi}`].filter(Boolean).join(' · ')}</div></span>
+                    <button type="button" className="btn btn-sm btn-white" disabled={aJuntar} onClick={() => juntar([p])} title="Pôr só este"><i className="fa fa-plus text-success" /></button>
+                  </div>
                 ))}
               </div>
             )}
-            {termo.length >= 2 && !achados.length && <div className="small text-muted mt-2">Ninguém com ficha encontrado. <Link to="/estudantes">Registe o estudante</Link> e volte aqui.</div>}
+            {comFiltro && !achados.length && <div className="small text-muted mt-2">Ninguém com ficha encontrado. <Link to="/estudantes">Registe o estudante</Link> e volte aqui.</div>}
           </div>
         ) : <div className="alert alert-warning py-2 small">A turma está cheia: para pôr mais alguém, aumente as vagas (Editar o curso).</div>}
         <div className="table-responsive">

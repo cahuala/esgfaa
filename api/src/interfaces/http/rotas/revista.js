@@ -68,6 +68,8 @@ export function rotasRevistaPainel({ servicos, config, privados }) {
   r.put('/numeros/:id/textos', validar({ params: pId, body: z.object({ ids: z.array(E.idNumerico).max(80) }) }), async (req, res) => res.json(await nm.definirTextos(ctx(req), req.dados.params.id, req.dados.body.ids)))
   r.get('/numeros/:id/montagem/:lingua', validar({ params: lingua }), async (req, res) => res.json(await nm.montagem(ctx(req), req.dados.params.id, req.dados.params.lingua)))
   r.put('/numeros/:id/sumario/:lingua', validar({ params: lingua, body: z.object({ linhas: z.array(z.object({ titulo: curto(300), autor: curto(300), pagina: z.number().int().min(0).max(999), seccao: curto(100) })).max(200), fechar: z.boolean().optional() }) }), async (req, res) => res.json(await nm.guardarSumario(ctx(req), req.dados.params.id, req.dados.params.lingua, req.dados.body)))
+  r.put('/numeros/:id/pdf/:lingua', ficheiro, validar({ params: lingua }), async (req, res) => res.json(await nm.guardarPdf(ctx(req), req.dados.params.id, req.dados.params.lingua, req.ficheiro)))
+  r.delete('/numeros/:id/pdf/:lingua', validar({ params: lingua }), async (req, res) => res.json(await nm.guardarPdf(ctx(req), req.dados.params.id, req.dados.params.lingua, null)))
   r.post('/numeros/:id/reabrir', validar({ params: pId }), async (req, res) => res.json(await nm.reabrir(ctx(req), req.dados.params.id)))
   return r
 }
@@ -81,6 +83,12 @@ export function rotasRevistaPublicas({ servicos, config, privados }) {
   r.get('/info', async (req, res) => res.json(await s.infoPublica()))
   r.post('/enviar', ficheiro, validar({ body: camposTexto }), async (req, res) => res.status(201).json(await s.receber(quem(req), { ...req.dados.body, autores: lerAutores(req.dados.body.autores) }, req.ficheiro)))
   r.post('/estado', validar({ body: z.object({ codigo: z.string().max(30), email: z.string().max(200) }) }), async (req, res) => res.json(await s.estadoParaAutor(req.dados.body)))
+  // os números publicados (o site mostra-os: a capa, o sumário e o PDF)
+  const nm = servicos.revistaNumeros
+  const ling = z.object({ lingua: z.string().max(5).optional() })
+  r.get('/numeros', validar({ query: ling }), async (req, res) => { res.set('Cache-Control', 'public, max-age=300'); res.json(await nm.publicados(req.dados.query.lingua)) })
+  r.get('/numeros/:id/capa', validar({ params: pId }), async (req, res) => enviarFicheiro(req, res, await nm.ficheiroPublico(req.dados.params.id, 'capa'), { soLeitura: true }))
+  r.get('/numeros/:id/pdf', validar({ params: pId, query: ling }), async (req, res) => enviarFicheiro(req, res, await nm.ficheiroPublico(req.dados.params.id, 'pdf', req.dados.query.lingua), { soLeitura: req.query.descarregar !== '1' }))
   r.post('/corrigir', ficheiro, validar({ body: z.object({ codigo: z.string().max(30), email: z.string().max(200), nota: curto(1500) }) }), async (req, res) => res.json(await s.corrigir(req.dados.body, req.ficheiro)))
   return r
 }

@@ -63,4 +63,22 @@ describe('Revista: montagem automática do número', () => {
     assert.equal(f.sumario.pt[0].pagina, 4)
     assert.equal((await paginador.delete(`/api/admin/revista/numeros/${n.id}`)).status, 409)
   })
+
+  it('publicar no site: o PDF de cada língua; o site lê os números publicados, a capa e o PDF', async () => {
+    const n = (await paginador.get('/api/admin/revista/numeros').expect(200)).body[0]
+    assert.deepEqual((await amb.http().get('/api/revista/numeros').expect(200)).body, [])
+    const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n')
+    assert.equal((await paginador.put(`/api/admin/revista/numeros/${n.id}/pdf/pt`).attach('ficheiro', PNG, { filename: 'x.png', contentType: 'image/png' })).status, 400)
+    const r = (await paginador.put(`/api/admin/revista/numeros/${n.id}/pdf/pt`).attach('ficheiro', PDF, { filename: 'revista.pdf', contentType: 'application/pdf' }).expect(200)).body
+    assert.deepEqual(r.pdfs, ['pt'])
+    const pub = (await amb.http().get('/api/revista/numeros?lingua=ru').expect(200)).body
+    assert.equal(pub.length, 1)
+    assert.equal(pub[0].lingua, 'pt')
+    assert.equal(pub[0].sumario[0].pagina, 4)
+    const f = await amb.http().get(`/api/revista/numeros/${n.id}/pdf?lingua=ru`).expect(200)
+    assert.equal(f.headers['content-type'], 'application/pdf')
+    await paginador.delete(`/api/admin/revista/numeros/${n.id}/pdf/pt`).expect(200)
+    assert.deepEqual((await amb.http().get('/api/revista/numeros').expect(200)).body, [])
+    assert.equal((await amb.http().get(`/api/revista/numeros/${n.id}/pdf`)).status, 404)
+  })
 })

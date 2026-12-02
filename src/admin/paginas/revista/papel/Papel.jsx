@@ -181,6 +181,17 @@ export default function Papel() {
       setAviso(fechar ? 'Sumário guardado e número fechado.' : 'Sumário guardado (com as páginas).')
     } catch (erro) { setAviso(erro.message) }
   }
+  // depois de imprimir: o PDF guardado vai para o site, com o sumário (as páginas) desta montagem
+  const publicar = async (ficheiro) => {
+    if (!ficheiro) return
+    try {
+      await api(`/revista/numeros/${id}/sumario/${lingua}`, { metodo: 'PUT', corpo: { linhas: estado.sumario } })
+      const fd = new FormData()
+      fd.append('ficheiro', ficheiro)
+      await api(`/revista/numeros/${id}/pdf/${lingua}`, { metodo: 'PUT', formulario: fd })
+      setAviso('Publicado no site: a capa, o sumário com as páginas e o PDF.')
+    } catch (erro) { setAviso(erro.message) }
+  }
   const { m, paginas } = estado
   const pares = paginas ? [[paginas[0]], ...Array.from({ length: Math.ceil((paginas.length - 1) / 2) }, (_, i) => paginas.slice(1 + i * 2, 3 + i * 2))] : []
   const paginador = pode('revista.paginar') || pode('revista.gerir')
@@ -196,6 +207,7 @@ export default function Papel() {
           <option value={0.35}>35%</option><option value={0.5}>50%</option><option value={0.75}>75%</option><option value={1}>100%</option>
         </select>
         {paginas && <button type="button" className="rv-principal" onClick={() => window.print()}>Imprimir / guardar em PDF</button>}
+        {paginas && paginador && <label className="rv-principal" style={{ margin: 0, borderRadius: 6, padding: '6px 12px', cursor: 'pointer' }} title="Escolha o PDF que guardou ao imprimir">Publicar no site…<input type="file" accept="application/pdf" hidden onChange={(ev) => { publicar(ev.target.files?.[0]); ev.target.value = '' }} /></label>}
         {paginas && paginador && <button type="button" onClick={() => guardar(false)}>Guardar o sumário</button>}
         {paginas && paginador && m?.numero.estado !== 'fechado' && <button type="button" onClick={() => guardar(true)}>Fechar o número</button>}
         {aviso && <span className="rv-aviso">{aviso}</span>}

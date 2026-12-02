@@ -167,6 +167,21 @@ export function NumeroRevista() {
           )}
         </div>
       </fieldset>
+      {/* a publicação fica fora do bloco fechado: depois de publicar uma língua, publicam-se as outras */}
+      <div className="row"><div className="col-xl-7">
+          <Painel titulo={<><i className="fa fa-globe me-2" />{tx('Publicação no site')}</>}>
+          <p className="small text-muted">{tx('Monte o número em papel, imprima-o em PDF («Guardar como PDF») e carregue aqui o PDF de cada língua. Com o PDF, o número fica publicado: aparece no site com a capa, o sumário (com as páginas) e o PDF para ler e descarregar.')}</p>
+          <ul className="list-group">
+            {Object.entries(LINGUAS).map(([k, v]) => (
+              <li key={k} className="list-group-item d-flex align-items-center gap-2">
+                <span className="flex-grow-1">{v}{n.pdfs?.includes(k) ? <span className="badge bg-success ms-2">{tx('publicado')}</span> : <span className="badge bg-light text-muted border ms-2">{tx('por publicar')}</span>}{n.sumario?.[k] && <span className="small text-muted ms-2">{tx('sumário guardado')}</span>}</span>
+                {pagina && <label className="btn btn-sm btn-white mb-0"><i className="fa fa-upload me-1" />{n.pdfs?.includes(k) ? tx('Substituir o PDF') : tx('Carregar o PDF')}<input type="file" accept="application/pdf" hidden onChange={(e) => { const fch = e.target.files?.[0]; e.target.value = ''; if (!fch) return; const fd = new FormData(); fd.append('ficheiro', fch); api(`/revista/numeros/${id}/pdf/${k}`, { metodo: 'PUT', formulario: fd }).then((x) => { setN(x); setAviso({ texto: n.sumario?.[k] ? tx('Publicado no site ({0}).', { 0: v }) : tx('Publicado no site ({0}). Guarde também o sumário em «Montar em papel», para o site mostrar as páginas.', { 0: v }) }) }).catch(falhou) }} /></label>}
+                {pagina && n.pdfs?.includes(k) && <button type="button" className="btn btn-sm btn-white text-danger" onClick={() => window.confirm(tx('Tirar do site o PDF em {0}?', { 0: v })) && api(`/revista/numeros/${id}/pdf/${k}`, { metodo: 'DELETE' }).then(setN).catch(falhou)} aria-label={tx('Tirar do site')}><i className="fa fa-times" /></button>}
+              </li>
+            ))}
+          </ul>
+        </Painel>
+      </div></div>
       {juntar && (
         <Janela titulo={tx('Juntar textos aceites')} onFechar={() => setJuntar(false)}>
           <ul className="list-group">

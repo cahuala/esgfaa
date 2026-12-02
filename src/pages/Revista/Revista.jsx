@@ -88,9 +88,12 @@ function Revista() {
         <div className={styles.autores}>
           <div>
             <TituloSeccao rotulo={t('Para autores')} titulo={t('Publicar na Revista')} />
-            <p>{t('A Revista aceita artigos originais de docentes, oficiais-alunos e investigadores convidados, em português, inglês, francês ou espanhol. Cada proposta é lida por dois revisores do conselho editorial.')}</p>
+            <p>{t('A Revista aceita textos originais de instituições militares e civis — artigos, entrevistas, recensões e outras peças — em português, russo, inglês, espanhol ou francês. Cada artigo é avaliado às cegas e decidido pela direcção da revista.')}</p>
           </div>
-          <Link to="/Contactos#formulario" className={ed.botao}>{t('Enviar uma proposta')}</Link>
+          <div className={styles.acoes}>
+            <Link to="/Revista/enviar" className={ed.botao}>{t('Enviar um texto')}</Link>
+            <Link to="/Revista/acompanhar" className={ed.botaoContorno}>{t('Acompanhar um envio')}</Link>
+          </div>
         </div>
       </section>
     </main>

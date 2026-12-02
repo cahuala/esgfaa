@@ -7,6 +7,7 @@ import Foto from '../componentes/Foto'
 import Carregar from '../componentes/Carregar'
 import { reduzirFoto } from '../fotos'
 import Tabela from '../componentes/Tabela'
+import RelatorioLista from '../componentes/RelatorioLista'
 import { Cabecalho, Campo, Carregando, Erro, Escolha, EscolhaCategoriaDocente, InputData, Modal, Painel } from '../componentes/Ui'
 import { imprimirFichas } from '../../admin/paginas/pessoal/fichasAcesso'
 import { textoDespacho } from '../despacho'
@@ -114,6 +115,7 @@ export default function Academicos({ tipo }) {
   const [novo, setNovo] = useState(false)
   const [emails, setEmails] = useState(false)
   const [aImprimir, setAImprimir] = useState(false)
+  const [relatorio, setRelatorio] = useState(false)
   const SEM_FILTRO = { ramo: '', origem: '', unidade: '', orgao: '', curso: '', portal: '', tipoDocente: '', categoriaDocente: '', genero: '' }
   const [filtro, setFiltro] = useState(SEM_FILTRO)
   const ligado = Boolean(dados?.portalLigado)
@@ -198,6 +200,24 @@ export default function Academicos({ tipo }) {
     try { await (formato === 'excel' ? documentoExcel(d) : documentoPdf(d)) } catch (e) { avisar(e.message, 'erro') }
   }
   const porEntregar = lista.filter((p) => comConta(p) && !p.portal.conta.ultimoAcesso)
+  // o relatório à medida: todos os campos da tabela (os mostrados vêm marcados) e mais alguns da ficha
+  const disciplinasDe = (p) => p._disc ?? [...new Set(doAno(p).map((a) => a.curso).filter(Boolean))].join('; ')
+  const camposRelatorio = [
+    ...colunas.filter((c) => !['escolher', 'portal'].includes(c.chave)).map((c) => ({ chave: c.chave, titulo: c.chave === 'ano' ? (tipo === 'estudante' ? 'Curso' : 'Disciplinas') : c.titulo, valor: c.chave === 'ano' ? disciplinasDe : c.valor, padrao: !c.oculta && c.chave !== 'conta' })),
+    { chave: 'ramo', titulo: 'Ramo', valor: (p) => ref.ramos?.[p.ramo]?.nome ?? p.ramo ?? '' },
+    { chave: 'email', titulo: 'E-mail', valor: (p) => p.email || '' },
+    { chave: 'nomeGuerra', titulo: 'Nome de guerra', valor: (p) => p.nomeGuerra || '' },
+    { chave: 'naturalidade', titulo: 'Naturalidade', valor: (p) => p.naturalidade || '' },
+    { chave: 'provincia', titulo: 'Província', valor: (p) => p.provincia || '' },
+    { chave: 'nacionalidade', titulo: 'Nacionalidade', valor: (p) => p.nacionalidade || '' },
+    { chave: 'especialidade', titulo: 'Especialidade', valor: (p) => p.especialidade || '' },
+    { chave: 'estadoPortal', titulo: 'Estado no portal', valor: (p) => (p.docentePendente ? 'A aguardar despacho' : nomeEstado[estadoPortal(p.portal)] ?? '') },
+    { chave: 'assinatura', titulo: 'Assinatura', valor: () => '' },
+  ]
+  const gruposRelatorio = [
+    ...(tipo === 'estudante' ? [['curso', 'curso', (p) => doAno(p)[0]?.curso]] : [['disciplina', 'disciplina', (p) => p._disc ?? doAno(p)[0]?.curso], ['tipoDocente', 'tipo de docente', (p) => (p.tipoDocente === 'colaborador' ? 'Colaboradores' : p.tipoDocente === 'efectivo' ? 'Efectivos' : '')], ['categoria', 'categoria', (p) => p.categoriaDocente]]),
+    ['ramo', 'Ramo', (p) => ref.ramos?.[p.ramo]?.nome ?? p.ramo], ['posto', 'posto', postoDe], ['origem', 'origem', textoOrigem], ['unidade', 'órgão / unidade', orgaoDe],
+  ]
 
   return (
     <>
@@ -229,7 +249,8 @@ export default function Academicos({ tipo }) {
           <Escolha valor={filtro.genero} aoMudar={mudarFiltro('genero')} opcoes={[['M', 'Masculino'], ['F', 'Feminino']]} vazio="Ambos os géneros" aria-label="Género" />
           {ligado && <Escolha valor={filtro.portal} aoMudar={mudarFiltro('portal')} opcoes={ESTADOS_PORTAL} vazio="Qualquer estado no portal" aria-label="Estado no portal" />}
           {comFiltro && <button type="button" className="btn btn-sm btn-link text-decoration-none" onClick={() => setFiltro(SEM_FILTRO)}><i className="fa fa-times me-1" />Limpar filtros</button>}
-          <button type="button" className="btn btn-sm btn-outline-secondary ms-auto" disabled={!lista.length} onClick={() => quadroPorPosto('pdf')}><i className="fa fa-table me-1" />Quadro por posto</button>
+          <button type="button" className="btn btn-sm btn-theme ms-auto" disabled={!lista.length} onClick={() => setRelatorio(true)} title="Escolher os campos e imprimir a lista no modelo da Escola"><i className="fa fa-print me-1" />Imprimir a lista</button>
+          <button type="button" className="btn btn-sm btn-outline-secondary" disabled={!lista.length} onClick={() => quadroPorPosto('pdf')}><i className="fa fa-table me-1" />Quadro por posto</button>
           <button type="button" className="btn btn-sm btn-outline-secondary" disabled={!lista.length} onClick={() => quadroPorPosto('excel')} aria-label="Quadro por posto em Excel"><i className="fa fa-file-excel" /></button>
           {editar && ligado && (
             <button type="button" className="btn btn-sm btn-theme" disabled={!escolhidos.size || aImprimir} onClick={fichas}>
@@ -243,6 +264,7 @@ export default function Academicos({ tipo }) {
           )}
         </div>
       </Painel>
+      {relatorio && <RelatorioLista titulo={`${tipo === 'estudante' ? 'Lista dos discentes' : 'Lista dos docentes e das suas disciplinas'}${ano && ano !== 'sem' ? ` — ano lectivo ${ano}` : ''}`} subtitulo={[filtro.curso, comFiltro && 'com os filtros escolhidos'].filter(Boolean).join(' · ')} campos={camposRelatorio} linhas={lista} grupos={gruposRelatorio} expandir={tipo === 'docente' ? { rotulo: 'Uma linha por disciplina', fn: (p) => { const l = [...new Set(doAno(p).map((a) => a.curso).filter(Boolean))]; return l.length ? l.map((d) => ({ ...p, _disc: d })) : [p] } } : null} aoFechar={() => setRelatorio(false)} avisar={avisar} />}
       {novo && <RegistoRapido tipo={tipo} aoFechar={() => setNovo(false)} aoGuardar={(p) => { setNovo(false); avisar(textoDespacho(p) ? `${p.nome}: ${textoDespacho(p)}` : `${p.nome} está na lista dos ${t.titulo.toLowerCase()}. ${ligado ? 'A conta do portal cria-se dentro de momentos; depois imprima a ficha de acesso.' : ''}`); recarregar() }} />}
     </>
   )

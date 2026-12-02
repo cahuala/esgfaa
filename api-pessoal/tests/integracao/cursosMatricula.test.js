@@ -36,6 +36,10 @@ describe('Cursos e matrículas no Pessoal', () => {
       const l = (await adm.get('/api/cursos-matricula?anoLetivo=2026/2027').expect(200)).body
       assert.deepEqual([l[0].inscritos, l[0].vagas, l[0].cheio], [3, 3, true])
       await adm.delete(`/api/cursos-matricula/${c.id}/estudantes/${ps[2].id}`).expect(200)
+      // o curso registado no ano errado muda de ano lectivo, e os estudantes acompanham
+      const m = (await adm.put(`/api/cursos-matricula/${c.id}`).send({ anoLetivo: '2025/2026' }).expect(200)).body
+      assert.deepEqual([m.anoLetivo, m.inscritos], ['2025/2026', 2])
+      assert.equal((await adm.get('/api/cursos-matricula?anoLetivo=2026/2027').expect(200)).body.length, 0)
     } finally { await amb.fechar() }
   })
 })

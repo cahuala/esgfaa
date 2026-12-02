@@ -16,6 +16,7 @@ import Artigos from './pages/Artigos/Artigos'
 import ArtigoDetalhe from './pages/Artigos/ArtigoDetalhe'
 import Revista from './pages/Revista/Revista'
 import RevistaLeitura from './pages/Revista/RevistaLeitura'
+import { RevistaAcompanhar, RevistaEnviar } from './pages/Revista/RevistaEnviar'
 import Contactos from './pages/Contactos/Contactos'
 import BibliotecaSite from './pages/Biblioteca/Biblioteca'
 import Privacidade from './pages/Privacidade/Privacidade'
@@ -44,6 +45,8 @@ function App() {
         <Route path="/Artigos" element={<Artigos />} />
         <Route path="/Artigos/:slug" element={<ArtigoDetalhe />} />
         <Route path="/Revista" element={<Revista />} />
+        <Route path="/Revista/enviar" element={<RevistaEnviar />} />
+        <Route path="/Revista/acompanhar" element={<RevistaAcompanhar />} />
         <Route path="/Revista/:slug" element={<RevistaLeitura />} />
         <Route path="/Cursos" element={<Cursos />} />
         <Route path="/Cursos/:id" element={<CursoDetalhe />} />

@@ -338,9 +338,21 @@ export class ServicoSincronizacao {
   */
   async fichaAcesso(u, pessoaId) {
     exigir(u, 'editar')
-    if (!this.ativa) throw invalido('O Pessoal não está ligado ao Portal Académico.')
-    const s = await this.bd.sincronizacao.findUnique({ where: { pessoaId }, include: { pessoa: { select: { nome: true } } } })
-    if (!s?.contaPortalId) throw invalido('Esta pessoa ainda não tem conta no portal (é docente ou estudante, com e-mail? espere o envio e tente de novo).')
+    if (!this.ativa) throw invalido('O Pessoal não está ligado ao Portal Académico (Gestão Escolar): o administrador do servidor define PORTAL_API_URL e INTEGRACAO_CHAVE.')
+    let s = await this.bd.sincronizacao.findUnique({ where: { pessoaId }, include: { pessoa: { select: { nome: true } } } })
+    if (!s?.contaPortalId) {
+      // ainda sem conta no portal: quem não tem e-mail recebe o e-mail de acesso, e envia-se já (sem esperar a fila)
+      const p = await this.bd.pessoa.findUnique({ where: { id: pessoaId }, select: { nome: true, email: true, vinculo: true, outrosVinculos: true, docentePendente: true } })
+      if (!p) throw invalido('Ficha não encontrada.')
+      const academico = ['docente', 'estudante'].includes(p.vinculo) || (p.outrosVinculos ?? []).some((v) => ['docente', 'estudante'].includes(v))
+      if (!academico) throw invalido(`${p.nome} não é docente nem estudante: só esses têm conta no portal.`)
+      if (p.docentePendente) throw invalido(`${p.nome} ainda espera o despacho do Comandante: a conta do portal cria-se depois do despacho.`)
+      if (!p.email) await this.criarEmailsAcesso(u, { simular: false, pessoaIds: [pessoaId] })
+      await this.bd.sincronizacao.upsert({ where: { pessoaId }, create: { pessoaId }, update: { estado: 'pendente', tentativas: 0, erro: '' } })
+      await this.enviarPendentes().catch(() => {})
+      s = await this.bd.sincronizacao.findUnique({ where: { pessoaId }, include: { pessoa: { select: { nome: true } } } })
+      if (!s?.contaPortalId) throw invalido(s?.erro ? `O portal recusou a conta: ${s.erro}` : 'A conta ainda não foi criada no portal (sem ligação?). Tente de novo dentro de um minuto.')
+    }
     const corpo = JSON.stringify({ contaId: s.contaPortalId, pedidoPor: u.nome || u.email || '' })
     const data = String(Math.floor(this.agora().getTime() / 1000))
     let r

@@ -2205,6 +2205,7 @@ model RevistaNumero {
   capa         String? // a fotografia da capa (caminho na pasta privada)
   editorial    Json                @default("{}") // { pt: { titulo, texto, assina }, ru: {…} }
   sumario      Json                @default("{}") // { pt: [{ titulo, autor, pagina, seccao }], … } (depois de montado)
+  pdfs         Json                @default("{}") // { pt: caminho, ru: … } — o PDF publicado de cada língua (o site mostra-o)
   estado       String              @default("rascunho") // rascunho | fechado
   criadoEm     DateTime            @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm DateTime            @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)

@@ -61,7 +61,7 @@ export class ServicoCursosMatricula {
     exigir(u, 'editar')
     const atual = id ? await this.bd.cursoMatricula.findUnique({ where: { id } }) : null
     if (id && !atual) throw naoEncontrado('Curso não encontrado.')
-    const anoLetivo = atual?.anoLetivo ?? d.anoLetivo
+    const anoLetivo = d.anoLetivo ?? atual?.anoLetivo
     this.#validarAno(anoLetivo)
     const nome = texto(d.nome ?? atual?.nome, 200)
     if (nome.length < 5) throw invalido('Escreva o nome do curso (ex.: 32.º Curso Superior de Comando e Direcção).', 'nome')
@@ -69,17 +69,18 @@ export class ServicoCursosMatricula {
     if (!Number.isInteger(vagas) || vagas < 0 || vagas > 500) throw invalido('Vagas: de 0 (sem limite) a 500.', 'vagas')
     const dados = { nome, sigla: texto(d.sigla ?? atual?.sigla, 20).toUpperCase(), edicao: texto(d.edicao ?? atual?.edicao, 10), vagas }
     if (atual) {
-      const inscritos = await this.bd.anoAcademico.count({ where: { anoLetivo, papel: 'estudante', curso: atual.nome } })
+      const inscritos = await this.bd.anoAcademico.count({ where: { anoLetivo: atual.anoLetivo, papel: 'estudante', curso: atual.nome } })
       if (vagas > 0 && vagas < inscritos) throw invalido(`O curso já tem ${inscritos} estudante(s): as vagas não podem ser menos.`, 'vagas')
     }
     try {
       const c = await this.bd.$transaction(async (tx) => {
-        const r = atual ? await tx.cursoMatricula.update({ where: { id }, data: dados }) : await tx.cursoMatricula.create({ data: { ...dados, anoLetivo, criadoPor: u.nome ?? '' } })
-        // mudou o nome: os estudantes acompanham (o curso das fichas é o nome)
-        if (atual && atual.nome !== nome) await tx.anoAcademico.updateMany({ where: { anoLetivo, papel: 'estudante', curso: atual.nome }, data: { curso: nome } })
+        const r = atual ? await tx.cursoMatricula.update({ where: { id }, data: { ...dados, anoLetivo } }) : await tx.cursoMatricula.create({ data: { ...dados, anoLetivo, criadoPor: u.nome ?? '' } })
+        // mudou o nome ou o ano lectivo: os estudantes acompanham (o curso das fichas é o nome, no ano)
+        const mudou = atual && (atual.nome !== nome || atual.anoLetivo !== anoLetivo)
+        if (mudou) await tx.anoAcademico.updateMany({ where: { anoLetivo: atual.anoLetivo, papel: 'estudante', curso: atual.nome }, data: { curso: nome, anoLetivo } })
         return r
       })
-      if (atual && atual.nome !== nome) await this.#reenviar(anoLetivo, nome)
+      if (atual && (atual.nome !== nome || atual.anoLetivo !== anoLetivo)) await this.#reenviar(anoLetivo, nome)
       await this.auditoria.registar(u, atual ? 'editar_curso_matricula' : 'criar_curso_matricula', `${nome} (${anoLetivo}) · ${vagas || 'sem limite de'} vagas`)
       return this.curso(u, c.id)
     } catch (e) {

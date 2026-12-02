@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ConteudoContexto } from './contexto'
 import { pedido } from './api'
+import { numerosPublicados } from './revista'
 import { useIdioma } from '../i18n/contexto'
 import { aplicarTextos } from '../i18n/aplicar'
 import noticias from '../data/noticias'
@@ -35,12 +36,27 @@ function comImagensDoSite(x) {
   return x
 }
 
+// os do Sistema da Revista primeiro (sem repetir), por data; o mais recente fica em destaque
+function juntarRevistas(sistema, site = []) {
+  if (!sistema.length) return site
+  const slugs = new Set(sistema.map((x) => x.slug))
+  const todas = [...sistema, ...site.filter((x) => !slugs.has(x.slug))].sort((a, b) => String(b.data).localeCompare(String(a.data)))
+  return todas.map((x, i) => ({ ...x, destaque: i === 0 }))
+}
+
 function ConteudoProvider({ children }) {
   const [dados, setDados] = useState(LOCAL)
   const [online, setOnline] = useState(false)
   // traduções que vêm com o site (src/data/traducoes.json): só se carregam fora do português
   const [traducoesLocais, setTraducoesLocais] = useState(null)
   const { lingua } = useIdioma()
+  // os números publicados no Sistema da Revista (no mesmo servidor): juntam-se aos do site, os mais recentes primeiro
+  const [doSistema, setDoSistema] = useState([])
+  useEffect(() => {
+    let ativo = true
+    numerosPublicados(lingua).then((l) => { if (ativo) setDoSistema(l) }).catch(() => {})
+    return () => { ativo = false }
+  }, [lingua])
 
   useEffect(() => {
     if (lingua === 'pt') return undefined
@@ -70,7 +86,7 @@ function ConteudoProvider({ children }) {
   // conteúdos na língua escolhida: a tradução publicada (se houver) por cima do original;
   // cada item fica com _lingua (a língua em que realmente está) para o site poder avisar
   const traduzidos = useMemo(() => {
-    if (lingua === 'pt') return dados
+    if (lingua === 'pt') return { ...dados, revistas: juntarRevistas(doSistema, dados.revistas) }
     // as da API, se houver; sem API (ou enquanto não responde), as que vêm com o site
     const fonte = dados.traducoes || traducoesLocais
     const itens = fonte?.itens || {}
@@ -83,9 +99,10 @@ function ConteudoProvider({ children }) {
     for (const [colecao, campo] of [['noticias', 'slug'], ['artigos', 'slug'], ['eventos', 'id'], ['cursos', 'id'], ['pessoas', 'id'], ['revistas', 'slug']]) {
       r[colecao] = (dados[colecao] || []).map((x) => traduzir(colecao, x, x[campo]))
     }
+    r.revistas = juntarRevistas(doSistema, r.revistas)
     r.paginas = Object.fromEntries(Object.entries(dados.paginas || {}).map(([k, v]) => [k, aplicarTextos(v, itens[`paginas/${k}`]?.[lingua])]))
     return r
-  }, [dados, lingua, traducoesLocais])
+  }, [dados, lingua, traducoesLocais, doSistema])
 
   const valor = useMemo(() => {
     const dados = traduzidos
