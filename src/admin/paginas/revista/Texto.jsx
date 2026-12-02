@@ -5,6 +5,7 @@ import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import { t as tx } from '../../../i18n/linguas'
 import { DECISOES, ESTADOS, LINGUAS, PARECERES, nomeSeccao } from './comum'
+import TextoParaRevista from './TextoParaRevista'
 
 const dataHora = (v) => (v ? new Date(v).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '')
 const data = (v) => (v ? new Date(v).toLocaleDateString('pt-PT') : '')
@@ -82,6 +83,7 @@ export default function Texto() {
             </ul>
           </Painel>
           {editar && <Notas t={t} gravar={(notas) => mudar({ notas })} />}
+          {t.estado === 'aceite' && <TextoParaRevista id={t.id} linguaOriginal={t.lingua} falhou={falhou} avisar={(texto) => setAviso({ texto })} />}
         </div>
         <div className="col-xl-5">
           <Painel titulo={tx('Avaliação científica')} corpo={false}>

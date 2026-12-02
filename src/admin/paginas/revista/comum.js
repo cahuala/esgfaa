@@ -16,3 +16,6 @@ export const PARECERES = { aceitar: tx('Aceitar'), correcoes: tx('Aceitar com co
 // a equipa editorial (vê os textos com os autores); o avaliador só vê o que lhe pedem
 export const daEquipa = (pode) => ['revista.gerir', 'revista.editar', 'revista.decidir', 'revista.traduzir', 'revista.paginar'].some((p) => pode(p))
 export const nomeSeccao = (s) => s?.nome?.pt ?? ''
+const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
+// «2027-06» → «Junho 2027»
+export const mesAno = (d) => { const [a, m] = String(d ?? '').split('-'); return a && m ? `${tx(MESES[Number(m) - 1])} ${a}` : '' }

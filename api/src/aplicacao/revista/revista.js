@@ -205,7 +205,7 @@ export class ServicoRevista {
   async infoPublica() {
     const c = await this.#config()
     const seccoes = (await this.seccoes()).filter((s) => s.ativa).map((s) => ({ id: s.id, nome: s.nome, cor: s.cor, tipos: s.tipos }))
-    return { nome: c.nome, subtitulo: c.subtitulo, edicao: c.edicao, normas: c.normas, linguas: c.linguas, tipos: TIPOS_PECA, seccoes }
+    return { nome: c.nome, subtitulo: c.subtitulo, edicao: c.edicao, normas: c.normas, linguas: c.linguas, tipos: TIPOS_PECA, seccoes, issn: c.issn, periodicidade: c.periodicidade, endereco: c.endereco }
   }
 
   #codigo() {

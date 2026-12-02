@@ -2125,10 +2125,15 @@ model RevistaSubmissao {
   estado        String             @default("recebida")
   ronda         Int                @default(1) // sobe quando o autor envia a versão corrigida
   notas         String             @default("") // notas internas da secretaria (o autor não as vê)
+  // o texto para a revista, em cada língua: { pt: { titulo, resumo, texto }, ru: {…} } (o texto em marcação simples:
+  // «## subtítulo», «> citação em destaque», «![legenda](img:nome)»); as imagens tiradas do Word ficam em «imagens»
+  paginacao     Json               @default("{}")
+  imagens       Json               @default("[]") // [{ nome, caminho, tipo }] (na pasta privada)
   criadoEm      DateTime           @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm  DateTime           @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
   seccao        RevistaSeccao?     @relation(fields: [seccaoId], references: [id], onDelete: SetNull)
   ficheiros     RevistaFicheiro[]
+  noNumero      RevistaNumeroItem?
   avaliacoes    RevistaAvaliacao[]
   decisoes      RevistaDecisao[]
 
@@ -2186,6 +2191,37 @@ model RevistaDecisao {
 
   @@unique([submissaoId, utilizadorId, ronda])
   @@map("revista_decisoes")
+}
+
+// um número da revista: a capa, o editorial e os textos aceites, por ordem; montado em papel (paginado no painel)
+// e impresso em PDF, numa ou em várias línguas. O sumário (com as páginas) fica para o site.
+model RevistaNumero {
+  id           Int                 @id @default(autoincrement())
+  numero       Int                 @unique
+  titulo       String // o tema do número (o dossiê)
+  data         String // AAAA-MM (o mês da edição)
+  capaTitulo   String              @default("") @map("capa_titulo")
+  capaTexto    String              @default("") @map("capa_texto")
+  capa         String? // a fotografia da capa (caminho na pasta privada)
+  editorial    Json                @default("{}") // { pt: { titulo, texto, assina }, ru: {…} }
+  sumario      Json                @default("{}") // { pt: [{ titulo, autor, pagina, seccao }], … } (depois de montado)
+  estado       String              @default("rascunho") // rascunho | fechado
+  criadoEm     DateTime            @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm DateTime            @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  itens        RevistaNumeroItem[]
+
+  @@map("revista_numeros")
+}
+
+model RevistaNumeroItem {
+  id          Int              @id @default(autoincrement())
+  numeroId    Int              @map("numero_id")
+  submissaoId Int              @unique @map("submissao_id") // um texto só entra num número
+  ordem       Int              @default(0)
+  numero      RevistaNumero    @relation(fields: [numeroId], references: [id], onDelete: Cascade)
+  submissao   RevistaSubmissao @relation(fields: [submissaoId], references: [id], onDelete: Cascade)
+
+  @@map("revista_numero_itens")
 }
 
 // as ofertas de acervo à Escola (doações de livros): quem oferece, quando, o ofício, e as obras que entraram por ela

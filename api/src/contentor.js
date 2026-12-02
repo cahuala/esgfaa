@@ -119,6 +119,7 @@ import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
 import { ServicoDoacoesBiblioteca } from './aplicacao/biblioteca/doacoes.js'
 import { ServicoRelatoriosBiblioteca } from './aplicacao/biblioteca/relatorios.js'
 import { ServicoRevista } from './aplicacao/revista/revista.js'
+import { ServicoNumerosRevista } from './aplicacao/revista/numeros.js'
 import { ServicoListas } from './aplicacao/academico/administracao/listas.js'
 import { ServicoAgendamentos } from './aplicacao/biblioteca/agendamentos.js'
 import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibliotecaLeitura.js'
@@ -392,6 +393,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   servicos.fichasPessoal = fichasPessoal
   // o Sistema da Revista (as suas tabelas só existem para ele; nos outros sistemas fica sem uso)
   servicos.revista = new ServicoRevista({ prisma, paginas: r.paginas, utilizadores: r.utilizadores, papeis: r.papeis, auditoria, relogio, privados, cifraDados, correio, registar: (x) => console.error(JSON.stringify(x)) })
+  // a montagem dos números (o texto de cada artigo para a revista, a capa, o editorial, a ordem e o sumário)
+  servicos.revistaNumeros = new ServicoNumerosRevista({ prisma, privados, auditoria, revista: servicos.revista })
   // o Director de curso escolhe-se entre todos os docentes: quem ainda não tem conta no painel recebe-a do Pessoal
   if (servicos.administracaoEscolar?.turmas) servicos.administracaoEscolar.turmas.criarContaDoPessoal = (ctx, ref, papel) => servicos.utilizadores.criarDoPessoal(ctx, { ref, papel }, { directorDeCurso: true })
   servicos.procuraGeral = new ServicoProcuraGeral({ turmas: servicos.administracaoEscolar.turmas, biblioteca: r.biblioteca, leituraBiblioteca: r.bibliotecaLeitura, conteudos: r.conteudos, utilizadores: r.utilizadores })

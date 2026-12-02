@@ -11,6 +11,8 @@ import ConfiguracaoRevista from './paginas/revista/Configuracao'
 import { Avaliar as AvaliarRevista, MinhasAvaliacoes as AvaliacoesRevista } from './paginas/revista/Avaliacoes'
 import { EnviarTexto, EstadoTexto } from './paginas/revista/Publica'
 import { daEquipa } from './paginas/revista/comum'
+import { NumeroRevista, NumerosRevista } from './paginas/revista/Numeros'
+import PapelRevista from './paginas/revista/papel/Papel'
 import Painel from './paginas/Painel'
 import ListaColecao from './paginas/ListaColecao'
 import EditarItem from './paginas/EditarItem'
@@ -103,6 +105,8 @@ function App() {
   if (pathname === '/enviar') return <EnviarTexto />
   if (pathname === '/estado') return <EstadoTexto />
   if (!utilizador) return <Entrar />
+  // o número montado em papel abre sem o menu (para imprimir só as páginas)
+  if (/^\/revista\/numeros\/\d+\/papel$/.test(pathname) && daEquipa(pode)) return <PapelRevista />
 
   return (
     <Layout>
@@ -115,6 +119,8 @@ function App() {
         {daEquipa(pode) && <Route path="/revista/textos/:id" element={<TextoRevista />} />}
         {pode('revista.avaliar') && <Route path="/revista/avaliacoes" element={<AvaliacoesRevista />} />}
         {pode('revista.avaliar') && <Route path="/revista/avaliacoes/:id" element={<AvaliarRevista />} />}
+        {daEquipa(pode) && <Route path="/revista/numeros" element={<NumerosRevista />} />}
+        {daEquipa(pode) && <Route path="/revista/numeros/:id" element={<NumeroRevista />} />}
         {daEquipa(pode) && <Route path="/revista/seccoes" element={<SeccoesRevista />} />}
         {daEquipa(pode) && <Route path="/revista/configuracao" element={<ConfiguracaoRevista />} />}
         <Route path="/colecao/:colecao" element={<PorEndereco><ListaColecao /></PorEndereco>} />

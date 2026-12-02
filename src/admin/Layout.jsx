@@ -332,6 +332,7 @@ function Layout({ children }) {
               { para: '/revista', icone: 'fa-home', texto: tx('Painel da revista'), fim: true, ver: pode('revista.ver') || pode('revista.avaliar') },
               { para: '/revista/textos', icone: 'fa-file-alt', texto: tx('Textos'), ver: daEquipa(pode) },
               { para: '/revista/avaliacoes', icone: 'fa-clipboard-check', texto: tx('As minhas avaliações'), ver: pode('revista.avaliar') },
+              { para: '/revista/numeros', icone: 'fa-book-open', texto: tx('Números (montagem)'), ver: daEquipa(pode) },
               { para: '/revista/seccoes', icone: 'fa-layer-group', texto: tx('Secções'), ver: daEquipa(pode) },
               { para: '/revista/configuracao', icone: 'fa-cog', texto: tx('Configuração'), ver: daEquipa(pode) },
             ]} />

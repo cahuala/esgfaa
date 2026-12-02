@@ -124,3 +124,10 @@ export async function obterFicheiro(caminho, nome = 'documento', { abrir = false
 export function abrirFicheiro(id, nome = 'documento') {
   return obterFicheiro(`/academico/ficheiros/${id}`, nome)
 }
+
+// um ficheiro pedido com a sessão, como endereço local (para mostrar imagens privadas numa página); revogue-o depois
+export async function urlDoFicheiro(caminho) {
+  const r = await fetch(`${API_URL}/api/admin${caminho}`, comSessao())
+  if (!r.ok) throw new Error(r.status === 404 ? tx('Ficheiro não encontrado.') : tx('Erro {0}', { 0: r.status }))
+  return URL.createObjectURL(await r.blob())
+}

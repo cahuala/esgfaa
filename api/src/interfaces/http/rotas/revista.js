@@ -49,6 +49,26 @@ export function rotasRevistaPainel({ servicos, config, privados }) {
   r.get('/avaliacoes', async (req, res) => res.json(await s.minhasAvaliacoes(ctx(req))))
   r.get('/avaliacoes/:id', validar({ params: pId }), async (req, res) => res.json(await s.avaliacao(ctx(req), req.dados.params.id)))
   r.post('/avaliacoes/:id', validar({ params: pId, body: z.object({ parecer: z.enum(['aceitar', 'correcoes', 'recusar']).optional(), paraAutor: curto(8000), paraEditor: curto(4000), recusar: z.boolean().optional() }) }), async (req, res) => res.json(await s.entregarParecer(ctx(req), req.dados.params.id, req.dados.body)))
+  // a montagem dos números
+  const nm = servicos.revistaNumeros
+  const lingua = z.object({ id: E.idNumerico, lingua: z.string().max(5) })
+  r.get('/textos/:id/paginacao', validar({ params: pId }), async (req, res) => res.json(await nm.paginacao(ctx(req), req.dados.params.id)))
+  r.post('/textos/:id/extrair', validar({ params: pId }), async (req, res) => res.json(await nm.extrair(ctx(req), req.dados.params.id)))
+  r.put('/textos/:id/paginacao/:lingua', validar({ params: lingua, body: z.object({ titulo: curto(300), resumo: curto(4000), texto: z.string().max(400_000).optional() }) }), async (req, res) => res.json(await nm.guardarPaginacao(ctx(req), req.dados.params.id, req.dados.params.lingua, req.dados.body)))
+  r.get('/textos/:id/imagens/:nome', validar({ params: z.object({ id: E.idNumerico, nome: z.string().regex(/^imagem\d+\.\w{3,4}$/) }) }), async (req, res) => enviarFicheiro(req, res, await nm.imagem(ctx(req), req.dados.params.id, req.dados.params.nome)))
+  r.get('/numeros', async (req, res) => res.json(await nm.listar(ctx(req))))
+  r.get('/numeros-disponiveis', async (req, res) => res.json(await nm.disponiveis(ctx(req))))
+  const numero = z.object({ numero: z.coerce.number().int().optional(), data: curto(7), titulo: curto(200), capaTitulo: curto(200), capaTexto: curto(400), editorial: z.record(z.string().max(5), z.object({ titulo: curto(200), texto: z.string().max(20_000).optional(), assina: curto(300) })).optional() })
+  r.post('/numeros', validar({ body: numero }), async (req, res) => res.status(201).json(await nm.guardar(ctx(req), null, req.dados.body)))
+  r.get('/numeros/:id', validar({ params: pId }), async (req, res) => res.json(await nm.numero(ctx(req), req.dados.params.id)))
+  r.put('/numeros/:id', validar({ params: pId, body: numero }), async (req, res) => res.json(await nm.guardar(ctx(req), req.dados.params.id, req.dados.body)))
+  r.delete('/numeros/:id', validar({ params: pId }), async (req, res) => { await nm.apagar(ctx(req), req.dados.params.id); res.status(204).end() })
+  r.put('/numeros/:id/capa', ficheiro, validar({ params: pId }), async (req, res) => res.json(await nm.capa(ctx(req), req.dados.params.id, req.ficheiro)))
+  r.get('/numeros/:id/capa', validar({ params: pId }), async (req, res) => enviarFicheiro(req, res, await nm.ficheiroCapa(ctx(req), req.dados.params.id)))
+  r.put('/numeros/:id/textos', validar({ params: pId, body: z.object({ ids: z.array(E.idNumerico).max(80) }) }), async (req, res) => res.json(await nm.definirTextos(ctx(req), req.dados.params.id, req.dados.body.ids)))
+  r.get('/numeros/:id/montagem/:lingua', validar({ params: lingua }), async (req, res) => res.json(await nm.montagem(ctx(req), req.dados.params.id, req.dados.params.lingua)))
+  r.put('/numeros/:id/sumario/:lingua', validar({ params: lingua, body: z.object({ linhas: z.array(z.object({ titulo: curto(300), autor: curto(300), pagina: z.number().int().min(0).max(999), seccao: curto(100) })).max(200), fechar: z.boolean().optional() }) }), async (req, res) => res.json(await nm.guardarSumario(ctx(req), req.dados.params.id, req.dados.params.lingua, req.dados.body)))
+  r.post('/numeros/:id/reabrir', validar({ params: pId }), async (req, res) => res.json(await nm.reabrir(ctx(req), req.dados.params.id)))
   return r
 }
 
