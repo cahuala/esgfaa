@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../api'
 import { useSessao } from '../../sessaoContexto'
-import { Carregando, Erro } from '../../componentes/Ui'
+import { Carregando, Erro, Painel } from '../../componentes/Ui'
+import { BarrasClicaveis, CartaoEstado, CartaoNumero } from '../../componentes/PainelCartoes'
 import { t as tx } from '../../../i18n/linguas'
 import { ESTADOS, LINGUAS, daEquipa, mesAno } from './comum'
 import './revista.css'
@@ -13,7 +14,7 @@ import './revista.css'
   decisão, avaliações em atraso), o circuito dos textos por fase, os últimos textos, as línguas, as instituições
   e os números da revista. Tudo leva à lista correspondente.
 */
-const FASES = ['recebida', 'em_avaliacao', 'em_decisao', 'correcoes', 'aceite', 'recusada']
+const FASES = [['recebida', 'fa-inbox'], ['em_avaliacao', 'fa-user-secret'], ['em_decisao', 'fa-gavel'], ['correcoes', 'fa-edit'], ['aceite', 'fa-check'], ['recusada', 'fa-times']]
 const data = (v) => (v ? new Date(v).toLocaleDateString('pt-PT') : '')
 
 export default function PainelRevista() {
@@ -24,8 +25,6 @@ export default function PainelRevista() {
   if (erro) return <Erro texto={erro} />
   if (!d) return <Carregando />
   const equipa = daEquipa(pode)
-  const maxLingua = Math.max(1, ...(d.porLingua ?? []).map(([, n]) => n))
-  const maxInst = Math.max(1, ...(d.porInstituicao ?? []).map(([, n]) => n))
   return (
     <div className="rv-painel">
       <header className="rv-mancha">
@@ -38,38 +37,30 @@ export default function PainelRevista() {
       </header>
 
       {(d.porDecidir > 0 || d.minhasAvaliacoes > 0) && (
-        <div className="rv-espera">
-          {d.porDecidir > 0 && <Link to="/revista/textos?estado=em_decisao" className="rv-espera-item rv-decidir"><i className="fa fa-gavel" /><div><b>{tx('{0} texto(s) à espera da sua decisão', { 0: d.porDecidir })}</b><span>{tx('Aprovar, pedir correcções ou recusar.')}</span></div></Link>}
-          {d.minhasAvaliacoes > 0 && <Link to="/revista/avaliacoes" className="rv-espera-item rv-avaliar"><i className="fa fa-clipboard-check" /><div><b>{tx('{0} avaliação(ões) por entregar', { 0: d.minhasAvaliacoes })}</b><span>{tx('Os textos que lhe pediram para avaliar (às cegas).')}</span></div></Link>}
+        <div className="row">
+          {d.porDecidir > 0 && <CartaoNumero coluna="col-xl-6 col-md-6" cor="bg-red" icone="fa-gavel" titulo={tx('À espera da sua decisão')} valor={d.porDecidir} extra={tx('Aprovar, pedir correcções ou recusar')} para="/revista/textos?estado=em_decisao" />}
+          {d.minhasAvaliacoes > 0 && <CartaoNumero coluna="col-xl-6 col-md-6" cor="bg-orange" icone="fa-clipboard-check" titulo={tx('Avaliações por entregar')} valor={d.minhasAvaliacoes} extra={tx('Os textos que lhe pediram para avaliar (às cegas)')} para="/revista/avaliacoes" />}
         </div>
       )}
 
       {equipa && (
         <>
-          <div className="rv-numeros">
-            <Link to="/revista/textos" className="rv-numero"><span>{tx('Textos recebidos')}</span><b>{d.total ?? 0}</b><small>{tx('{0} este ano', { 0: d.desteAno ?? 0 })}</small></Link>
-            <Link to="/revista/textos?estado=aceite" className="rv-numero"><span>{tx('Taxa de aceitação')}</span><b>{d.aceitacao === null || d.aceitacao === undefined ? '—' : `${d.aceitacao}%`}</b><small>{tx('dos textos já decididos')}</small></Link>
-            <Link to="/revista/textos?estado=em_decisao" className="rv-numero"><span>{tx('Tempo até à decisão')}</span><b>{d.diasAteDecisao === null || d.diasAteDecisao === undefined ? '—' : tx('{0} dias', { 0: d.diasAteDecisao })}</b><small>{tx('em média, da entrada à decisão')}</small></Link>
-            <Link to="/revista/textos?estado=em_avaliacao" className={`rv-numero ${d.avaliacoesAtrasadas ? 'rv-alerta' : ''}`}><span>{tx('Avaliações em atraso')}</span><b>{d.avaliacoesAtrasadas ?? 0}</b><small>{tx('passaram do prazo')}</small></Link>
+          <div className="row">
+            <CartaoNumero cor="bg-dark" icone="fa-file-alt" titulo={tx('Textos recebidos')} valor={d.total ?? 0} extra={tx('{0} este ano', { 0: d.desteAno ?? 0 })} para="/revista/textos" />
+            <CartaoNumero cor="bg-red" icone="fa-check-circle" titulo={tx('Taxa de aceitação')} valor={d.aceitacao === null || d.aceitacao === undefined ? '—' : `${d.aceitacao}%`} extra={tx('dos textos já decididos')} para="/revista/textos?estado=aceite" />
+            <CartaoNumero cor="bg-orange" icone="fa-hourglass-half" titulo={tx('Tempo até à decisão')} valor={d.diasAteDecisao === null || d.diasAteDecisao === undefined ? '—' : tx('{0} dias', { 0: d.diasAteDecisao })} extra={tx('em média, da entrada à decisão')} para="/revista/textos?estado=em_decisao" />
+            <CartaoNumero cor="bg-teal" icone="fa-user-clock" titulo={tx('Avaliações em atraso')} valor={d.avaliacoesAtrasadas ?? 0} extra={tx('passaram do prazo')} para="/revista/textos?estado=em_avaliacao" />
           </div>
 
-          <section className="rv-bloco">
-            <h2>{tx('O circuito dos textos')}</h2>
-            <div className="rv-circuito">
-              {FASES.map((k, i) => (
-                <Link key={k} to={`/revista/textos?estado=${k}`} className={`rv-fase rv-fase-${k}`}>
-                  <span className="rv-fase-n">{i + 1}</span>
-                  <span className="rv-fase-nome">{ESTADOS[k][0]}</span>
-                  <b>{d.contagem[k] ?? 0}</b>
-                </Link>
-              ))}
+          <Painel titulo={tx('O circuito dos textos')}>
+            <div className="row">
+              {FASES.map(([k, icone]) => <CartaoEstado key={k} icone={icone} titulo={ESTADOS[k][0]} valor={d.contagem[k] ?? 0} alerta={k === 'em_decisao' && d.contagem[k] > 0} bom={k === 'aceite' && d.contagem[k] > 0} para={`/revista/textos?estado=${k}`} />)}
             </div>
-            <p className="rv-nota">{tx('As instituições enviam os textos no site da Escola (Revista › Enviar um texto) ou por e-mail: a secretaria regista-os em «Textos recebidos». Os avaliadores dão o parecer às cegas; o texto só é aceite com o «sim» de todos os directores.')}</p>
-          </section>
+            <p className="small text-muted mb-0">{tx('As instituições enviam os textos no site da Escola (Revista › Enviar um texto) ou por e-mail: a secretaria regista-os em «Textos recebidos». Os avaliadores dão o parecer às cegas; o texto só é aceite com o «sim» de todos os directores.')}</p>
+          </Painel>
 
           <div className="rv-duas">
-            <section className="rv-bloco">
-              <h2>{tx('Últimos textos')}<Link to="/revista/textos">{tx('Ver todos')} →</Link></h2>
+            <Painel titulo={tx('Últimos textos')} acoes={<Link to="/revista/textos" className="btn btn-xs btn-white">{tx('Ver todos')}</Link>}>
               {!(d.ultimos ?? []).length && <p className="rv-nota">{tx('Ainda não chegou nenhum texto.')}</p>}
               <ul className="rv-lista">
                 {(d.ultimos ?? []).map((x) => (
@@ -82,9 +73,8 @@ export default function PainelRevista() {
                   </li>
                 ))}
               </ul>
-            </section>
-            <section className="rv-bloco">
-              <h2>{tx('Números da revista')}<Link to="/revista/numeros">{tx('Montagem')} →</Link></h2>
+            </Painel>
+            <Painel titulo={tx('Números da revista')} acoes={<Link to="/revista/numeros" className="btn btn-xs btn-white">{tx('Montagem')}</Link>}>
               {!(d.numeros ?? []).length && <p className="rv-nota">{tx('Ainda não há números. Crie o primeiro em «Números».')}</p>}
               <div className="rv-capas">
                 {(d.numeros ?? []).map((n) => (
@@ -96,24 +86,16 @@ export default function PainelRevista() {
                   </Link>
                 ))}
               </div>
-            </section>
+            </Painel>
           </div>
 
           <div className="rv-duas">
-            <section className="rv-bloco">
-              <h2>{tx('Línguas dos textos')}</h2>
-              {(d.porLingua ?? []).map(([k, n]) => (
-                <div key={k} className="rv-barra"><span>{LINGUAS[k] ?? k}</span><i><em style={{ width: `${(n / maxLingua) * 100}%` }} /></i><b>{n}</b></div>
-              ))}
-              {!(d.porLingua ?? []).length && <p className="rv-nota">—</p>}
-            </section>
-            <section className="rv-bloco">
-              <h2>{tx('Instituições que enviam')}</h2>
-              {(d.porInstituicao ?? []).map(([k, n]) => (
-                <div key={k} className="rv-barra"><span title={k}>{k}</span><i><em style={{ width: `${(n / maxInst) * 100}%` }} /></i><b>{n}</b></div>
-              ))}
-              {!(d.porInstituicao ?? []).length && <p className="rv-nota">—</p>}
-            </section>
+            <Painel titulo={tx('Línguas dos textos')}>
+              <BarrasClicaveis linhas={(d.porLingua ?? []).map(([k, v]) => ({ chave: k, nome: LINGUAS[k] ?? k, valor: v, para: `/revista/textos?lingua=${k}` }))} />
+            </Painel>
+            <Painel titulo={tx('Instituições que enviam')}>
+              <BarrasClicaveis linhas={(d.porInstituicao ?? []).map(([k, v]) => ({ chave: k, nome: k, valor: v, para: '/revista/textos' }))} />
+            </Painel>
           </div>
         </>
       )}

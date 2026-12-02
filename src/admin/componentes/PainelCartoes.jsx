@@ -27,9 +27,9 @@ export function CartaoNumero({ cor, icone, titulo, valor, extra, para, aoClicar,
 }
 
 // o cartão pequeno do estado do ano (um número, uma cor de alerta), clicável
-export function CartaoEstado({ icone, titulo, valor, sufixo = '', alerta = false, bom = false, para, dica }) {
+export function CartaoEstado({ icone, titulo, valor, sufixo = '', alerta = false, bom = false, para, dica, coluna = 'col-xl-2 col-md-4 col-6' }) {
   return (
-    <div className="col-xl-2 col-md-4 col-6 mb-3">
+    <div className={`${coluna} mb-3`}>
       <Link to={para} className={`esg-cartao-estado ${alerta ? 'alerta' : bom ? 'bom' : ''}`} title={dica}>
         <i className={`fa ${icone}`} />
         <span className="valor">{valor === null || valor === undefined ? '—' : `${numero(valor)}${sufixo}`}</span>

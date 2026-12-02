@@ -4,6 +4,7 @@ import { api } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import EscolhaPesquisa from '../../componentes/EscolhaPesquisa'
+import { CartaoEstado, CartaoNumero } from '../../componentes/PainelCartoes'
 import { t as tx } from '../../../i18n/linguas'
 
 /*
@@ -27,18 +28,6 @@ const n = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleStri
 const pc = (v) => (v === null || v === undefined ? '—' : `${v}%`)
 const ESTADO_CONTA = (u) => (u.aprovacao ? ['bg-warning text-dark', tx('À espera de aprovação')] : u.ativo ? ['bg-success', tx('Activa')] : ['bg-danger', tx('Bloqueada')])
 const Selo = ({ s }) => <span className="badge" style={{ background: CORES[s.sistema] ?? '#555' }}><i className={`fa ${ICONES[s.sistema] ?? 'fa-server'} me-1`} />{s.nome}</span>
-const Numero = ({ rotulo, valor, nota, cor, alerta, col = 'col-xl-3 col-md-4 col-6' }) => (
-  <div className={`${col} mb-3`}>
-    <div className="card h-100" style={{ borderTop: `3px solid ${alerta ? '#b42318' : cor ?? '#121212'}` }}>
-      <div className="card-body py-2">
-        <div className="small text-muted text-uppercase" style={{ letterSpacing: '.06em', fontSize: 11 }}>{rotulo}</div>
-        <div className="fs-3 fw-bold" style={{ color: alerta ? '#b42318' : undefined }}>{valor}</div>
-        {nota && <div className="small text-muted">{nota}</div>}
-      </div>
-    </div>
-  </div>
-)
-
 // tudo de todos os sistemas (um pedido; actualiza-se sozinho de minuto a minuto)
 function useGeral() {
   const [d, setD] = useState(null)
@@ -103,14 +92,14 @@ function VisaoGeral({ d, itens }) {
       {pes && (
         <Painel titulo={<><i className="fa fa-id-card me-2" style={{ color: CORES.pessoal }} />{tx('Pessoal e Quadros — o efectivo da Escola')}</>}>
           <div className="row">
-            <Numero cor={CORES.pessoal} rotulo={tx('Efectivo')} valor={n(pes.totais.total)} nota={tx('{0} militares · {1} civis', { 0: n(pes.totais.militares), 1: n(pes.totais.civis) })} />
-            <Numero cor={CORES.pessoal} rotulo={tx('Oficiais · Sargentos · Praças')} valor={`${n(pes.totais.oficiais)} · ${n(pes.totais.sargentos)} · ${n(pes.totais.pracas)}`} nota={tx('{0} mulheres', { 0: n(pes.totais.mulheres) })} />
-            <Numero cor={CORES.pessoal} rotulo={tx('Quadro orgânico')} valor={`${n(pes.totais.lugaresOcupados)} / ${n(pes.totais.lugares)}`} nota={tx('lugares ocupados · {0} sem cargo', { 0: n(pes.totais.semCargo) })} />
-            <Numero cor={CORES.pessoal} rotulo={tx('Licenças e propostas')} valor={n(pes.totais.emLicenca)} nota={tx('de licença · {0} proposta(s) a despacho', { 0: n(pes.totais.propostasDespacho) })} alerta={pes.totais.propostasDespacho > 0} />
-            <Numero cor={CORES.pessoal} rotulo={tx('Estudantes')} valor={n(pes.academicos.estudantes)} nota={pes.academicos.anoLetivo ? tx('ano lectivo {0}', { 0: pes.academicos.anoLetivo }) : ''} />
-            <Numero cor={CORES.pessoal} rotulo={tx('Docentes')} valor={n((pes.academicos.colaboradores ?? 0) + (pes.academicos.docentesEfectivos ?? 0))} nota={tx('{0} efectivos · {1} colaboradores', { 0: n(pes.academicos.docentesEfectivos), 1: n(pes.academicos.colaboradores) })} />
-            <Numero cor={CORES.pessoal} rotulo={tx('Reserva este ano')} valor={n(pes.totais.reservaEsteAno)} nota={tx('{0} elegíveis para promoção', { 0: n(pes.totais.elegiveis) })} />
-            <Numero cor={CORES.pessoal} rotulo={tx('Agregados')} valor={n(pes.totais.agregados)} nota={tx('à espera de nomeação')} />
+            <CartaoNumero cor="bg-dark" icone="fa-users" titulo={tx('Efectivo')} valor={n(pes.totais.total)} extra={tx('{0} militares · {1} civis', { 0: n(pes.totais.militares), 1: n(pes.totais.civis) })} para="/" />
+            <CartaoNumero cor="bg-red" icone="fa-star" titulo={tx('Oficiais · Sargentos · Praças')} valor={`${n(pes.totais.oficiais)} · ${n(pes.totais.sargentos)} · ${n(pes.totais.pracas)}`} extra={tx('{0} mulheres', { 0: n(pes.totais.mulheres) })} para="/" />
+            <CartaoNumero cor="bg-orange" icone="fa-sitemap" titulo={tx('Quadro orgânico')} valor={`${n(pes.totais.lugaresOcupados)} / ${n(pes.totais.lugares)}`} extra={tx('lugares ocupados · {0} sem cargo', { 0: n(pes.totais.semCargo) })} para="/" />
+            <CartaoNumero cor="bg-teal" icone="fa-file-signature" titulo={tx('Licenças e propostas')} valor={n(pes.totais.emLicenca)} extra={tx('de licença · {0} proposta(s) a despacho', { 0: n(pes.totais.propostasDespacho) })} para="/decidir" />
+            <CartaoEstado coluna="col-xl-3 col-md-6 col-6" icone="fa-user-graduate" titulo={tx('Estudantes')} valor={n(pes.academicos.estudantes)} dica={pes.academicos.anoLetivo ? tx('ano lectivo {0}', { 0: pes.academicos.anoLetivo }) : ''} para="/estudantes" />
+            <CartaoEstado coluna="col-xl-3 col-md-6 col-6" icone="fa-chalkboard-teacher" titulo={tx('Docentes')} valor={n((pes.academicos.colaboradores ?? 0) + (pes.academicos.docentesEfectivos ?? 0))} dica={tx('{0} efectivos · {1} colaboradores', { 0: n(pes.academicos.docentesEfectivos), 1: n(pes.academicos.colaboradores) })} para="/" />
+            <CartaoEstado coluna="col-xl-3 col-md-6 col-6" icone="fa-hourglass-half" titulo={tx('Reserva este ano')} valor={n(pes.totais.reservaEsteAno)} dica={tx('{0} elegíveis para promoção', { 0: n(pes.totais.elegiveis) })} para="/" />
+            <CartaoEstado coluna="col-xl-3 col-md-6 col-6" icone="fa-user-clock" titulo={tx('Agregados')} valor={n(pes.totais.agregados)} dica={tx('à espera de nomeação')} para="/" />
           </div>
           <div className="row small">
             {[[tx('Por Ramo'), pes.ramo], [tx('Por categoria'), pes.categoria], [tx('Por vínculo'), pes.vinculo]].map(([t, l]) => (l ?? []).length > 0 && (
@@ -124,10 +113,10 @@ function VisaoGeral({ d, itens }) {
       {escola && (
         <Painel titulo={<><i className="fa fa-graduation-cap me-2" style={{ color: CORES.escolar }} />{tx('Ensino — ano lectivo {0}', { 0: escola.anoLetivo ?? '—' })}</>}>
           <div className="row">
-            <Numero cor={CORES.escolar} rotulo={tx('Discentes')} valor={n(g.estudantes)} nota={tx('{0} turma(s)', { 0: g.turmas })} />
-            <Numero cor={CORES.escolar} rotulo={tx('Cadeiras')} valor={n(g.cadeiras)} nota={g.cadeirasSemDocente ? tx('{0} sem docente', { 0: g.cadeirasSemDocente }) : tx('todas com docente')} alerta={g.cadeirasSemDocente > 0} />
-            <Numero cor={CORES.escolar} rotulo={tx('Aproveitamento')} valor={pc(g.taxaAprovacao)} nota={tx('assiduidade {0}', { 0: pc(g.assiduidade) })} />
-            <Numero cor={CORES.escolar} rotulo={tx('Discentes em risco')} valor={n(g.emRisco)} nota={tx('{0} pauta(s) em atraso', { 0: g.pautasEmAtraso })} alerta={g.emRisco > 0 || g.pautasEmAtraso > 0} />
+            <CartaoNumero cor="bg-red" icone="fa-user-graduate" titulo={tx('Discentes')} valor={n(g.estudantes)} extra={tx('{0} turma(s)', { 0: g.turmas })} para="/estudantes" />
+            <CartaoNumero cor="bg-dark" icone="fa-book-open" titulo={tx('Cadeiras')} valor={n(g.cadeiras)} extra={g.cadeirasSemDocente ? tx('{0} sem docente', { 0: g.cadeirasSemDocente }) : tx('todas com docente')} para="/estudantes" />
+            <CartaoNumero cor="bg-orange" icone="fa-chart-line" titulo={tx('Aproveitamento')} valor={pc(g.taxaAprovacao)} extra={tx('assiduidade {0}', { 0: pc(g.assiduidade) })} para="/estudantes" />
+            <CartaoNumero cor="bg-teal" icone="fa-exclamation-triangle" titulo={tx('Discentes em risco')} valor={n(g.emRisco)} extra={tx('{0} pauta(s) em atraso', { 0: g.pautasEmAtraso })} para="/estudantes" />
           </div>
           {escola.turmas.length > 0 && (
             <div className="table-responsive">
@@ -150,25 +139,25 @@ function VisaoGeral({ d, itens }) {
       <div className="row">
         {site && <div className="col-xl-4 col-lg-6"><Painel titulo={<><i className="fa fa-globe me-2" style={{ color: CORES.site }} />{tx('O site da Escola')}</>}>
           <div className="row">
-            <Numero col="col-6" cor={CORES.site} rotulo={tx('Visitas hoje')} valor={n(site.visitas?.hoje?.visitantes ?? site.visitas?.hoje)} />
-            <Numero col="col-6" cor={CORES.site} rotulo={tx('Últimos 30 dias')} valor={n(site.visitas?.mes?.visitantes ?? site.visitas?.mes)} />
+            <CartaoEstado coluna="col-6" icone="fa-eye" titulo={tx('Visitas hoje')} valor={n(site.visitas?.hoje?.visitantes ?? site.visitas?.hoje)} para="/" />
+            <CartaoEstado coluna="col-6" icone="fa-chart-area" titulo={tx('Últimos 30 dias')} valor={n(site.visitas?.mes?.visitantes ?? site.visitas?.mes)} para="/" />
           </div>
           <ul className="list-unstyled small mb-2">{Object.entries(site.totais ?? {}).map(([k, v]) => <li key={k} className="d-flex justify-content-between border-bottom py-1"><span className="text-capitalize">{k}</span><b>{v}{site.rascunhos?.[k] ? <span className="text-muted fw-normal"> · {tx('{0} por publicar', { 0: site.rascunhos[k] })}</span> : null}</b></li>)}</ul>
         </Painel></div>}
         {bib && <div className="col-xl-4 col-lg-6"><Painel titulo={<><i className="fa fa-book me-2" style={{ color: CORES.biblioteca }} />{tx('A biblioteca')}</>}>
           <div className="row">
-            <Numero col="col-6" cor={CORES.biblioteca} rotulo={tx('Obras')} valor={n(bib.obras)} nota={tx('{0} exemplares · {1} digitais', { 0: n(bib.exemplares), 1: n(bib.digitais) })} />
-            <Numero col="col-6" cor={CORES.biblioteca} rotulo={tx('Empréstimos')} valor={n(bib.ativos)} nota={tx('{0} este mês', { 0: n(bib.emprestimosMes) })} />
-            <Numero col="col-6" cor={CORES.biblioteca} rotulo={tx('Em atraso')} valor={n(bib.atrasados)} alerta={bib.atrasados > 0} />
-            <Numero col="col-6" cor={CORES.biblioteca} rotulo={tx('Leitores')} valor={n(bib.leitores)} nota={tx('{0} reserva(s)', { 0: n(bib.reservas) })} />
+            <CartaoEstado coluna="col-6" icone="fa-book" titulo={tx('Obras')} valor={n(bib.obras)} dica={tx('{0} exemplares · {1} digitais', { 0: n(bib.exemplares), 1: n(bib.digitais) })} para="/" />
+            <CartaoEstado coluna="col-6" icone="fa-exchange-alt" titulo={tx('Empréstimos')} valor={n(bib.ativos)} dica={tx('{0} este mês', { 0: n(bib.emprestimosMes) })} para="/" />
+            <CartaoEstado coluna="col-6" icone="fa-clock" titulo={tx('Em atraso')} valor={n(bib.atrasados)} alerta={bib.atrasados > 0} para="/" />
+            <CartaoEstado coluna="col-6" icone="fa-id-badge" titulo={tx('Leitores')} valor={n(bib.leitores)} dica={tx('{0} reserva(s)', { 0: n(bib.reservas) })} para="/" />
           </div>
         </Painel></div>}
         {rev && <div className="col-xl-4 col-lg-6"><Painel titulo={<><i className="fa fa-newspaper me-2" style={{ color: CORES.revista }} />{tx('A revista (Angola — Rússia)')}</>}>
           <div className="row">
-            <Numero col="col-6" cor={CORES.revista} rotulo={tx('Textos')} valor={n(rev.total)} nota={tx('{0} este ano', { 0: n(rev.desteAno) })} />
-            <Numero col="col-6" cor={CORES.revista} rotulo={tx('Em decisão')} valor={n(rev.contagem?.em_decisao ?? 0)} nota={tx('{0} em avaliação', { 0: n(rev.contagem?.em_avaliacao ?? 0) })} />
-            <Numero col="col-6" cor={CORES.revista} rotulo={tx('Aceitação')} valor={pc(rev.aceitacao)} />
-            <Numero col="col-6" cor={CORES.revista} rotulo={tx('Avaliações atrasadas')} valor={n(rev.avaliacoesAtrasadas)} alerta={rev.avaliacoesAtrasadas > 0} />
+            <CartaoEstado coluna="col-6" icone="fa-newspaper" titulo={tx('Textos')} valor={n(rev.total)} dica={tx('{0} este ano', { 0: n(rev.desteAno) })} para="/" />
+            <CartaoEstado coluna="col-6" icone="fa-gavel" titulo={tx('Em decisão')} valor={n(rev.contagem?.em_decisao ?? 0)} dica={tx('{0} em avaliação', { 0: n(rev.contagem?.em_avaliacao ?? 0) })} para="/decidir" />
+            <CartaoEstado coluna="col-6" icone="fa-check-circle" titulo={tx('Aceitação')} valor={pc(rev.aceitacao)} para="/" />
+            <CartaoEstado coluna="col-6" icone="fa-hourglass-end" titulo={tx('Avaliações atrasadas')} valor={n(rev.avaliacoesAtrasadas)} alerta={rev.avaliacoesAtrasadas > 0} para="/" />
           </div>
           {(rev.ultimos ?? []).length > 0 && <ul className="list-unstyled small mb-0">{rev.ultimos.slice(0, 5).map((x) => <li key={x.id} className="border-bottom py-1"><b>{x.titulo}</b><div className="text-muted">{[x.codigo, x.instituicao, dataHora(x.criadoEm)].filter(Boolean).join(' · ')}</div></li>)}</ul>}
         </Painel></div>}
