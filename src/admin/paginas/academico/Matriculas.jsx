@@ -37,7 +37,9 @@ function Matriculas() {
   const [estudantes, setEstudantes] = useState([])
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState(null)
-  const [filtro, setFiltro] = useState({ turma: '', estado: '', q: '' })
+  const [filtro, setFiltro] = useState({ curso: '', turma: '', estado: '', ramo: '', posto: '', numero: '', q: '' })
+  const [cursos, setCursos] = useState([])
+  const [trocar, setTrocar] = useState(null)
   const [nova, setNova] = useState({ turma: '', q: '', escolhidos: [] })
   const [aGravar, setAGravar] = useState(false)
   // sugeridos pelo Pessoal: { [estudanteId]: turmaId } (os marcados para matricular)
@@ -48,6 +50,7 @@ function Matriculas() {
     .then((completas) => { setErro(''); setTurmas(completas.sort((a, b) => a.nome.localeCompare(b.nome))) })
     .catch((e) => setErro(e.message)), [ano])
   useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { api('/colecoes/cursos').then(setCursos).catch(() => {}) }, [])
   useEffect(() => { if (gerir) api('/academico/contas?tipo=estudante').then(setEstudantes).catch(() => {}) }, [gerir])
 
   if (erro) return <Erro texto={erro} onRepetir={carregar} />
@@ -56,7 +59,18 @@ function Matriculas() {
   const linhas = turmas.flatMap((t) => t.matriculas.map((m) => ({ ...m, turma: t })))
   const comTurma = new Set(linhas.filter((m) => m.estado !== 'anulada').map((m) => m.estudante.id))
   const termos = semAcento(filtro.q).split(/\s+/).filter(Boolean)
-  const vistas = linhas.filter((m) => (!filtro.turma || String(m.turma.id) === filtro.turma) && (!filtro.estado || m.estado === filtro.estado) && termos.every((x) => semAcento([m.estudante.nome, m.estudante.numero, m.estudante.dados?.nip, m.estudante.dados?.posto].join(' ')).includes(x)))
+  // os filtros: o curso, a turma, o estado, o Ramo, o posto, com ou sem número e a procura (nome, NIP, n.º, unidade…)
+  const nomeCurso = (id) => cursos.find((c) => c.id === id)?.nome ?? id
+  const cursosDoAno = [...new Set(turmas.map((t) => t.curso))].sort((a, b) => nomeCurso(a).localeCompare(nomeCurso(b)))
+  const turmasDoCurso = turmas.filter((t) => !filtro.curso || t.curso === filtro.curso)
+  const valores = (f) => [...new Set(linhas.map(f).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+  const ramos = valores((m) => m.estudante.dados?.ramo)
+  const postos = valores((m) => m.estudante.dados?.posto)
+  const vistas = linhas.filter((m) => (!filtro.curso || m.turma.curso === filtro.curso) && (!filtro.turma || String(m.turma.id) === filtro.turma) && (!filtro.estado || m.estado === filtro.estado)
+    && (!filtro.ramo || m.estudante.dados?.ramo === filtro.ramo) && (!filtro.posto || m.estudante.dados?.posto === filtro.posto)
+    && (!filtro.numero || (filtro.numero === 'sem' ? !m.numero : Boolean(m.numero)))
+    && termos.every((x) => semAcento([m.estudante.nome, m.estudante.numero, m.estudante.dados?.nip, m.estudante.dados?.posto, m.estudante.dados?.ramo, m.estudante.dados?.unidade, m.estudante.email, m.numero, m.turma.nome].join(' ')).includes(x)))
+  const comFiltros = Object.values(filtro).some(Boolean)
   const semTurma = estudantes.filter((e) => e.ativo !== false && !comTurma.has(e.id))
   const procura = semAcento(nova.q).split(/\s+/).filter(Boolean)
   // os estudantes que o Pessoal diz estarem num curso deste ano e ainda sem turma: a turma proposta
@@ -81,6 +95,19 @@ function Matriculas() {
   }
   const candidatos = semTurma.filter((e) => procura.every((x) => semAcento([e.nome, e.numero, e.dados?.nip].join(' ')).includes(x))).slice(0, 50)
 
+  async function remover(m) {
+    if (!window.confirm(tx('Tirar {0} da turma {1}? Use só para quem foi matriculado por engano (sem notas). Quem já tem notas: mude o estado para «Anulada».', { 0: m.estudante.nome, 1: m.turma.nome }))) return
+    try { await api(`/academico/matriculas/${m.id}`, { metodo: 'DELETE' }); setAviso({ texto: tx('{0} saiu da turma.', { 0: m.estudante.nome }) }); carregar() } catch (e) { setAviso({ tipo: 'erro', texto: e.message }) }
+  }
+  async function substituir(m, novo) {
+    try {
+      const r = await api(`/academico/matriculas/${m.id}/substituir`, { metodo: 'POST', corpo: { estudanteId: novo.id } })
+      setTrocar(null)
+      setAviso({ texto: [tx('{0} entrou no lugar de {1}, com o número {2}.', { 0: novo.nome, 1: m.estudante.nome, 2: r.numero || '—' }), r.anulada ? tx('{0} já tinha notas: a matrícula ficou anulada (no histórico).', { 0: m.estudante.nome }) : ''].filter(Boolean).join(' ') })
+      if (r.fichas?.length) await imprimirFichas(r.fichas)
+      carregar()
+    } catch (e) { setAviso({ tipo: 'erro', texto: e.message }) }
+  }
   async function mudarEstado(m, estado) {
     try { await api(`/academico/matriculas/${m.id}`, { metodo: 'PUT', corpo: { estado } }); setAviso({ texto: tx('Matrícula de {0}: {1}.', { 0: m.estudante.nome, 1: tx(ESTADOS[estado]).toLowerCase() }) }); carregar() } catch (e) { setAviso({ tipo: 'erro', texto: e.message }) }
   }
@@ -99,7 +126,7 @@ function Matriculas() {
     if (fichas.length) await imprimirFichas(fichas)
     carregar()
   }
-  const exportar = () => descarregarCsv(`matriculas-${ano}`, [[tx('Matrículas do ano lectivo {0}', { 0: ano })], [], ['N.º', 'N.º de matrícula', 'NIP', 'Posto', 'Nome', 'Turma', 'Estado'], ...vistas.map((m, i) => [i + 1, m.numero ?? '', m.estudante.dados?.nip ?? '', m.estudante.dados?.posto ?? '', m.estudante.nome, m.turma.nome, ESTADOS[m.estado] ?? m.estado])], { assinaturas: ['O Chefe da Repartição de Administração Escolar'] })
+  const exportar = () => descarregarCsv(`matriculas-${ano}`, [[tx('Matrículas do ano lectivo {0}', { 0: ano })], ...(comFiltros ? [[[filtro.curso && nomeCurso(filtro.curso), filtro.turma && turmas.find((t) => String(t.id) === filtro.turma)?.nome, filtro.estado && ESTADOS[filtro.estado], filtro.ramo, filtro.posto, filtro.q].filter(Boolean).join(' · ')]] : []), [], ['N.º', 'N.º de matrícula', 'NIP', 'Posto', 'Nome', 'Ramo', 'Turma', 'Estado'], ...vistas.map((m, i) => [i + 1, m.numero ?? '', m.estudante.dados?.nip ?? '', m.estudante.dados?.posto ?? '', m.estudante.nome, m.estudante.dados?.ramo ?? '', m.turma.nome, ESTADOS[m.estado] ?? m.estado])], { assinaturas: ['O Chefe da Repartição de Administração Escolar'] })
   const contar = (estado) => linhas.filter((m) => m.estado === estado).length
 
   return (
@@ -138,13 +165,20 @@ function Matriculas() {
           {gerir && <div className="mb-3 text-end"><button type="button" className="btn btn-theme" onClick={() => setJanela(true)}><i className="fa fa-plus me-1" />{tx('Matricular')}</button></div>}
           <Painel titulo={tx('Estudantes matriculados')} corpo={false}>
             <div className="d-flex flex-wrap gap-2 p-2 border-bottom">
+              <select className="form-select form-select-sm w-auto" value={filtro.curso} onChange={(e) => setFiltro({ ...filtro, curso: e.target.value, turma: '' })} aria-label={tx('Curso')}>
+                <option value="">{tx('Todos os cursos')}</option>{cursosDoAno.map((c) => <option key={c} value={c}>{nomeCurso(c)}</option>)}
+              </select>
               <select className="form-select form-select-sm w-auto" value={filtro.turma} onChange={(e) => setFiltro({ ...filtro, turma: e.target.value })} aria-label={tx('Turma')}>
-                <option value="">{tx('Todas as turmas')}</option>{turmas.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                <option value="">{tx('Todas as turmas')}</option>{turmasDoCurso.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
               </select>
               <select className="form-select form-select-sm w-auto" value={filtro.estado} onChange={(e) => setFiltro({ ...filtro, estado: e.target.value })} aria-label={tx('Estado')}>
                 <option value="">{tx('Todos os estados')}</option>{Object.entries(ESTADOS).map(([k, v]) => <option key={k} value={k}>{tx(v)}</option>)}
               </select>
-              <input className="form-control form-control-sm" style={{ maxWidth: 260 }} placeholder={tx('Procurar (nome, NIP, número)')} value={filtro.q} onChange={(e) => setFiltro({ ...filtro, q: e.target.value })} aria-label={tx('Procurar')} />
+              {ramos.length > 0 && <select className="form-select form-select-sm w-auto" value={filtro.ramo} onChange={(e) => setFiltro({ ...filtro, ramo: e.target.value })} aria-label={tx('Ramo')}><option value="">{tx('Todos os Ramos')}</option>{ramos.map((r) => <option key={r} value={r}>{r}</option>)}</select>}
+              {postos.length > 0 && <select className="form-select form-select-sm w-auto" value={filtro.posto} onChange={(e) => setFiltro({ ...filtro, posto: e.target.value })} aria-label={tx('Posto')}><option value="">{tx('Todos os postos')}</option>{postos.map((r) => <option key={r} value={r}>{r}</option>)}</select>}
+              <select className="form-select form-select-sm w-auto" value={filtro.numero} onChange={(e) => setFiltro({ ...filtro, numero: e.target.value })} aria-label={tx('N.º de matrícula')}><option value="">{tx('Com e sem n.º')}</option><option value="com">{tx('Com n.º de matrícula')}</option><option value="sem">{tx('Sem n.º de matrícula')}</option></select>
+              <input className="form-control form-control-sm" style={{ maxWidth: 260 }} placeholder={tx('Procurar (nome, NIP, n.º, Ramo, unidade, e-mail)')} value={filtro.q} onChange={(e) => setFiltro({ ...filtro, q: e.target.value })} aria-label={tx('Procurar')} />
+              {comFiltros && <button type="button" className="btn btn-sm btn-link" onClick={() => setFiltro({ curso: '', turma: '', estado: '', ramo: '', posto: '', numero: '', q: '' })}>{tx('Limpar filtros')}</button>}
               <span className="small text-muted ms-auto align-self-center">{tx('{0} de {1}', { 0: vistas.length, 1: linhas.length })}</span>
             </div>
             <div className="table-responsive">
@@ -163,6 +197,8 @@ function Matriculas() {
                       <td className="text-end text-nowrap">
                         <Link to={`/pessoal/registo/${m.estudante.id}/ficha`} className="btn btn-xs btn-white me-1"><i className="fa fa-id-card me-1" />{tx('Ficha')}</Link>
                         <Link to={`/academico/turmas/${m.turma.id}?aba=estudantes`} className="btn btn-xs btn-white"><i className="fa fa-users me-1" />{tx('Turma')}</Link>
+                        {gerir && <button type="button" className="btn btn-xs btn-white ms-1" title={tx('Pôr outro estudante no lugar deste (fica com o número de matrícula)')} onClick={() => setTrocar(m)}><i className="fa fa-exchange-alt me-1" />{tx('Substituir')}</button>}
+                        {gerir && <button type="button" className="btn btn-xs btn-outline-danger ms-1" title={tx('Tirar da turma (matriculado por engano, sem notas)')} onClick={() => remover(m)}><i className="fa fa-user-minus" /></button>}
                       </td>
                     </tr>
                   ))}
@@ -195,12 +231,34 @@ function Matriculas() {
           </Janela>
         )}
       </div>
+      {trocar && <Substituir m={trocar} candidatos={semTurma} fechar={() => setTrocar(null)} escolher={(e) => substituir(trocar, e)} />}
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
     </>
   )
 }
 
 export default Matriculas
+
+// escolher o estudante que entra no lugar de outro (os que ainda não têm turma neste ano)
+function Substituir({ m, candidatos, fechar, escolher }) {
+  const [q, setQ] = useState('')
+  const termos = semAcento(q).split(/\s+/).filter(Boolean)
+  const l = candidatos.filter((e) => termos.every((x) => semAcento([e.nome, e.numero, e.dados?.nip, e.dados?.posto].join(' ')).includes(x))).slice(0, 60)
+  return (
+    <Janela titulo={tx('Substituir {0}', { 0: m.estudante.nome })} onFechar={fechar}>
+      <p className="small text-muted">{tx('Quem entra fica na turma {0} com o n.º de matrícula {1}. {2} sai da turma (se já tinha notas, a matrícula fica anulada, no histórico).', { 0: m.turma.nome, 1: m.numero || '—', 2: m.estudante.nome })}</p>
+      <input className="form-control mb-2" autoFocus placeholder={tx('Procurar (nome, NIP)')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tx('Procurar')} />
+      <div className="border rounded" style={{ maxHeight: 320, overflowY: 'auto' }}>
+        {l.length === 0 && <div className="small text-muted p-2">{candidatos.length ? tx('Ninguém com esta procura.') : tx('Não há estudantes sem turma neste ano. Os estudantes novos vêm do Sistema de Pessoal.')}</div>}
+        {l.map((e) => (
+          <button key={e.id} type="button" className="d-block w-100 text-start btn btn-light rounded-0 border-bottom small" onClick={() => { if (window.confirm(tx('{0} entra no lugar de {1}?', { 0: e.nome, 1: m.estudante.nome }))) escolher(e) }}>
+            <b>{[e.dados?.posto, e.nome].filter(Boolean).join(' ')}</b>{e.dados?.nip && <span className="text-muted"> · NIP {e.dados.nip}</span>}
+          </button>
+        ))}
+      </div>
+    </Janela>
+  )
+}
 
 // o formato do número de matrícula da Escola (com a pré-visualização)
 function FormatoMatricula({ fechar, feito }) {

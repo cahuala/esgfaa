@@ -106,6 +106,34 @@ export class RepositorioAcademico {
     return this.prisma.matricula.update({ where: { id }, data: { estado } })
   }
 
+  // as notas já lançadas a um estudante nas cadeiras de uma turma (com notas, a matrícula não se apaga: anula-se)
+  notasNaTurma(estudanteId, turmaId) {
+    return this.prisma.notaPauta.count({ where: { estudanteId, cadeira: { turmaId }, OR: [{ p1: { not: null } }, { p2: { not: null } }, { exame: { not: null } }, { recurso: { not: null } }] } })
+  }
+
+  // tirar da turma quem foi matriculado por engano (sem notas): a matrícula e as linhas vazias das pautas
+  apagarMatricula(m) {
+    return this.prisma.$transaction([
+      this.prisma.notaPauta.deleteMany({ where: { estudanteId: m.estudanteId, cadeira: { turmaId: m.turmaId } } }),
+      this.prisma.matricula.delete({ where: { id: m.id } }),
+    ])
+  }
+
+  /*
+    Pôr outro estudante no lugar de um (desistiu, foi trocado): o novo fica com o número de matrícula; o que sai é
+    apagado da turma ou, se já tinha notas, fica com a matrícula anulada (o histórico mantém-se).
+  */
+  async substituirMatricula(m, novoId, { comNotas }) {
+    return this.prisma.$transaction(async (tx) => {
+      if (comNotas) await tx.matricula.update({ where: { id: m.id }, data: { estado: 'anulada', numero: '' } })
+      else {
+        await tx.notaPauta.deleteMany({ where: { estudanteId: m.estudanteId, cadeira: { turmaId: m.turmaId } } })
+        await tx.matricula.delete({ where: { id: m.id } })
+      }
+      return tx.matricula.create({ data: { estudanteId: novoId, turmaId: m.turmaId, numero: m.numero ?? '', estado: m.estado === 'anulada' ? 'ativa' : m.estado } })
+    }).catch(duplicado('Esse estudante já está matriculado nesta turma.'))
+  }
+
   // turmas em que o estudante tem matrícula ativa
   async turmasAtivas(estudanteId) {
     const linhas = await this.prisma.matricula.findMany({ where: { estudanteId, estado: 'ativa' }, select: { turmaId: true } })

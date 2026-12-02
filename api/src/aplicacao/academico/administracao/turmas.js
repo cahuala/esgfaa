@@ -507,6 +507,34 @@ export class ServicoTurmas {
     return { origem: { id: t.id, nome: t.nome, anoLetivo: t.anoLetivo, anoCurricular: t.anoCurricular }, destino: { id: d.id, nome: d.nome, anoLetivo: d.anoLetivo, anoCurricular: d.anoCurricular }, executada: Boolean(executar), resumo, linhas }
   }
 
+  // tirar um estudante da turma (matriculado por engano): só sem notas; com notas, anula-se a matrícula
+  async removerMatricula(ctx, id) {
+    ctx.actor.exigir('academico.gerir')
+    const m = await this.academico.matricula(id)
+    if (!m) throw new NaoEncontrado('Matrícula não encontrada.')
+    const n = await this.academico.notasNaTurma(m.estudanteId, m.turmaId)
+    if (n) throw new Conflito(`O estudante já tem ${n} nota(s) lançada(s) nesta turma: não se apaga — mude o estado da matrícula para «Anulada» (fica no histórico).`)
+    const e = await this.contas.porId(m.estudanteId)
+    await this.academico.apagarMatricula(m)
+    await this.auditoria.registar(ctx, { acao: 'remover_matricula', colecao: 'matriculas', alvoId: m.id, alvoTitulo: `${e?.nome ?? m.estudanteId} (turma ${m.turmaId})` })
+  }
+
+  // pôr outro estudante no lugar deste (fica com o número de matrícula)
+  async substituirMatricula(ctx, id, { estudanteId }) {
+    ctx.actor.exigir('academico.gerir')
+    const m = await this.academico.matricula(id)
+    if (!m) throw new NaoEncontrado('Matrícula não encontrada.')
+    const novo = await this.contas.porId(Number(estudanteId))
+    if (!novo || novo.tipo !== 'estudante') throw new ErroValidacao('Escolha o estudante que entra.', { campo: 'estudanteId' })
+    if (novo.id === m.estudanteId) throw new ErroValidacao('Escolha outro estudante.', { campo: 'estudanteId' })
+    const comNotas = (await this.academico.notasNaTurma(m.estudanteId, m.turmaId)) > 0
+    const sai = await this.contas.porId(m.estudanteId)
+    const r = await this.academico.substituirMatricula(m, novo.id, { comNotas })
+    await this.auditoria.registar(ctx, { acao: 'substituir_matricula', colecao: 'matriculas', alvoId: r.id, alvoTitulo: `${sai?.nome ?? m.estudanteId} → ${novo.nome}`, detalhes: { turmaId: m.turmaId, anulada: comNotas } })
+    const ficha = await this.#acesso(ctx, novo)
+    return { ...r, anulada: comNotas, fichas: ficha ? [ficha] : [] }
+  }
+
   async alterarMatricula(ctx, id, { estado }) {
     ctx.actor.exigir('academico.gerir')
     const m = await this.academico.matricula(id)

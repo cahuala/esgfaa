@@ -12,7 +12,7 @@ export const TIPOS_OBRA = {
   jornal: 'Jornal', relatorio: 'Relatório', legislacao: 'Legislação', documento: 'Documento oficial', audiovisual: 'Audiovisual (CD, DVD)', outro: 'Outro',
 }
 // como a obra chegou à biblioteca
-export const AQUISICOES = { compra: 'Compra', oferta: 'Oferta (doação)', permuta: 'Permuta', deposito: 'Depósito / edição da Escola', outro: 'Outra' }
+export const AQUISICOES = { compra: 'Aquisição pela Escola', oferta: 'Oferta (doação)', permuta: 'Permuta', deposito: 'Depósito / edição da Escola', outro: 'Outra' }
 export const ACESSOS_DIGITAL = { todos: 'Estudantes e docentes', docentes: 'Só docentes' }
 export const ESTADOS_EXEMPLAR = { bom: 'Bom', danificado: 'Danificado', perdido: 'Perdido', abatido: 'Abatido' }
 export const IDIOMAS = { pt: 'Português', en: 'Inglês', fr: 'Francês', es: 'Espanhol', ru: 'Russo', de: 'Alemão', it: 'Italiano', ar: 'Árabe', zh: 'Chinês', outro: 'Outro' }

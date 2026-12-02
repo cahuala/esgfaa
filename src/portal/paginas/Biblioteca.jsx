@@ -45,8 +45,8 @@ function Horario({ espaco, fechar }) {
   )
 }
 
-// sugerir à biblioteca a compra de um livro (e ver a resposta às sugestões anteriores)
-const ESTADOS_SUGESTAO = { pendente: tx('Por analisar'), aceite: tx('A comprar'), adquirida: tx('Adquirida'), recusada: tx('Recusada') }
+// sugerir à biblioteca a aquisição de um livro (e ver a resposta às sugestões anteriores)
+const ESTADOS_SUGESTAO = { pendente: tx('Por analisar'), aceite: tx('A adquirir'), adquirida: tx('Adquirida'), recusada: tx('Recusada') }
 function SugerirLivro({ titulo, fechar }) {
   const [f, setF] = useState({ titulo, autores: '', isbn: '', motivo: '' })
   const [minhas, setMinhas] = useState(null)

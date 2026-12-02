@@ -91,7 +91,7 @@ export function rotasBiblioteca({ servicos, config, privados }) {
   r.post('/agendamentos/:id/faltou', validar({ params: pId }), async (req, res) => res.json(await ag.faltou(ctx(req), req.dados.params.id)))
   r.post('/agendamentos/:id/chegou', validar({ params: pId, body: z.object({ salaId: E.idNumerico }) }), async (req, res) => res.status(201).json(await ag.chegou(ctx(req), req.dados.params.id, req.dados.body)))
 
-  // sugestões de compra, inventário e relatórios
+  // sugestões de aquisição, inventário e relatórios
   r.get('/sugestoes', validar({ query: z.object({ estado: z.string().max(20).default('') }) }), async (req, res) => res.json(await leitura.sugestoes(ctx(req), req.dados.query)))
   r.put('/sugestoes/:id', validar({ params: pId, body: z.object({ estado: z.string().max(20), resposta: z.string().max(1200).optional() }) }), async (req, res) => res.json(await leitura.responderSugestao(ctx(req), req.dados.params.id, req.dados.body)))
   r.get('/inventario', async (req, res) => res.json(await leitura.inventario(ctx(req))))

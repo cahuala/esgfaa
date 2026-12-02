@@ -3,7 +3,7 @@ import { eDuplicado } from '../bd/prisma.js'
 
 /*
   O resto da biblioteca: os leitores sem conta no portal (pessoal da Escola, externos, visitantes), as salas de
-  leitura com quem lá está (entrada e saída) e os livros lidos lá dentro (consultas), as sugestões de compra, o
+  leitura com quem lá está (entrada e saída) e os livros lidos lá dentro (consultas), as sugestões de aquisição, o
   inventário e os números para os relatórios.
 */
 const iso = (d) => (d ? d.toISOString() : null)
@@ -241,7 +241,7 @@ export class RepositorioBibliotecaLeitura {
     if (!count) throw new Conflito('Este livro já voltou à estante.')
   }
 
-  // ---------- sugestões de compra ----------
+  // ---------- sugestões de aquisição ----------
 
   async sugestoes({ estado = '' } = {}) {
     return (await this.prisma.sugestaoBiblioteca.findMany({ where: estado ? { estado } : {}, orderBy: { criadaEm: 'desc' }, take: 500, include: { conta: true } })).map(paraSugestao)

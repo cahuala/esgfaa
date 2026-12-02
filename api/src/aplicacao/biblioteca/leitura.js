@@ -11,12 +11,12 @@ import { DIAS, HORARIO_PADRAO, estadoHorario, validarHorario } from '../../domin
   - salas de leitura: cada uma com os seus lugares; regista-se a entrada (um leitor do portal, um leitor da
     biblioteca ou um visitante só com o nome e o documento) e a saída; os livros lidos lá dentro (consultas)
     saem da estante para a sala e não se emprestam enquanto lá estão; à saída voltam todos à estante;
-  - sugestões de compra dos leitores (no portal) e a resposta da biblioteca;
+  - sugestões de aquisição dos leitores (no portal) e a resposta da biblioteca;
   - inventário: começa-se, lê-se o código de cada exemplar na estante e, no fim, vêem-se os que faltam;
   - relatórios: empréstimos, visitas às salas, obras mais procuradas, leitores por tipo.
 */
 const TIPOS_EXTERNOS = ['efectivo', 'externo', 'visitante']
-const ESTADOS_SUGESTAO = { pendente: 'Por analisar', aceite: 'Aceite (a comprar)', adquirida: 'Adquirida', recusada: 'Recusada' }
+const ESTADOS_SUGESTAO = { pendente: 'Por analisar', aceite: 'Aceite (a adquirir)', adquirida: 'Adquirida', recusada: 'Recusada' }
 const erro = (campo, mensagem) => new ErroValidacao(mensagem, { campo })
 const texto = (v, campo, rotulo, { min = 0, max = 200 } = {}) => {
   const t = limparTexto(v ?? '')
@@ -398,7 +398,7 @@ export class ServicoBibliotecaLeitura {
     return { horario: geral, estado: estadoHorario(geral, agora), dias: DIAS, salas }
   }
 
-  // ---------- sugestões de compra ----------
+  // ---------- sugestões de aquisição ----------
 
   async sugerir(ctx, d) {
     const s = await this.leitura.sugerir({

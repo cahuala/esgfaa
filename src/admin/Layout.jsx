@@ -343,7 +343,7 @@ function Layout({ children }) {
               { para: '/biblioteca/espaco', icone: 'fa-clock', texto: tx('Horário e planta'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/visitas', icone: 'fa-calendar-check', texto: tx('Visitas marcadas'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/leitores', icone: 'fa-id-card', texto: tx('Leitores'), ver: pode('biblioteca.ver') },
-              { para: '/biblioteca/sugestoes', icone: 'fa-lightbulb', texto: tx('Sugestões de compra'), ver: pode('biblioteca.ver') },
+              { para: '/biblioteca/sugestoes', icone: 'fa-lightbulb', texto: tx('Sugestões de aquisição'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/inventario', icone: 'fa-clipboard-check', texto: tx('Inventário'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/ofertas', icone: 'fa-gift', texto: tx('Ofertas de acervo'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/relatorios', icone: 'fa-chart-bar', texto: tx('Estatísticas'), ver: pode('biblioteca.ver') },

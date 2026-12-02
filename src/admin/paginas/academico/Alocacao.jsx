@@ -55,9 +55,11 @@ function Alocacao() {
   const ano = todos ? '' : anoTrabalho
   const setAno = (v) => { if (v) { setTodos(false); mudar(v) } else setTodos(true) }
   const [semestre, setSemestre] = useState('')
+  const [procura, setProcura] = useState('')
   useEffect(() => { carregar() }, [])
   // a janela de alocar: a cadeira desta turma (a mesma cadeira noutro curso tem o seu próprio docente)
   const [alocar, setAlocar] = useState(null)
+  const [substituir, setSubstituir] = useState(false)
 
   if (erro) return <Erro texto={erro} />
   if (!d) return <Carregando />
@@ -70,7 +72,11 @@ function Alocacao() {
   const docentesAno = d.docentes.map((x) => { const cs = x.cadeiras.filter((c) => !ano || c.anoLetivo === ano); return { ...x, cadeiras: cs, horas: cs.reduce((s2, c) => s2 + c.horas, 0) } })
     .sort((a, b) => b.horas - a.horas || a.docente.nome.localeCompare(b.docente.nome))
   const horasTotal = docentesAno.reduce((s, x) => s + x.horas, 0)
-  const cadeiras = filtro === 'sem-regente' ? semRegente : doFiltro
+  // procurar pela cadeira (nome ou código), pela turma ou pelo docente
+  const sem = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const termos = sem(procura).split(/\s+/).filter(Boolean)
+  const acha = (c) => termos.every((x) => sem([c.nome, c.codigo, c.turma?.nome, ...c.docentes.map((y) => y.nome), ...(c.docentesPropostos ?? []).map((y) => y.nome)].join(' ')).includes(x))
+  const cadeiras = (filtro === 'sem-regente' ? semRegente : doFiltro).filter(acha)
   const maxHoras = Math.max(1, ...docentesAno.map((x) => x.horas))
   // as cadeiras agrupadas por turma (pela ordem em que vêm)
   const grupos = new Map()
@@ -103,6 +109,7 @@ function Alocacao() {
     <>
       <CabecalhoPagina titulo={tx('Docentes nas cadeiras')} subtitulo={tx('regentes, assistentes e carga horária')} migalhas={[{ rotulo: tx('Administração Escolar') }, { rotulo: tx('Docentes nas cadeiras') }]}>
         {gere && ano && <button type="button" className="btn btn-theme" title={tx('Cada cadeira ainda sem docentes recebe os docentes que leccionaram a mesma cadeira do mesmo curso no ano anterior (propostos). Depois ajusta-se.')} onClick={copiarAnterior}><i className="fa fa-copy me-1" />{tx('Copiar os docentes do ano anterior')}</button>}
+        {gere && ano && <button type="button" className="btn btn-white" title={tx('Um docente saiu ou foi trocado: quem entra fica com as cadeiras, o papel e as horas dele neste ano')} onClick={() => setSubstituir(true)}><i className="fa fa-exchange-alt me-1" />{tx('Substituir docente')}</button>}
         <Link to="/academico/docentes-horarios" className="btn btn-white"><i className="fa fa-user-tag me-1" />{tx('Docentes dos horários do arquivo')}</Link>
         {gere && <button type="button" className="btn btn-white" title={tx('Os docentes já aprovados nas cadeiras que ainda não receberam o acesso ao portal')} onClick={() => api('/academico/alocacao/fichas-acesso', { metodo: 'POST', corpo: {} })
           .then(async (r) => { if (r.fichas.length) await imprimirFichas(r.fichas, r.portal ? { portal: r.portal } : undefined); setAviso({ texto: r.fichas.length ? tx('{0} ficha(s) de acesso de docentes para entregar em mão.', { 0: r.fichas.length }) : tx('Todos os docentes aprovados já receberam o acesso ao portal.') }) })
@@ -117,6 +124,7 @@ function Alocacao() {
           <option value="">{tx('Todos os semestres')}</option>
           {Object.entries(PERIODOS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
+        <input type="search" className="form-control" style={{ maxWidth: 340 }} placeholder={tx('Procurar cadeira, turma ou docente')} value={procura} onChange={(e) => setProcura(e.target.value)} aria-label={tx('Procurar')} />
       </div>
       <div className="row">
         {widgets.map(([cor, icone, titulo, valor, nota]) => (
@@ -212,7 +220,7 @@ function Alocacao() {
           >
             {cadeiras.length === 0 && <div className="text-center text-muted py-4">{tx('Nada a mostrar.')}</div>}
             {porTurma.map(([turma, lista]) => {
-              const aberta = abertas[turma.id] ?? porTurma.length <= 6
+              const aberta = abertas[turma.id] ?? (porTurma.length <= 6 || termos.length > 0)
               const sem = lista.filter((c) => c.docentes.length === 0).length
               const horas = lista.reduce((s2, c) => s2 + c.horasAlocadas, 0)
               const total = lista.reduce((s2, c) => s2 + c.horas, 0)
@@ -260,6 +268,7 @@ function Alocacao() {
           </Painel>
         </div>
       </div>
+      {substituir && <JanelaSubstituir ano={ano} docentes={docentesAno.filter((x) => x.cadeiras.length)} onFechar={() => setSubstituir(false)} onFeito={(t) => { setSubstituir(false); setAviso({ texto: t }); carregar() }} />}
       {alocar && <JanelaAlocar cadeira={alocar} onFechar={() => setAlocar(null)} onFeito={(texto) => { setAlocar(null); setAviso({ texto }); carregar() }} />}
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
     </>
@@ -271,6 +280,55 @@ function Alocacao() {
   (também nos anteriores): primeiro os desse ano, depois os outros (e os que já saíram, assinalados). O papel e as
   horas. Os que já lá estão ficam (podem tirar-se aqui). Grava-se a lista inteira da cadeira.
 */
+// substituir um docente por outro nas cadeiras do ano (todas, ou só as escolhidas)
+function JanelaSubstituir({ ano, docentes, onFechar, onFeito }) {
+  const [sai, setSai] = useState(null)
+  const [marcadas, setMarcadas] = useState(new Set())
+  const [todos, setTodos] = useState(null)
+  const [q, setQ] = useState('')
+  const [q2, setQ2] = useState('')
+  const [erro, setErro] = useState('')
+  const [aGravar, setAGravar] = useState(false)
+  useEffect(() => { api('/academico/contas?tipo=docente').then((l) => setTodos(l.filter((x) => x.ativo !== false))).catch((e) => setErro(e.message)) }, [])
+  const escolherSai = (d) => { const x = docentes.find((y) => y.docente.id === d.id); setSai(x); setMarcadas(new Set(x.cadeiras.map((c) => c.id))) }
+  const entrar = (d) => {
+    if (!window.confirm(tx('{0} entra no lugar de {1} em {2} cadeira(s) de {3}?', { 0: d.nome, 1: sai.docente.nome, 2: marcadas.size, 3: ano }))) return
+    setAGravar(true); setErro('')
+    api('/academico/alocacao/substituir', { metodo: 'POST', corpo: { de: sai.docente.id, para: d.id, anoLetivo: ano, cadeiraIds: [...marcadas] } })
+      .then(async (r) => {
+        if (r.fichas?.length) await imprimirFichas(r.fichas)
+        onFeito(tx('{0} substituiu {1} em {2} cadeira(s): {3}.', { 0: d.nome, 1: sai.docente.nome, 2: r.cadeiras, 3: r.nomes.join(', ') }))
+      })
+      .catch((e) => { setErro(e.message); setAGravar(false) })
+  }
+  const listaSai = (todos ?? []).filter((d) => docentes.some((x) => x.docente.id === d.id))
+  return (
+    <Janela larga titulo={tx('Substituir docente em {0}', { 0: ano })} onFechar={onFechar} rodape={<button type="button" className="btn btn-white" onClick={onFechar}>{tx('Fechar')}</button>}>
+      {erro && <div className="alert alert-danger py-2">{erro}</div>}
+      {todos === null ? <Carregando compacta /> : !sai ? (
+        <>
+          <h6>{tx('1. Quem sai (docentes com cadeiras neste ano)')}</h6>
+          <ListaDocentes docentes={listaSai} q={q} setQ={setQ} autoFocus onEscolher={escolherSai} />
+        </>
+      ) : (
+        <>
+          <div className="d-flex align-items-center mb-2"><h6 className="mb-0">{tx('Sai: {0}', { 0: sai.docente.nome })}</h6><button type="button" className="btn btn-link btn-sm ms-auto" onClick={() => setSai(null)}>{tx('Mudar')}</button></div>
+          <div className="border rounded p-2 mb-3" style={{ maxHeight: 200, overflowY: 'auto' }}>
+            {sai.cadeiras.map((c) => (
+              <label key={c.id} className="d-flex gap-2 small py-1 border-bottom">
+                <input type="checkbox" className="form-check-input" checked={marcadas.has(c.id)} onChange={(e) => { const n = new Set(marcadas); if (e.target.checked) n.add(c.id); else n.delete(c.id); setMarcadas(n) }} />
+                <span><b>{c.nome}</b> · {c.turma} · {PAPEIS_DOCENCIA[c.papel] ?? c.papel} · {c.horas} {tx('h')}</span>
+              </label>
+            ))}
+          </div>
+          <h6>{tx('2. Quem entra (fica com o papel e as horas)')}</h6>
+          {aGravar ? <Carregando compacta /> : marcadas.size === 0 ? <p className="text-muted small">{tx('Marque pelo menos uma cadeira.')}</p> : <ListaDocentes docentes={todos} excluir={new Set([sai.docente.id])} q={q2} setQ={setQ2} onEscolher={entrar} />}
+        </>
+      )}
+    </Janela>
+  )
+}
+
 function JanelaAlocar({ cadeira, onFechar, onFeito }) {
   const anoLetivo = cadeira.turma?.anoLetivo
   const [lista, setLista] = useState(cadeira.docentes.map((x) => ({ docenteId: x.id, nome: x.nome, papel: x.papel, horas: x.horas, estado: x.estado })))
@@ -291,7 +349,9 @@ function JanelaAlocar({ cadeira, onFechar, onFeito }) {
       .catch((e) => setErro(e.message))
   }, [anoLetivo])
   const falta = Math.max(0, cadeira.horas - lista.reduce((s, x) => s + (Number(x.horas) || 0), 0))
-  const juntar = (d) => { setQ(''); setLista([...lista, { docenteId: d.id, nome: d.nome, papel: lista.some((x) => x.papel === 'regente') ? 'assistente' : 'regente', horas: falta || cadeira.horas, estado: null }]) }
+  // trocar um docente da lista por outro (fica com o papel e as horas): escolhe-se abaixo
+  const [trocar, setTrocar] = useState(null)
+  const juntar = (d) => { setQ(''); if (trocar !== null) { setLista(lista.map((x, k) => (k === trocar ? { ...x, docenteId: d.id, nome: d.nome, estado: null } : x))); setTrocar(null); return } setLista([...lista, { docenteId: d.id, nome: d.nome, papel: lista.some((x) => x.papel === 'regente') ? 'assistente' : 'regente', horas: falta || cadeira.horas, estado: null }]) }
   const mudar = (i, campo, v) => setLista(lista.map((x, k) => (k === i ? { ...x, [campo]: v } : x)))
   const porId = (id) => (docentes ?? []).find((d) => d.id === id)
   const escolhidos = new Set(lista.map((x) => x.docenteId))
@@ -319,13 +379,13 @@ function JanelaAlocar({ cadeira, onFechar, onFeito }) {
                 <td>{porId(x.docenteId) ? <LinhaDocente d={porId(x.docenteId)} extra={x.estado === 'proposta' && PROPOSTO} /> : <>{x.nome}{x.estado === 'proposta' && PROPOSTO}</>}</td>
                 <td style={{ width: 150 }}><select className="form-select form-select-sm" value={x.papel} onChange={(e) => mudar(i, 'papel', e.target.value)}>{Object.entries(PAPEIS_DOCENCIA).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></td>
                 <td style={{ width: 110 }}><div className="input-group input-group-sm"><input type="number" min={0} className="form-control" value={x.horas} onChange={(e) => mudar(i, 'horas', e.target.value)} /><span className="input-group-text">{tx('h')}</span></div></td>
-                <td className="text-end" style={{ width: 40 }}><button type="button" className="btn btn-xs btn-outline-danger" title={tx('Tirar')} onClick={() => setLista(lista.filter((_, k) => k !== i))}><i className="fa fa-times" /></button></td>
+                <td className="text-end text-nowrap" style={{ width: 80 }}><button type="button" className={`btn btn-xs me-1 ${trocar === i ? 'btn-warning' : 'btn-white'}`} title={tx('Substituir por outro docente (escolha abaixo)')} onClick={() => setTrocar(trocar === i ? null : i)}><i className="fa fa-exchange-alt" /></button><button type="button" className="btn btn-xs btn-outline-danger" title={tx('Tirar')} onClick={() => { setTrocar(null); setLista(lista.filter((_, k) => k !== i)) }}><i className="fa fa-times" /></button></td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      <h6 className="mt-3">{tx('Juntar um docente')}</h6>
+      <h6 className="mt-3">{trocar !== null ? <span className="text-warning">{tx('Escolha quem entra no lugar de {0}', { 0: lista[trocar]?.nome })}</span> : tx('Juntar um docente')}</h6>
       {docentes === null ? <Carregando compacta /> : <ListaDocentes docentes={docentes} excluir={escolhidos} q={q} setQ={setQ} autoFocus onEscolher={juntar} etiquetas={etiquetas} />}
     </Janela>
   )

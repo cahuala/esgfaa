@@ -34,7 +34,7 @@ export const DONOS = {
   InqueritoInstitucional: E(), FerramentaLti: E(),
   // a biblioteca: o catálogo e os empréstimos; no portal, os estudantes leem os livros digitais, reservam e renovam
   Obra: B(), Exemplar: B(), Emprestimo: B({ online: ['prazo', 'renovacoes'] }),
-  // sugestões de compra: o leitor faz no portal; a biblioteca responde
+  // sugestões de aquisição: o leitor faz no portal; a biblioteca responde
   SugestaoBiblioteca: O({ biblioteca: ['estado', 'resposta', 'respondidaEm'] }),
   // a planta, o horário e as salas (com o número de pessoas lá dentro, sem nomes): o portal mostra-os
   EstanteBiblioteca: B(), ConfiguracaoBiblioteca: B(), SalaLeitura: B(),

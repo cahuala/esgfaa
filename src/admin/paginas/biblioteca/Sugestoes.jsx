@@ -7,7 +7,7 @@ import { t as tx, localAtual } from '../../../i18n/linguas'
 
 const COR = { pendente: 'bg-warning text-dark', aceite: 'bg-info', adquirida: 'bg-success', recusada: 'bg-secondary' }
 
-// sugestões de compra feitas pelos leitores no portal: a biblioteca aceita, regista a compra ou recusa (o leitor é avisado)
+// sugestões de aquisição feitas pelos leitores no portal: a biblioteca aceita, regista a aquisição ou recusa (o leitor é avisado)
 export default function Sugestoes() {
   const gere = useSessao().pode('biblioteca.gerir')
   const [estado, setEstado] = useState('pendente')
@@ -19,10 +19,10 @@ export default function Sugestoes() {
   useEffect(() => { carregar() }, [carregar])
   return (
     <>
-      <CabecalhoPagina titulo={tx('Sugestões de compra')} subtitulo={tx('o que os estudantes e docentes pedem à biblioteca')} migalhas={[{ rotulo: tx('Biblioteca'), para: '/biblioteca' }, { rotulo: tx('Sugestões') }]} />
+      <CabecalhoPagina titulo={tx('Sugestões de aquisição')} subtitulo={tx('o que os estudantes e docentes pedem à biblioteca')} migalhas={[{ rotulo: tx('Biblioteca'), para: '/biblioteca' }, { rotulo: tx('Sugestões') }]} />
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
       <ul className="nav nav-tabs">
-        {[['pendente', tx('Por analisar')], ['aceite', tx('A comprar')], ['adquirida', tx('Adquiridas')], ['recusada', tx('Recusadas')], ['', tx('Todas')]].map(([k, v]) => (
+        {[['pendente', tx('Por analisar')], ['aceite', tx('A adquirir')], ['adquirida', tx('Adquiridas')], ['recusada', tx('Recusadas')], ['', tx('Todas')]].map(([k, v]) => (
           <li key={k} className="nav-item"><button type="button" className={`nav-link ${estado === k ? 'active' : ''}`} onClick={() => setEstado(k)}>{v}</button></li>
         ))}
       </ul>

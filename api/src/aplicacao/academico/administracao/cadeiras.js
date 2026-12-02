@@ -201,6 +201,35 @@ export class ServicoCadeiras {
     (o mesmo código ou o mesmo nome) do mesmo curso no ano lectivo anterior, com o mesmo papel e as mesmas horas —
     propostos ao Comandante, como se se pusessem à mão. Os que já saíram da Escola não se copiam. Ajusta-se depois.
   */
+  /*
+    Substituir um docente por outro nas cadeiras de um ano lectivo (saiu, foi transferido, adoeceu): quem entra fica
+    com o papel e as horas de quem sai (se já estava na cadeira, soma as horas). cadeiraIds: só nessas (por omissão,
+    em todas as do ano onde está). Passa pela mesma alocação (proposto ao Comandante, se for preciso).
+  */
+  async substituirDocente(ctx, { de, para, anoLetivo, cadeiraIds = null }) {
+    ctx.actor.exigir('academico.gerir')
+    if (!/^\d{4}\/\d{4}$/.test(String(anoLetivo ?? ''))) throw new ErroValidacao('Escolha o ano lectivo.', { campo: 'anoLetivo' })
+    if (Number(de) === Number(para)) throw new ErroValidacao('Escolha outro docente para entrar.', { campo: 'para' })
+    const novo = await this.contas.porId(Number(para))
+    if (!novo || novo.tipo !== 'docente') throw new ErroValidacao('Escolha o docente que entra.', { campo: 'para' })
+    const turmas = (await this.academico.listarTurmas()).filter((t) => t.anoLetivo === anoLetivo)
+    const so = cadeiraIds?.length ? new Set(cadeiraIds.map(Number)) : null
+    const alvo = (await this.academico.cadeirasDasTurmas(turmas.map((t) => t.id)))
+      .filter((c) => (!so || so.has(c.id)) && [...c.docentes, ...c.docentesPropostos].some((d) => d.id === Number(de)))
+    if (!alvo.length) throw new ErroValidacao(`Esse docente não está em nenhuma cadeira de ${anoLetivo}.`, { campo: 'de' })
+    const fichas = []
+    for (const c of alvo) {
+      const todos = [...c.docentes, ...c.docentesPropostos]
+      const sai = todos.find((d) => d.id === Number(de))
+      const ja = todos.find((d) => d.id === novo.id)
+      const lista = todos.filter((d) => d.id !== sai.id && d.id !== novo.id).map((d) => ({ docenteId: d.id, papel: d.papel, horas: d.horas }))
+      lista.push({ docenteId: novo.id, papel: sai.papel === 'regente' || ja?.papel === 'regente' ? 'regente' : (ja?.papel ?? sai.papel), horas: (sai.horas ?? 0) + (ja?.horas ?? 0) })
+      const r = await this.alocarDocentes(ctx, c.id, lista)
+      fichas.push(...(r.fichas ?? []))
+    }
+    return { cadeiras: alvo.length, nomes: alvo.map((c) => c.nome), fichas }
+  }
+
   async copiarDoAnoAnterior(ctx, anoLetivo) {
     ctx.actor.exigir('academico.gerir')
     const m = /^(\d{4})\/(\d{4})$/.exec(String(anoLetivo ?? ''))

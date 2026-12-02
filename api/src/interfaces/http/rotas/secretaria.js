@@ -53,6 +53,7 @@ export function rotasSecretaria({ servicos, config, privados }) {
   r.get('/contas/:id/ficha-docente', validar({ params: pId }), async (req, res) => res.json(await p.registo.fichaDocente(ctx(req), req.dados.params.id)))
   r.put('/contas/:id/ficha-docente', validar({ params: pId, body: z.record(z.string().max(40), z.union([z.string().max(250), z.null()])) }), async (req, res) => res.json(await p.registo.editarFichaDocente(ctx(req), req.dados.params.id, req.dados.body)))
   r.put('/contas/:id', validar({ params: pId, body: E.conta }), async (req, res) => res.json(await p.registo.editarConta(ctx(req), req.dados.params.id, req.dados.body)))
+  r.post('/alocacao/substituir', validar({ body: z.object({ de: E.idNumerico, para: E.idNumerico, anoLetivo: z.string().regex(/^\d{4}\/\d{4}$/), cadeiraIds: z.array(E.idNumerico).max(500).optional() }) }), async (req, res) => res.json(await a.cadeiras.substituirDocente(ctx(req), req.dados.body)))
   r.post('/alocacao/copiar-ano-anterior', validar({ body: z.object({ anoLetivo: z.string().max(9) }) }), async (req, res) => res.json(await a.cadeiras.copiarDoAnoAnterior(ctx(req), req.dados.body.anoLetivo)))
   r.post('/alocacao/fichas-acesso', validar({ body: z.object({ anoLetivo: z.string().regex(/^\d{4}\/\d{4}$/).optional() }) }), async (req, res) => res.json(await a.cadeiras.aprovacoes.fichasDosDocentes(ctx(req), req.dados.body)))
   r.post('/turmas/:id/fichas-acesso', validar({ params: pId }), async (req, res) => res.json(await p.registo.fichasDaTurma(ctx(req), req.dados.params.id)))
@@ -81,6 +82,9 @@ export function rotasSecretaria({ servicos, config, privados }) {
   r.post('/turmas/:id/importar', validar({ params: pId, body: E.importarEstudantes }), async (req, res) => res.json(await a.turmas.importarEstudantes(ctx(req), req.dados.params.id, req.dados.body)))
   r.post('/turmas/:id/transicao', validar({ params: pId, body: E.transicao }), async (req, res) => res.json(await a.turmas.transicao(ctx(req), req.dados.params.id, req.dados.body)))
   r.put('/matriculas/:id', validar({ params: pId, body: E.matricula }), async (req, res) => res.json(await a.turmas.alterarMatricula(ctx(req), req.dados.params.id, req.dados.body)))
+  // tirar da turma (por engano, sem notas) e pôr outro estudante no lugar (fica com o número)
+  r.delete('/matriculas/:id', validar({ params: pId }), async (req, res) => { await a.turmas.removerMatricula(ctx(req), req.dados.params.id); res.status(204).end() })
+  r.post('/matriculas/:id/substituir', validar({ params: pId, body: z.object({ estudanteId: E.idNumerico }) }), async (req, res) => res.json(await a.turmas.substituirMatricula(ctx(req), req.dados.params.id, req.dados.body)))
 
   r.post('/turmas/:id/cadeiras', validar({ params: pId, body: E.cadeira }), async (req, res) => res.status(201).json(await a.cadeiras.criarCadeira(ctx(req), req.dados.params.id, req.dados.body)))
   r.put('/cadeiras/:id', validar({ params: pId, body: E.cadeira }), async (req, res) => res.json(await a.cadeiras.editarCadeira(ctx(req), req.dados.params.id, req.dados.body)))

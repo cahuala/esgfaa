@@ -2,7 +2,7 @@
 export default [
   ['Salas de leitura', 'Reading rooms', 'Salles de lecture', 'Salas de lectura'],
   ['Leitores', 'Readers', 'Lecteurs', 'Lectores'],
-  ['Sugestões de compra', 'Purchase suggestions', 'Suggestions d’achat', 'Sugerencias de compra'],
+  ['Sugestões de aquisição', 'Purchase suggestions', 'Suggestions d’achat', 'Sugerencias de compra'],
   ['Inventário', 'Inventory', 'Inventaire', 'Inventario'],
   ['Leitores da biblioteca', 'Library readers', 'Lecteurs de la bibliothèque', 'Lectores de la biblioteca'],
   ['Relatórios da biblioteca', 'Library reports', 'Rapports de la bibliothèque', 'Informes de la biblioteca'],
