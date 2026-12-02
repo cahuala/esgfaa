@@ -87,3 +87,6 @@
   .disposicao { grid-template-columns: 1fr; }
   .lado { position: static; }
 }
+:global(html[data-tema='dark']) .erro, :global(html[data-tema='dark']) .autorTirar { color: #ff8a7a !important; }
+:global(html[data-tema='dark']) .erro { background: rgba(255, 110, 90, .12); }
+:global(html[data-tema='dark']) .ok { color: #62d39a; background: rgba(61, 190, 120, .14); }

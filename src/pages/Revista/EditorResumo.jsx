@@ -15,10 +15,12 @@ import styles from './EditorResumo.module.css'
   deixa só a formatação do texto).
 */
 // os caracteres e as palavras do texto (sem a formatação)
-const contar = (x) => { const tx = x.getText(); return { car: tx.length, pal: tx.trim() ? tx.trim().split(/\s+/).length : 0 } }
+const contar = (x) => { const d = x.state?.doc; const tx = d ? d.textBetween(0, d.content.size, '\n', ' ') : ''; return { car: tx.length, pal: tx.trim() ? tx.trim().split(/\s+/).length : 0 } }
 const Botao = ({ ativo, aoClicar, titulo, children, desactivado }) => (
   <button type="button" className={`${styles.botao} ${ativo ? styles.ativo : ''}`} onMouseDown={(e) => e.preventDefault()} onClick={aoClicar} title={titulo} aria-label={titulo} aria-pressed={Boolean(ativo)} disabled={desactivado}>{children}</button>
 )
+
+const VAZIO = { al: 'left', car: 0, pal: 0 }
 
 export default function EditorResumo({ id, valor, aoMudar, limite = 4000, placeholder = '' }) {
   const editor = useEditor({
@@ -33,14 +35,15 @@ export default function EditorResumo({ id, valor, aoMudar, limite = 4000, placeh
   })
   const e = useEditorState({
     editor,
-    selector: ({ editor: x }) => x ? {
+    // antes de a folha aparecer (o editor ainda sem vista), o estado é o de uma folha vazia
+    selector: ({ editor: x }) => x && !x.isDestroyed ? {
       b: x.isActive('bold'), i: x.isActive('italic'), u: x.isActive('underline'), s: x.isActive('strike'), sub: x.isActive('subscript'), sup: x.isActive('superscript'),
       ul: x.isActive('bulletList'), ol: x.isActive('orderedList'), q: x.isActive('blockquote'),
       al: ['left', 'center', 'right', 'justify'].find((a) => x.isActive({ textAlign: a })) ?? 'left',
       desfazer: x.can().undo(), refazer: x.can().redo(), ...contar(x),
-    } : null,
+    } : VAZIO,
   })
-  if (!editor || !e) return <div className={styles.moldura}><div className={styles.folha} /></div>
+  if (!editor) return <div className={styles.moldura}><div className={styles.folha} /></div>
   const c = () => editor.chain().focus()
   return (
     <div className={styles.moldura}>

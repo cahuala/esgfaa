@@ -122,3 +122,56 @@
   .passo { font-size: 12px; }
   .dia { font-size: 14px; }
 }
+
+/* ---------- modo escuro do site (o botão do menu): as superfícies, as linhas e os textos com as cores do tema ---------- */
+:global(html[data-tema='dark']) .estado { background: #2a3138; color: #d6dbe0; }
+:global(html[data-tema='dark']) .estado.aberta { background: rgba(61, 190, 120, .16); color: #62d39a; }
+:global(html[data-tema='dark']) .separadores { border-bottom-color: var(--linha); }
+:global(html[data-tema='dark']) .separador { color: var(--texto-suave); }
+:global(html[data-tema='dark']) .separador.ativo { color: var(--texto); }
+:global(html[data-tema='dark']) .area,
+:global(html[data-tema='dark']) .cartao,
+:global(html[data-tema='dark']) .janela,
+:global(html[data-tema='dark']) .dia,
+:global(html[data-tema='dark']) .mes button,
+:global(html[data-tema='dark']) .paginas button,
+:global(html[data-tema='dark']) .procura select,
+:global(html[data-tema='dark']) .procura input { background: var(--superficie); border-color: var(--linha-forte); color: var(--texto); }
+:global(html[data-tema='dark']) .cartao { box-shadow: var(--sombra); }
+:global(html[data-tema='dark']) .area b,
+:global(html[data-tema='dark']) .livro b,
+:global(html[data-tema='dark']) .cartao h3,
+:global(html[data-tema='dark']) .janela h3,
+:global(html[data-tema='dark']) .mes b { color: var(--texto); }
+:global(html[data-tema='dark']) .area span,
+:global(html[data-tema='dark']) .livro small,
+:global(html[data-tema='dark']) .faceta h4,
+:global(html[data-tema='dark']) .resumo,
+:global(html[data-tema='dark']) .ajuda,
+:global(html[data-tema='dark']) .dados dt,
+:global(html[data-tema='dark']) .resumoVisita dt,
+:global(html[data-tema='dark']) .semana,
+:global(html[data-tema='dark']) .fechar,
+:global(html[data-tema='dark']) .vazio { color: var(--texto-suave); }
+:global(html[data-tema='dark']) .vazio, :global(html[data-tema='dark']) .escolhido { border-color: var(--linha-forte); }
+:global(html[data-tema='dark']) .faceta button { color: var(--texto); }
+:global(html[data-tema='dark']) .faceta button:hover { background: var(--fundo-cinza); }
+:global(html[data-tema='dark']) .faceta button.ativo,
+:global(html[data-tema='dark']) .paginas button.ativo,
+:global(html[data-tema='dark']) .dia.escolhido { background: var(--marca); border-color: var(--marca); color: #fff; }
+:global(html[data-tema='dark']) .dia.escolhido small { color: #fff3c4; }
+:global(html[data-tema='dark']) .dia small { color: #62d39a; }
+:global(html[data-tema='dark']) .dia:hover:not(:disabled) { border-color: var(--texto); }
+:global(html[data-tema='dark']) .dia:disabled { background: var(--fundo-cinza); color: #4f5961; }
+:global(html[data-tema='dark']) .dia:disabled small { color: #4f5961; }
+:global(html[data-tema='dark']) .passos::before { background: var(--linha-forte); }
+:global(html[data-tema='dark']) .passo { color: var(--texto-fraco); }
+:global(html[data-tema='dark']) .passo i { background: var(--superficie); border-color: var(--linha-forte); }
+:global(html[data-tema='dark']) .passo.feito, :global(html[data-tema='dark']) .passo.atual { color: var(--texto); }
+:global(html[data-tema='dark']) .passo.feito i { border-color: #2a9d6f; background: #2a9d6f; }
+:global(html[data-tema='dark']) .passo.atual i { border-color: var(--marca); color: var(--marca); box-shadow: 0 0 0 6px rgba(224, 74, 47, .2); }
+:global(html[data-tema='dark']) .hora { background: #2a3138; }
+:global(html[data-tema='dark']) .hora.escolhida { background: var(--marca); }
+:global(html[data-tema='dark']) .selo.livre { background: rgba(61, 190, 120, .16); color: #62d39a; }
+:global(html[data-tema='dark']) .selo.ocupado { background: rgba(217, 166, 46, .16); color: #e5b850; }
+:global(html[data-tema='dark']) .codigo { color: var(--marca); }

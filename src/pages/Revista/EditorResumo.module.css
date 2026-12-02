@@ -17,4 +17,8 @@
 .estado { display: flex; justify-content: space-between; gap: 12px; padding: 4px 12px; background: #f3f2f1; border-top: 1px solid #e1dfdd; color: #605e5c; font-size: 12px; }
 .limite { color: #b42318; font-weight: 700; }
 @media (max-width: 640px) { .folha { padding: 20px 16px; } .mesa { padding: 10px 6px; } }
-@media (prefers-color-scheme: dark) { .moldura { background: #2b2a29; } .barra, .estado { background: #252423; color: #d2d0ce; border-color: #3b3a39; } .botao { color: #f3f2f1; } .botao:hover:not(:disabled), .ativo { background: #3b3a39; } }
+/* modo escuro do site (o botão do menu): a fita e a barra de estado escuras; a folha continua branca, como no Word */
+:global(html[data-tema='dark']) .moldura { background: #2b2a29; }
+:global(html[data-tema='dark']) .barra, :global(html[data-tema='dark']) .estado { background: #252423; color: #d2d0ce; border-color: #3b3a39; }
+:global(html[data-tema='dark']) .botao { color: #f3f2f1; }
+:global(html[data-tema='dark']) .botao:hover:not(:disabled), :global(html[data-tema='dark']) .ativo { background: #3b3a39; }
