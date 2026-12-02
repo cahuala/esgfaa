@@ -52,7 +52,7 @@ describe('Sistema do Comandante: o que espera por ele em todos os sistemas, num 
     assert.ok(item, 'a lista dos docentes espera pelo Comandante')
     assert.deepEqual(item.decisoes.map((d) => d.valor), ['aprovar', 'refazer', 'rejeitar'])
     assert.ok(p.porLigar.some((x) => x.sistema === 'revista'))
-    assert.ok(!p.porLigar.some((x) => x.sistema === 'pessoal'), 'o Pessoal não entra')
+    assert.ok(p.porLigar.some((x) => x.sistema === 'pessoal'), 'o Pessoal também se liga')
     await comandante.post('/api/admin/comandante/decidir').send({ sistema: 'escolar', colecao: item.colecao, id: item.id, decisao: 'aprovar' }).expect(200)
     assert.equal(await amb.contentor.prisma.docencia.count({ where: { cadeiraId: uc.id, estado: 'aprovada' } }), 1)
     const depois = (await comandante.get('/api/admin/comandante/pendentes').expect(200)).body
@@ -88,5 +88,17 @@ describe('Sistema do Comandante: o que espera por ele em todos os sistemas, num 
     assert.ok(esc.utilizadores.some((u) => u.papel === 'comandante'))
     assert.ok(esc.papeis.length > 0)
     assert.ok(esc.actividade.length > 0, 'o que se fez')
+  })
+
+  it('os estudantes de um ano lectivo: as turmas desse ano e, da turma escolhida, a lista com o último acesso', async () => {
+    const r = (await comandante.get('/api/admin/comandante/escolar/estudantes?anoLetivo=2026/2027').expect(200)).body
+    assert.ok(r.anos.includes('2026/2027'))
+    assert.equal(r.anoLetivo, '2026/2027')
+    const t = r.turmas.find((x) => x.nome === 'CEM A')
+    assert.ok(t)
+    const d = (await comandante.get(`/api/admin/comandante/escolar/estudantes?anoLetivo=2026/2027&turmaId=${t.id}`).expect(200)).body
+    assert.equal(d.turma.nome, 'CEM A')
+    assert.ok(Array.isArray(d.turma.estudantes))
+    assert.equal((await ensino.get('/api/admin/comandante/escolar/estudantes')).status, 403)
   })
 })

@@ -119,6 +119,7 @@ function App() {
         <Route path="/" element={utilizador?.sistema === 'ciberseguranca' ? <Monitorizacao /> : utilizador?.sistema === 'revista' ? <PainelRevista /> : utilizador?.sistema === 'comandante' ? <PainelComandante /> : <Painel />} />
         {utilizador?.sistema === 'comandante' && <Route path="/ligacoes" element={<LigacoesComandante />} />}
         {utilizador?.sistema === 'comandante' && <Route path="/decidir" element={<PainelComandante vista="decidir" />} />}
+        {utilizador?.sistema === 'comandante' && <Route path="/estudantes" element={<PainelComandante vista="estudantes" />} />}
         {utilizador?.sistema === 'comandante' && <Route path="/contas" element={<PainelComandante vista="utilizadores" />} />}
         {utilizador?.sistema === 'comandante' && <Route path="/actividade" element={<PainelComandante vista="actividade" />} />}
         {(pode('revista.ver') || pode('revista.avaliar')) && <Route path="/revista" element={<PainelRevista />} />}

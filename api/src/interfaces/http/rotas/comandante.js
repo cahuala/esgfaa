@@ -20,7 +20,7 @@ const DECISOES = {
   distribuicao_docente: [{ valor: 'aprovar', rotulo: 'Aprovar' }, { valor: 'refazer', rotulo: 'Mandar mudar', motivo: true }, { valor: 'rejeitar', rotulo: 'Rejeitar', motivo: true }],
   revista: [{ valor: 'aprovar', rotulo: 'Aprovar' }, { valor: 'correcoes', rotulo: 'Pedir correcções', motivo: true }, { valor: 'recusar', rotulo: 'Recusar', motivo: true }],
 }
-const NOMES = { completo: 'Gestão (todos)', escolar: 'Gestão Escolar', site: 'Gestão do Site', biblioteca: 'Biblioteca', revista: 'Revista', ciberseguranca: 'Cibersegurança' }
+const NOMES = { pessoal: 'Pessoal e Quadros', completo: 'Gestão (todos)', escolar: 'Gestão Escolar', site: 'Gestão do Site', biblioteca: 'Biblioteca', revista: 'Revista', ciberseguranca: 'Cibersegurança' }
 
 export function rotasComandante({ servicos, config, sistema, contentor }) {
   const r = express.Router()
@@ -45,6 +45,10 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
     return { actor, ip: '', agente: 'Sistema do Comandante', temConta: Boolean(u) }
   }
   const porAprovar = sistema === 'revista' ? null : criarPorAprovar(servicos)
+  // o nome de cada curso (as turmas guardam o identificador)
+  const nomesCursos = async () => {
+    try { return new Map((await contentor.repositorios.conteudos.listar('cursos')).map((c) => [c.id, c.dados?.nome || c.dados?.titulo || c.id])) } catch { return new Map() }
+  }
 
   r.post('/pendentes', ...receber(z.object({}).passthrough()), async (req, res, next) => {
     try {
@@ -109,6 +113,40 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
       res.json({ total: l.total, actividade: l.linhas.map((x) => ({ em: x.data, quem: x.utilizador_nome ?? '', acao: x.acao, alvo: x.alvo_titulo ?? '', colecao: x.colecao ?? '', ip: x.ip ?? '' })) })
     } catch (e) { next(e) }
   })
+  // os estudantes de um ano lectivo: as turmas desse ano (com quantos estudantes) e, da turma escolhida, a pauta
+  // final (as notas de cada cadeira, a média final, a menção, a ordem) com o último acesso de cada um ao portal
+  r.post('/estudantes', ...receber(z.object({ anoLetivo: z.string().regex(/^\d{4}\/\d{4}$/).optional(), turmaId: z.number().int().positive().optional() }).passthrough()), async (req, res, next) => {
+    try {
+      if (!['completo', 'escolar'].includes(sistema)) return res.status(404).json({ erro: 'Este sistema não tem estudantes.', codigo: 'nao_encontrado' })
+      const c = await comandante()
+      const ac = contentor.repositorios.academico
+      const todas = await ac.listarTurmas()
+      const anos = [...new Set(todas.map((t) => t.anoLetivo))].sort().reverse()
+      const ano = req.dados.anoLetivo && anos.includes(req.dados.anoLetivo) ? req.dados.anoLetivo : anos[0] ?? null
+      const doAno = todas.filter((t) => t.anoLetivo === ano)
+      const cursos = await nomesCursos()
+      const turmas = await Promise.all(doAno.map(async (t) => ({ id: t.id, nome: t.nome, curso: cursos.get(t.curso) ?? t.curso, ativa: t.ativa !== false, estudantes: (await ac.estudantesDaTurmaParaListas(t.id)).length })))
+      let turma = null
+      const escolhida = doAno.find((t) => t.id === req.dados.turmaId)
+      if (escolhida) {
+        const lista = await ac.estudantesDaTurmaParaListas(escolhida.id)
+        const acessos = await ac.ultimosAcessos(lista.map((e) => e.id))
+        let pauta = null
+        try { pauta = await servicos.administracaoEscolar.documentos.pautaFinal(c, escolhida.id) } catch { pauta = null }
+        const porId = new Map((pauta?.linhas ?? []).map((l) => [l.estudante.id, l]))
+        turma = {
+          id: escolhida.id, nome: escolhida.nome, curso: cursos.get(escolhida.curso) ?? pauta?.turma?.curso ?? escolhida.curso, anoLetivo: escolhida.anoLetivo,
+          ucs: (pauta?.blocos ?? []).flatMap((b) => b.ucs.map((u) => ({ codigo: u.codigo, nome: u.nome, bloco: b.sigla }))),
+          estatistica: pauta?.estatistica ?? null, semPauta: !pauta,
+          estudantes: lista.map((e) => {
+            const l = porId.get(e.id)
+            return { id: e.id, nome: e.nome, numero: e.numero ?? '', posto: l?.estudante?.posto ?? e.posto ?? '', ramo: l?.estudante?.ramo ?? '', ucs: l?.ucs ?? {}, final: l?.final ?? null, mencao: l?.mencao ?? null, ordem: l?.ordem ?? null, homologado: Boolean(l?.homologado), ultimoAcesso: acessos[e.id] ?? null }
+          }).sort((a, b) => (a.ordem ?? 9999) - (b.ordem ?? 9999) || a.nome.localeCompare(b.nome, 'pt')),
+        }
+      }
+      res.json({ anos, anoLetivo: ano, turmas, turma })
+    } catch (e) { next(e) }
+  })
   // o retrato do sistema para o Comandante ver tudo num só lugar (cada parte à parte: uma que falhe não apaga as outras)
   r.post('/resumo', ...receber(z.object({}).passthrough()), async (req, res, next) => {
     try {
@@ -120,9 +158,10 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
       const [escola, site, biblioteca, revista] = await Promise.all([
         temEscola ? tentar(async () => {
           const d = await servicos.indicadores.indicadores(c)
+          const cursos = await nomesCursos()
           return {
             anoLetivo: d.anoLetivo, geral: d.geral,
-            turmas: d.turmas.map((t) => ({ nome: t.nome, curso: t.curso, estudantes: t.estudantes, cadeiras: t.cadeiras, emRisco: t.emRisco, taxaAprovacao: t.taxaAprovacao, media: t.media, assiduidade: t.assiduidade })),
+            turmas: d.turmas.map((t) => ({ nome: t.nome, curso: cursos.get(t.curso) ?? t.curso, estudantes: t.estudantes, cadeiras: t.cadeiras, emRisco: t.emRisco, taxaAprovacao: t.taxaAprovacao, media: t.media, assiduidade: t.assiduidade })),
             risco: d.risco.slice(0, 15).map((x) => ({ nome: x.estudante.nome, turma: x.turma.nome, motivos: x.motivos.map((m) => m.texto) })),
             atrasos: d.atrasos.slice(0, 10).map((a) => ({ cadeira: `${a.cadeira.codigo} ${a.cadeira.nome}`, turma: a.turma, docentes: a.docentes, dias: a.diasAtraso, titulo: a.titulo ?? '' })),
             semDocente: d.cadeiras.filter((x) => x.semDocente).slice(0, 15).map((x) => `${x.codigo} ${x.nome} (${x.turma})`),

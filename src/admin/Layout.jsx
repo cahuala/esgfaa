@@ -270,6 +270,7 @@ function Layout({ children }) {
               <div className="menu-header">{tx('Comandante')}</div>
               <ItemMenu para="/" fim icone="fa-chart-pie" texto={tx('Visão geral da Escola')} />
               <ItemMenu para="/decidir" icone="fa-stamp" texto={tx('Por decidir')} />
+              <ItemMenu para="/estudantes" icone="fa-user-graduate" texto={tx('Estudantes')} />
               <ItemMenu para="/contas" icone="fa-users-cog" texto={tx('Utilizadores')} />
               <ItemMenu para="/actividade" icone="fa-history" texto={tx('Actividade')} />
               <div className="menu-header">{tx('Configuração')}</div>

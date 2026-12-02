@@ -8,16 +8,18 @@ import { t as tx } from '../../../i18n/linguas'
 
 /*
   O Sistema do Comandante: a Escola inteira num só lugar, sem entrar em cada sistema. Pergunta a todos os sistemas
-  ligados (Gestão Escolar, Gestão do Site, Biblioteca, Revista, Cibersegurança) e junta tudo:
+  ligados (Pessoal e Quadros, Gestão Escolar, Gestão do Site, Biblioteca, Revista, Cibersegurança) e junta tudo:
     Visão geral — o ano lectivo (turmas, discentes, aproveitamento, assiduidade, discentes em risco, pautas em
       atraso, cadeiras sem docente), o site, a biblioteca e a revista;
     Por decidir — o que espera por ele em todos os sistemas, numa só lista (aprova, recusa, manda mudar: a decisão
       fica feita no próprio sistema);
+    Estudantes — os de um ano lectivo (ex.: 2024/2025): as turmas e, de cada turma, a pauta final (as notas de
+      cada cadeira, a média, a menção, a ordem) e o último acesso ao portal;
     Utilizadores — todas as contas de todos os sistemas numa só tabela (bloquear, desbloquear, mudar o papel);
     Actividade — o que se fez em todos os sistemas, por ordem.
 */
-const ICONES = { escolar: 'fa-graduation-cap', site: 'fa-globe', biblioteca: 'fa-book', revista: 'fa-newspaper', ciberseguranca: 'fa-shield-alt' }
-const CORES = { escolar: '#861d0c', site: '#4a5b25', biblioteca: '#7a4a22', revista: '#7a1f4e', ciberseguranca: '#121212' }
+const ICONES = { pessoal: 'fa-id-card', escolar: 'fa-graduation-cap', site: 'fa-globe', biblioteca: 'fa-book', revista: 'fa-newspaper', ciberseguranca: 'fa-shield-alt' }
+const CORES = { pessoal: '#1f4e5f', escolar: '#861d0c', site: '#4a5b25', biblioteca: '#7a4a22', revista: '#7a1f4e', ciberseguranca: '#121212' }
 const dataHora = (v) => (v ? new Date(v).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }) : '')
 const sem = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
@@ -46,7 +48,7 @@ function useGeral() {
   return [d, erro, carregar]
 }
 
-const VISTAS = [['/', 'fa-chart-pie', tx('Visão geral')], ['/decidir', 'fa-stamp', tx('Por decidir')], ['/contas', 'fa-users-cog', tx('Utilizadores')], ['/actividade', 'fa-history', tx('Actividade')]]
+const VISTAS = [['/', 'fa-chart-pie', tx('Visão geral')], ['/decidir', 'fa-stamp', tx('Por decidir')], ['/estudantes', 'fa-user-graduate', tx('Estudantes')], ['/contas', 'fa-users-cog', tx('Utilizadores')], ['/actividade', 'fa-history', tx('Actividade')]]
 
 export function PainelComandante({ vista = 'geral' }) {
   const [d, erro, carregar] = useGeral()
@@ -55,7 +57,7 @@ export function PainelComandante({ vista = 'geral' }) {
   if (!d) return <Carregando texto={tx('A reunir a informação de todos os sistemas…')} />
   const itens = d.sistemas.flatMap((s) => s.itens.map((x) => ({ ...x, sistema: s.sistema, nomeSistema: s.nome, painel: s.painel })))
   const utilizadores = d.sistemas.flatMap((s) => s.utilizadores.map((u) => ({ ...u, sis: s })))
-  const titulo = { geral: tx('A Escola num só lugar'), decidir: tx('O que espera pela sua decisão'), utilizadores: tx('Os utilizadores de todos os sistemas'), actividade: tx('O que se fez em todos os sistemas') }[vista]
+  const titulo = { geral: tx('A Escola num só lugar'), estudantes: tx('Os estudantes por ano lectivo'), decidir: tx('O que espera pela sua decisão'), utilizadores: tx('Os utilizadores de todos os sistemas'), actividade: tx('O que se fez em todos os sistemas') }[vista]
   const contagem = { '/decidir': itens.length, '/contas': utilizadores.length }
   return (
     <>
@@ -72,6 +74,7 @@ export function PainelComandante({ vista = 'geral' }) {
       {d.porLigar.length > 0 && vista === 'geral' && <div className="alert alert-light border small"><i className="fa fa-info-circle me-1" />{tx('Ainda por ligar')}: {d.porLigar.map((x) => x.nome).join(', ')}. <Link to="/ligacoes">{tx('Ligar os sistemas')}</Link></div>}
       {vista === 'geral' && <VisaoGeral d={d} itens={itens} />}
       {vista === 'decidir' && <Decidir itens={itens} sistemas={d.sistemas} carregar={carregar} setAviso={setAviso} />}
+      {vista === 'estudantes' && <Estudantes sistemas={d.sistemas} />}
       {vista === 'utilizadores' && <Utilizadores lista={utilizadores} sistemas={d.sistemas} carregar={carregar} setAviso={setAviso} />}
       {vista === 'actividade' && <Actividade sistemas={d.sistemas} />}
     </>
@@ -86,6 +89,7 @@ function VisaoGeral({ d, itens }) {
   const site = parte(d, 'site')
   const bib = parte(d, 'biblioteca')
   const rev = parte(d, 'revista')
+  const pes = parte(d, 'pessoal')
   const g = escola?.geral
   return (
     <>
@@ -95,6 +99,27 @@ function VisaoGeral({ d, itens }) {
           {itens.length > 0 && <Link to="/decidir" className="btn btn-sm btn-theme ms-auto"><i className="fa fa-stamp me-1" />{tx('Decidir agora')}</Link>}
         </div>
       </Painel>
+
+      {pes && (
+        <Painel titulo={<><i className="fa fa-id-card me-2" style={{ color: CORES.pessoal }} />{tx('Pessoal e Quadros — o efectivo da Escola')}</>}>
+          <div className="row">
+            <Numero cor={CORES.pessoal} rotulo={tx('Efectivo')} valor={n(pes.totais.total)} nota={tx('{0} militares · {1} civis', { 0: n(pes.totais.militares), 1: n(pes.totais.civis) })} />
+            <Numero cor={CORES.pessoal} rotulo={tx('Oficiais · Sargentos · Praças')} valor={`${n(pes.totais.oficiais)} · ${n(pes.totais.sargentos)} · ${n(pes.totais.pracas)}`} nota={tx('{0} mulheres', { 0: n(pes.totais.mulheres) })} />
+            <Numero cor={CORES.pessoal} rotulo={tx('Quadro orgânico')} valor={`${n(pes.totais.lugaresOcupados)} / ${n(pes.totais.lugares)}`} nota={tx('lugares ocupados · {0} sem cargo', { 0: n(pes.totais.semCargo) })} />
+            <Numero cor={CORES.pessoal} rotulo={tx('Licenças e propostas')} valor={n(pes.totais.emLicenca)} nota={tx('de licença · {0} proposta(s) a despacho', { 0: n(pes.totais.propostasDespacho) })} alerta={pes.totais.propostasDespacho > 0} />
+            <Numero cor={CORES.pessoal} rotulo={tx('Estudantes')} valor={n(pes.academicos.estudantes)} nota={pes.academicos.anoLetivo ? tx('ano lectivo {0}', { 0: pes.academicos.anoLetivo }) : ''} />
+            <Numero cor={CORES.pessoal} rotulo={tx('Docentes')} valor={n((pes.academicos.colaboradores ?? 0) + (pes.academicos.docentesEfectivos ?? 0))} nota={tx('{0} efectivos · {1} colaboradores', { 0: n(pes.academicos.docentesEfectivos), 1: n(pes.academicos.colaboradores) })} />
+            <Numero cor={CORES.pessoal} rotulo={tx('Reserva este ano')} valor={n(pes.totais.reservaEsteAno)} nota={tx('{0} elegíveis para promoção', { 0: n(pes.totais.elegiveis) })} />
+            <Numero cor={CORES.pessoal} rotulo={tx('Agregados')} valor={n(pes.totais.agregados)} nota={tx('à espera de nomeação')} />
+          </div>
+          <div className="row small">
+            {[[tx('Por Ramo'), pes.ramo], [tx('Por categoria'), pes.categoria], [tx('Por vínculo'), pes.vinculo]].map(([t, l]) => (l ?? []).length > 0 && (
+              <div key={t} className="col-lg-4"><h6 className="fw-bold">{t}</h6><ul className="list-unstyled">{l.map((x) => <li key={x.rotulo} className="d-flex justify-content-between border-bottom py-1"><span>{x.rotulo}</span><b>{x.valor}</b></li>)}</ul></div>
+            ))}
+          </div>
+          {(pes.academicos.porAno ?? []).length > 0 && <div className="small text-muted">{tx('Estudantes por ano lectivo')}: {pes.academicos.porAno.map((a) => `${a.anoLetivo}: ${a.estudantes}`).join(' · ')}</div>}
+        </Painel>
+      )}
 
       {escola && (
         <Painel titulo={<><i className="fa fa-graduation-cap me-2" style={{ color: CORES.escolar }} />{tx('Ensino — ano lectivo {0}', { 0: escola.anoLetivo ?? '—' })}</>}>
@@ -148,7 +173,7 @@ function VisaoGeral({ d, itens }) {
           {(rev.ultimos ?? []).length > 0 && <ul className="list-unstyled small mb-0">{rev.ultimos.slice(0, 5).map((x) => <li key={x.id} className="border-bottom py-1"><b>{x.titulo}</b><div className="text-muted">{[x.codigo, x.instituicao, dataHora(x.criadoEm)].filter(Boolean).join(' · ')}</div></li>)}</ul>}
         </Painel></div>}
       </div>
-      {!escola && !site && !bib && !rev && <div className="alert alert-light border">{tx('Nenhum sistema respondeu com os seus números. Veja as ligações.')}</div>}
+      {!escola && !site && !bib && !rev && !pes && <div className="alert alert-light border">{tx('Nenhum sistema respondeu com os seus números. Veja as ligações.')}</div>}
     </>
   )
 }
@@ -197,6 +222,72 @@ function Decidir({ itens, sistemas, carregar, setAviso }) {
       </ul>
       {decidir && <Motivo d={decidir} fechar={() => setDecidir(null)} executar={executar} aGravar={aGravar} />}
     </Painel>
+  )
+}
+
+// os estudantes de um ano lectivo, turma a turma (pede à Gestão Escolar; nada fica no Sistema do Comandante)
+function Estudantes({ sistemas }) {
+  const sis = sistemas.find((s) => s.resumo?.escola) ?? sistemas.find((s) => ['escolar'].includes(s.sistema))
+  const [ano, setAno] = useState('')
+  const [turmaId, setTurmaId] = useState(null)
+  const [d, setD] = useState(null)
+  const [erro, setErro] = useState('')
+  const [q, setQ] = useState('')
+  useEffect(() => {
+    if (!sis) return
+    const p = new URLSearchParams({ ...(ano ? { anoLetivo: ano } : {}), ...(turmaId ? { turmaId: String(turmaId) } : {}) })
+    api(`/comandante/${sis.sistema}/estudantes?${p}`).then((x) => { setErro(''); setD(x) }).catch((e) => setErro(e.message))
+  }, [sis, ano, turmaId])
+  if (!sis) return <div className="alert alert-light border">{tx('Ligue a Gestão Escolar para ver os estudantes.')}</div>
+  if (erro) return <Erro texto={erro} />
+  if (!d) return <Carregando texto={tx('A pedir à Gestão Escolar…')} />
+  const t = d.turma
+  const termos = sem(q).split(/\s+/).filter(Boolean)
+  const vistos = (t?.estudantes ?? []).filter((e) => termos.every((x) => sem(`${e.nome} ${e.posto} ${e.ramo} ${e.numero}`).includes(x)))
+  const cor = (v) => (v === null || v === undefined ? '' : Number(v) < 10 ? 'text-danger fw-bold' : '')
+  return (
+    <>
+      <Painel titulo={tx('Ano lectivo')}>
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          {d.anos.map((a) => <button key={a} type="button" className={`btn btn-sm ${a === d.anoLetivo ? 'btn-theme' : 'btn-white'}`} onClick={() => { setAno(a); setTurmaId(null) }}>{a}</button>)}
+          {!d.anos.length && <span className="text-muted">{tx('Ainda não há turmas.')}</span>}
+        </div>
+        <div className="row mt-3">
+          {d.turmas.map((x) => (
+            <div key={x.id} className="col-xl-3 col-md-4 col-6 mb-3">
+              <button type="button" className="w-100 border-0 bg-transparent p-0 text-start" onClick={() => setTurmaId(x.id)}>
+                <div className="card h-100" style={{ borderTop: `3px solid ${CORES.escolar}`, outline: t?.id === x.id ? `2px solid ${CORES.escolar}` : 'none' }}>
+                  <div className="card-body py-2"><b>{x.nome}</b><div className="small text-muted">{x.curso}</div><div className="fs-4 fw-bold">{x.estudantes}</div><div className="small text-muted">{tx('estudante(s)')}{x.ativa ? '' : ` · ${tx('terminada')}`}</div></div>
+                </div>
+              </button>
+            </div>
+          ))}
+        </div>
+      </Painel>
+      {t && (
+        <Painel titulo={tx('{0} — {1} ({2} estudantes)', { 0: t.nome, 1: t.curso, 2: t.estudantes.length })} corpo={false} acoes={<input type="search" className="form-control form-control-sm" style={{ width: 220 }} placeholder={tx('Nome, posto, Ramo…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tx('Procurar')} />}>
+          {t.semPauta && <div className="alert alert-light border small m-3">{tx('Esta turma ainda não tem a pauta final (o plano de curso da ESG): mostra-se a lista dos estudantes.')}</div>}
+          {t.estatistica && <div className="small text-muted px-3 pt-2">{tx('Média da turma {0} · máxima {1} · mínima {2}', { 0: t.estatistica.media.toFixed(2), 1: t.estatistica.maxima, 2: t.estatistica.minima })}</div>}
+          <div className="table-responsive">
+            <table className="table table-sm table-hover align-middle mb-0">
+              <thead><tr><th>{tx('Ordem')}</th><th>{tx('Estudante')}</th>{t.ucs.map((u) => <th key={u.codigo} className="text-center" title={u.nome}>{u.codigo}</th>)}<th className="text-center">{tx('Média final')}</th><th>{tx('Menção')}</th><th>{tx('Último acesso ao portal')}</th></tr></thead>
+              <tbody>
+                {vistos.map((e) => (
+                  <tr key={e.id}>
+                    <td className="text-center">{e.ordem ?? '—'}</td>
+                    <td><b>{e.posto ? `${e.posto} ` : ''}{e.nome}</b><div className="small text-muted">{[e.numero, e.ramo].filter(Boolean).join(' · ')}</div></td>
+                    {t.ucs.map((u) => <td key={u.codigo} className={`text-center ${cor(e.ucs[u.codigo])}`}>{e.ucs[u.codigo] ?? '—'}</td>)}
+                    <td className={`text-center fw-bold ${cor(e.final)}`}>{e.final === null ? '—' : Number(e.final).toFixed(2)}</td>
+                    <td className="small">{e.mencao ?? '—'}{e.homologado ? <i className="fa fa-check-circle text-success ms-1" title={tx('Homologada')} /> : null}</td>
+                    <td className="small text-nowrap">{e.ultimoAcesso ? dataHora(e.ultimoAcesso) : <span className="text-muted">{tx('nunca entrou')}</span>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Painel>
+      )}
+    </>
   )
 }
 

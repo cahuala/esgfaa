@@ -3,15 +3,14 @@ import { ErroValidacao, SemPermissao } from '../dominio/comum/erros.js'
 
 /*
   O Sistema do Comandante (SISTEMA=comandante, instalado na Escola): um só lugar para o que o Comandante faz em cada
-  sistema (a Gestão Escolar, a Gestão do Site e a Biblioteca, na rede da Escola; a Revista, online). O Pessoal fica
-  de fora: a Secretária digital é só do Pessoal. Não guarda
+  sistema (o Pessoal, a Gestão Escolar, a Gestão do Site e a Biblioteca, na rede da Escola; a Revista, online). Não guarda
   os assuntos — pede a cada sistema, pela ligação assinada (INTEGRACAO_CHAVE, a chave que os sistemas partilham; com
   a Cibersegurança, pela passagem dela), o que espera pela decisão dele, e envia-lhe a decisão. Cada decisão fica
   feita no próprio sistema, em nome do Comandante (e na auditoria dos dois). Só a conta do Comandante entra.
   As ligações (o endereço da API de cada sistema e o do seu painel) configuram-se aqui.
 */
 export const SISTEMAS = {
-  escolar: 'Gestão Escolar', site: 'Gestão do Site', biblioteca: 'Biblioteca', revista: 'Revista', ciberseguranca: 'Cibersegurança',
+  pessoal: 'Pessoal e Quadros', escolar: 'Gestão Escolar', site: 'Gestão do Site', biblioteca: 'Biblioteca', revista: 'Revista', ciberseguranca: 'Cibersegurança',
 }
 const CHAVE = 'comandante-ligacoes'
 const url = (v) => { const t = String(v ?? '').trim().replace(/\/$/, ''); if (!t) return ''; try { const u = new URL(t); return /^https?:$/.test(u.protocol) ? u.href.replace(/\/$/, '') : null } catch { return null } }
@@ -95,7 +94,7 @@ export class ServicoComandante {
       const [pend, resumo, us, act] = await Promise.all([pedir(k, 'pendentes', {}), pedir(k, 'resumo', {}), pedir(k, 'utilizadores', {}), pedir(k, 'actividade', { limite: 40 })])
       return {
         sistema: k, nome: SISTEMAS[k], painel: g[k].painel, ok: pend.ok || resumo.ok, erro: pend.ok ? '' : pend.erro,
-        itens: pend.itens ?? [], resumo: resumo.ok ? { escola: resumo.escola, site: resumo.site, biblioteca: resumo.biblioteca, revista: resumo.revista } : null,
+        itens: pend.itens ?? [], resumo: resumo.ok ? { escola: resumo.escola, site: resumo.site, biblioteca: resumo.biblioteca, revista: resumo.revista, pessoal: resumo.pessoal } : null,
         papeis: us.papeis ?? [], utilizadores: us.utilizadores ?? [], actividade: act.actividade ?? [],
       }
     }))
@@ -145,6 +144,11 @@ export class ServicoComandante {
 
   async actividade(ctx, sistema) {
     return (await this.#noSistema(ctx, sistema, 'actividade', { limite: 100 })).r
+  }
+
+  // os estudantes de um ano lectivo (as turmas e, da turma escolhida, a pauta final e o último acesso ao portal)
+  async estudantes(ctx, sistema, filtro) {
+    return (await this.#noSistema(ctx, sistema, 'estudantes', filtro)).r
   }
 
   // entrar no painel do sistema já como Comandante: o endereço com o código de uso único (1 minuto)
