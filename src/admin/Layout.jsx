@@ -281,6 +281,7 @@ function Layout({ children }) {
               { para: '/pessoal/registo', icone: 'fa-id-card', texto: tx('Fichas dos estudantes e docentes'), ver: pode('academico.ver') && !pode('pessoal.ver') },
               { para: '/academico/turmas', icone: 'fa-users', texto: tx('Turmas'), ver: pode('academico.ver') },
               { para: '/academico/matriculas', icone: 'fa-user-plus', texto: tx('Matrículas'), ver: pode('academico.ver') },
+              { para: '/academico/lista-docentes', icone: 'fa-clipboard-list', texto: tx('Lista dos docentes do ano'), ver: pode('academico.ver') },
               { para: '/academico/alocacao', icone: 'fa-chalkboard-teacher', texto: tx('Docentes nas cadeiras'), ver: pode('academico.ver') },
             ]} />
             <GrupoMenu icone="fa-table" texto={tx('Notas e pautas')} aoAbrir={abrirMenu} itens={[

@@ -43,7 +43,7 @@ export async function criarAmbiente({ limites = {}, relogio, env = {}, externos 
   await prepararSistema(contentor)
   // «ensino»: faz tudo no painel menos aprovar (o Administrador agora aprova como o Comandante; os testes do pedido
   // e da aprovação precisam de quem só peça)
-  const APROVAR = ['publicacoes.aprovar', 'utilizadores.aprovar', 'academico.homologar']
+  const APROVAR = ['publicacoes.aprovar', 'utilizadores.aprovar', 'academico.homologar', 'academico.distribuir']
   await contentor.repositorios.papeis.garantir(new Papel({ id: 'ensino', nome: 'Ensino (testes)', permissoes: TODAS.filter((x) => !APROVAR.includes(x)) }))
   const erros = []
   const app = criarApp(contentor, { registarErro: (e) => erros.push(e) })

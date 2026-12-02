@@ -2,6 +2,7 @@ import { Fragment } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSessao } from './sessaoContexto'
 import Layout from './Layout'
+import ListaDocentes from './paginas/academico/ListaDocentes'
 import Entrar from './paginas/Entrar'
 import PainelRevista from './paginas/revista/PainelRevista'
 import TextosRevista from './paginas/revista/Textos'
@@ -135,6 +136,7 @@ function App() {
         {pode('academico.ver') && <Route path="/academico/turmas/:id" element={<Turma />} />}
         {pode('academico.ver') && <Route path="/academico/cadeiras/:id" element={<CadeiraAcademica />} />}
         {pode('academico.ver') && <Route path="/academico/alocacao" element={<Alocacao />} />}
+        {pode('academico.ver') && <Route path="/academico/lista-docentes" element={<ListaDocentes />} />}
         {pode('academico.ver') && <Route path="/academico/indicadores" element={<Indicadores />} />}
         {pode('academico.ver') && <Route path="/academico/antigos-alunos" element={<AntigosAlunos />} />}
         {pode('academico.ver') && <Route path="/academico/satisfacao" element={<Satisfacao />} />}

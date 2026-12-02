@@ -27,17 +27,70 @@ export class ServicoAprovacoesComandante {
 
   // ---------- distribuição dos docentes (Ensino) ----------
 
-  async enviarDistribuicao(ctx, anoLetivo) {
-    ctx.actor.exigir('academico.gerir')
+  /*
+    O circuito da lista dos docentes de um ano lectivo:
+      a Repartição de Administração Escolar põe os docentes nas cadeiras (propostos) e envia ao Director de Ensino
+        (estado «director»);
+      o Director revê (tira, acrescenta, troca) e aprova — vai ao Comandante («pendente») — ou devolve à Repartição
+        com as observações («devolvida»);
+      o Comandante revê (pode também alterar) e aprova — os docentes ficam nas cadeiras e têm acesso — ou manda mudar:
+        volta ao Director («devolvida_director»), que corrige e volta a aprovar, ou devolve à Repartição.
+    Enquanto a lista está com o Director ou com o Comandante, só eles a alteram. Cada passo fica em «passos».
+  */
+  async #estadoDoAno(anoLetivo) {
     const turmas = await this.controlo.turmasDoAno(anoLetivo)
     if (!turmas.length) throw new NaoEncontrado('Não há turmas activas neste ano lectivo.')
-    if (turmas.some((t) => t.distribuicao?.estado === 'pendente')) throw new Conflito('A distribuição deste ano lectivo já está à espera do Comandante.')
-    const propostos = turmas.flatMap((t) => t.cadeiras.flatMap((c) => c.docentes.filter((d) => d.estado === 'proposta')))
+    const d = turmas.map((t) => t.distribuicao).find((x) => x && ['director', 'devolvida_director', 'pendente'].includes(x.estado)) ?? turmas.map((t) => t.distribuicao).filter(Boolean).sort((a, b) => String(b.em ?? b.decididoEm ?? b.pedidoEm ?? '').localeCompare(String(a.em ?? a.decididoEm ?? a.pedidoEm ?? '')))[0] ?? null
+    return { turmas, d }
+  }
+
+  async #passo(ctx, turmas, d, anoLetivo, estado, acao, motivo = '', extra = {}) {
+    const em = this.relogio.agora().toISOString()
+    const passos = [...(d?.passos ?? []), { acao, quem: ctx.actor.nome ?? '', em, ...(motivo ? { motivo } : {}) }].slice(-60)
+    const novo = { ...(d ?? {}), ...extra, estado, anoLetivo, passos, em, motivo: motivo || undefined }
+    for (const t of turmas) await this.controlo.guardarDistribuicao(t.id, novo)
+    return novo
+  }
+
+  async enviarDistribuicao(ctx, anoLetivo) {
+    ctx.actor.exigir('academico.gerir')
+    const { turmas, d } = await this.#estadoDoAno(anoLetivo)
+    if (d?.estado === 'director' || d?.estado === 'devolvida_director') throw new Conflito('A lista deste ano lectivo já está com o Director de Ensino.')
+    if (d?.estado === 'pendente') throw new Conflito('A lista deste ano lectivo já está à espera do Comandante.')
+    const propostos = turmas.flatMap((t) => t.cadeiras.flatMap((c) => c.docentes.filter((x) => x.estado === 'proposta')))
     if (!propostos.length) throw new ErroValidacao('Não há docentes propostos neste ano lectivo: ponha primeiro os docentes nas cadeiras.')
-    const pedido = { estado: 'pendente', anoLetivo, pedidoPor: ctx.actor.nome ?? '', pedidoEm: this.relogio.agora().toISOString() }
-    for (const t of turmas) await this.controlo.guardarDistribuicao(t.id, pedido)
-    await this.auditoria.registar(ctx, { acao: 'pedir_aprovacao_distribuicao', colecao: 'turmas', alvoTitulo: `Ano lectivo ${anoLetivo}`, detalhes: { propostos: propostos.length, turmas: turmas.length } })
+    await this.#passo(ctx, turmas, d, anoLetivo, 'director', 'enviada_director', '', { pedidoPor: ctx.actor.nome ?? '', pedidoEm: this.relogio.agora().toISOString() })
+    await this.auditoria.registar(ctx, { acao: 'enviar_distribuicao_director', colecao: 'turmas', alvoTitulo: `Ano lectivo ${anoLetivo}`, detalhes: { propostos: propostos.length, turmas: turmas.length } })
     return { enviada: true, propostos: propostos.length }
+  }
+
+  // o Director de Ensino: aprova (vai ao Comandante) ou devolve à Repartição, com as observações
+  async decidirDirector(ctx, anoLetivo, { decisao, motivo }) {
+    ctx.actor.exigir('academico.distribuir')
+    const { turmas, d } = await this.#estadoDoAno(anoLetivo)
+    if (!['director', 'devolvida_director'].includes(d?.estado)) throw new Conflito('A lista deste ano lectivo não está com o Director de Ensino.')
+    const m = String(motivo ?? '').trim()
+    if (decisao === 'devolver') {
+      if (m.length < 3) throw new ErroValidacao('Escreva as observações (a Repartição vê-as para corrigir a lista).', { campo: 'motivo' })
+      await this.#passo(ctx, turmas, d, anoLetivo, 'devolvida', 'devolvida_rae', m)
+      await this.auditoria.registar(ctx, { acao: 'devolver_distribuicao_rae', colecao: 'turmas', alvoTitulo: `Ano lectivo ${anoLetivo}`, detalhes: { motivo: m } })
+      return { decisao: 'devolver' }
+    }
+    // sem a aprovação do Comandante (configuração), a aprovação do Director efectiva a lista
+    if (!this.aprovacaoComandante) {
+      await this.#passo(ctx, turmas, d, anoLetivo, 'pendente', 'aprovada_director', m)
+      return this.decidirDistribuicao({ ...ctx, actor: { ...ctx.actor, exigir: () => {}, pode: () => true } }, anoLetivo, { decisao: 'aprovar', motivo: m })
+    }
+    await this.#passo(ctx, turmas, d, anoLetivo, 'pendente', 'aprovada_director', m, { pedidoPor: ctx.actor.nome ?? '', pedidoEm: this.relogio.agora().toISOString(), aprovadaDirector: ctx.actor.nome ?? '' })
+    await this.auditoria.registar(ctx, { acao: 'aprovar_distribuicao_director', colecao: 'turmas', alvoTitulo: `Ano lectivo ${anoLetivo}`, detalhes: m ? { observacoes: m } : {} })
+    return { decisao: 'aprovar' }
+  }
+
+  // o estado da lista de cada ano (para o ecrã da lista dos docentes)
+  async estadoDistribuicao(ctx, anoLetivo) {
+    ctx.actor.exigir('academico.ver')
+    const { d } = await this.#estadoDoAno(anoLetivo)
+    return d ?? { estado: 'rae', passos: [] }
   }
 
   /*
@@ -73,7 +126,7 @@ export class ServicoAprovacoesComandante {
   async paraAprovar(ctx) {
     if (!this.aprovacaoComandante) return []
     // o Director de Ensino aprova a publicação das notas; o resto é do Comandante
-    if (!ctx.actor.pode('academico.homologar')) return ctx.actor.pode('academico.conselho') ? this.#notasPorPublicar() : []
+    if (!ctx.actor.pode('academico.homologar')) return [...(ctx.actor.pode('academico.distribuir') ? await this.#paraDirector() : []), ...(ctx.actor.pode('academico.conselho') ? await this.#notasPorPublicar() : [])]
     // uma só lista por ano lectivo (todas as turmas)
     const porAno = new Map()
     for (const t of await this.controlo.turmasComDistribuicaoPendente()) {
@@ -92,6 +145,25 @@ export class ServicoAprovacoesComandante {
       }
     })
     return [...distribuicoes, ...(await this.#notasPorPublicar()), ...(await this.#directoresPropostos()), ...(await this.#reaberturas()), ...((await this.certificadosCurso?.paraAprovar()) ?? [])]
+  }
+
+  // as listas dos docentes que esperam pelo Director de Ensino (enviadas pela Repartição ou devolvidas pelo Comandante)
+  async #paraDirector() {
+    const porAno = new Map()
+    for (const t of await this.controlo.turmasComDistribuicaoNoDirector()) {
+      const k = t.distribuicao.anoLetivo ?? t.anoLetivo
+      if (!porAno.has(k)) porAno.set(k, [])
+      porAno.get(k).push(t)
+    }
+    return [...porAno].map(([ano, ts]) => {
+      const linhas = ts.flatMap((t) => t.cadeiras.flatMap((c) => c.docentes))
+      const d = ts[0].distribuicao
+      return {
+        colecao: 'distribuicao_director', id: ano, tipo: 'distribuicao', ligacao: `/academico/lista-docentes?ano=${encodeURIComponent(ano)}`,
+        titulo: `Lista dos docentes de ${ano}: ${new Set(linhas.map((x) => x.docente.id)).size} docente(s) em ${linhas.length} cadeira(s)${d.estado === 'devolvida_director' ? ' — o Comandante mandou mudar' : ''}`,
+        pedidoPor: d.pedidoPor, pedidoEm: d.pedidoEm, resumo: d.estado === 'devolvida_director' && d.motivo ? `Recomendações do Comandante: ${d.motivo}` : 'Reveja a lista (pode tirar, acrescentar ou trocar docentes) e aprove-a para o Comandante.',
+      }
+    })
   }
 
   // as provas com a publicação das notas pedida (aprova o Director de Ensino; o Comandante também pode)
@@ -178,7 +250,7 @@ export class ServicoAprovacoesComandante {
 
   async contarParaAprovar(ctx) {
     if (!this.aprovacaoComandante) return 0
-    if (!ctx.actor.pode('academico.homologar')) return ctx.actor.pode('academico.conselho') ? this.controlo.contarPublicacoesPendentes() : 0
+    if (!ctx.actor.pode('academico.homologar')) return (ctx.actor.pode('academico.distribuir') ? await this.controlo.contarDistribuicoesNoDirector() : 0) + (ctx.actor.pode('academico.conselho') ? await this.controlo.contarPublicacoesPendentes() : 0)
     const directores = Object.values((await this.paginas?.ler(CHAVE_DIRECTORES)) ?? {}).filter((x) => x.proposta).length
     const reaberturas = ((await this.anosLetivos?.reaberturasPendentes()) ?? []).length + ((await this.anosLetivos?.fechosPendentes()) ?? []).length
     const certificados = (await this.certificadosCurso?.contarParaAprovar()) ?? 0
@@ -201,21 +273,22 @@ export class ServicoAprovacoesComandante {
         let retirados = 0
         for (const t of turmas) {
           retirados += await this.controlo.removerPropostas(t.id)
-          await this.controlo.guardarDistribuicao(t.id, { ...decidido, estado: 'rejeitada', motivo: m })
         }
+        await this.#passo(ctx, turmas, turmas[0].distribuicao, anoLetivo, 'rejeitada', 'rejeitada', m, decidido)
         await this.auditoria.registar(ctx, { acao: 'rejeitar_distribuicao', colecao: 'turmas', alvoTitulo: alvo, detalhes: { motivo: m, retirados } })
         return { decisao: 'rejeitar', retirados }
       }
-      for (const t of turmas) await this.controlo.guardarDistribuicao(t.id, { ...decidido, estado: 'devolvida', motivo: m })
+      // mandar mudar: volta ao Director de Ensino (que corrige ou devolve à Repartição)
+      await this.#passo(ctx, turmas, turmas[0].distribuicao, anoLetivo, 'devolvida_director', 'devolvida_director', m, decidido)
       await this.auditoria.registar(ctx, { acao: 'devolver_distribuicao', colecao: 'turmas', alvoTitulo: alvo, detalhes: { motivo: m } })
       return { decisao: 'refazer' }
     }
     const ids = new Set()
     for (const t of turmas) {
       for (const id of await this.controlo.aprovarPropostas(t.id)) ids.add(id)
-      // aprovada: fica o registo (com as recomendações, se as houver), que o Ensino vê na Alocação
-      await this.controlo.guardarDistribuicao(t.id, { ...decidido, estado: 'aprovada', ...(m ? { recomendacoes: m } : {}) })
     }
+    // aprovada: fica o registo (com as recomendações, se as houver), que o Ensino vê na lista
+    await this.#passo(ctx, turmas, turmas[0].distribuicao, anoLetivo, 'aprovada', 'aprovada_comandante', m, { ...decidido, ...(m ? { recomendacoes: m } : {}) })
     const porId = new Map(turmas.flatMap((t) => t.cadeiras.flatMap((c) => c.docentes)).map((d) => [d.docente.id, d.docente]))
     const novos = [...ids].map((id) => porId.get(id)).filter(Boolean)
     const { contasNovas: unicos, emails } = await this.libertarDocentes(ctx, novos)

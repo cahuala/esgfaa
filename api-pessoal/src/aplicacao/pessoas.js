@@ -5,9 +5,7 @@ import { verificarProgressaoCivil } from '../dominio/pessoal/civis.js'
 import { EFECTIVIDADES, ESTADOS, POSTOS, SITUACOES, nomeDoPosto } from '../dominio/pessoal/hierarquia.js'
 import { PROVINCIAS, SO_EFECTIVO, comDerivados, origemDe, tipoDocenteDe, problemaNaFicha, vinculosDe } from '../dominio/pessoal/ficha.js'
 import { vencimentoDoPosto } from '../dominio/pessoal/tabelaSalarial.js'
-import { remuneracaoDaCategoria } from '../dominio/pessoal/civis.js'
 import { diasDeFerias, feriasAdicionais } from './planoFerias.js'
-import { chaveCargo } from './tabelaSalarial.js'
 import { nomeProprio } from './importacao.js'
 import { pedirJson } from '../infraestrutura/https.js'
 import { limiteDomiciliares, temDireitoDomiciliar } from '../dominio/pessoal/domiciliares.js'
@@ -197,9 +195,8 @@ export class ServicoPessoas {
     f.diasFerias = diasDeFerias(p, hoje)
     f.feriasAdicionais = feriasAdicionais(p, hoje)
     if (p.tipo === 'civil' && this.tabelaSalarial) {
-      f.remuneracao = remuneracaoDaCategoria(p.carreiraCivil, await this.tabelaSalarial.basesCivis())
-      // vencimento do cargo (tabela dos civis por cargo), antes do da categoria
-      f.vencimentoCargo = p.cargo ? (await this.tabelaSalarial.basesCargos())[chaveCargo(p.cargo.nome)] ?? null : null
+      // o salário do civil é o da sua categoria (como nas folhas salariais); não o do cargo
+      f.remuneracao = await this.tabelaSalarial.remuneracaoCivil(p)
     }
     f.eventos = p.eventos.map((e) => ({ ...e, tipoNome: TIPOS_EVENTO[e.tipo] ?? e.tipo, postoAnteriorNome: e.postoAnterior ? nomeDoPosto(e.postoAnterior, p.ramo) : '', postoNovoNome: e.postoNovo ? nomeDoPosto(e.postoNovo, p.ramo) : '' }))
     f.graduacoes = p.graduacoes.map((g) => ({ ...g, postoNome: nomeDoPosto(g.posto, p.ramo) }))

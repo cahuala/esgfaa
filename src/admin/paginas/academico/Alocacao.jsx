@@ -29,13 +29,6 @@ function Alocacao() {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState(null)
   const carregar = () => api('/academico/alocacao').then(setD).catch((e) => setErro(e.message))
-  // uma só lista por ano lectivo (todas as turmas)
-  const enviar = (anoLetivo, propostos) => {
-    if (!window.confirm(tx('Enviar ao Comandante a distribuição dos docentes do ano lectivo {0} ({1} docente(s) propostos)? Os docentes propostos só têm a cadeira (e a conta) depois de ele aprovar.', { 0: anoLetivo, 1: propostos }))) return
-    api('/academico/distribuicao', { metodo: 'POST', corpo: { anoLetivo } })
-      .then((r) => { setAviso({ texto: tx('Enviada ao Comandante ({0} docente(s) propostos).', { 0: r.propostos }) }); carregar() })
-      .catch((e) => setAviso({ tipo: 'erro', texto: e.message }))
-  }
   // alocar mais depressa: os docentes do ano anterior nas cadeiras ainda sem ninguém
   const copiarAnterior = () => {
     if (!window.confirm(tx('Pôr em cada cadeira de {0} ainda sem docentes os docentes que leccionaram a mesma cadeira no ano anterior? Ficam propostos; depois ajusta-se o que mudou.', { 0: ano }))) return
@@ -144,7 +137,7 @@ function Alocacao() {
       {!gere && (
         <div className="alert alert-info d-flex align-items-start">
           <i className="fa fa-info-circle fa-lg me-2 mt-1" />
-          <div>{tx('Quem distribui os docentes pelas cadeiras é a Direcção de Ensino (Repartição de Administração Escolar). Depois de rever a lista do ano lectivo, imprime-a e envia-a ao Comandante, que a aprova, manda refazer ou rejeita em')} <Link to="/publicacoes" className="fw-bold">{tx('Por aprovar')}</Link>. {tx('Aqui só se consulta.')}</div>
+          <div>{tx('Quem distribui os docentes pelas cadeiras é a Direcção de Ensino (Repartição de Administração Escolar). Faz a lista do ano lectivo em «Lista dos docentes do ano» e envia-a ao Director de Ensino, que a revê e aprova para o Comandante; o Comandante aprova ou manda mudar em')} <Link to="/publicacoes" className="fw-bold">{tx('Por aprovar')}</Link>. {tx('Aqui só se consulta.')}</div>
         </div>
       )}
       {d.turmas.length > 0 && (
@@ -164,10 +157,11 @@ function Alocacao() {
                       {d.aprovacaoComandante && (
                         <td className="small">
                           {e === 'pendente' && <span className="badge bg-info">{tx('À espera do Comandante desde {0}', { 0: dataHora(x.distribuicao.pedidoEm) })}</span>}
-                          {e === 'devolvida' && <><span className="badge bg-warning text-dark">{tx('Mandada refazer pelo Comandante')}</span><div className="text-danger mt-1"><b>{tx('Recomendações:')}</b> {x.distribuicao.motivo}</div></>}
+                          {(e === 'director' || e === 'devolvida_director') && <span className="badge bg-info text-dark">{tx('Com o Director de Ensino')}</span>}
+                          {e === 'devolvida' && <><span className="badge bg-warning text-dark">{tx('Devolvida à Repartição')}</span><div className="text-danger mt-1"><b>{tx('Recomendações:')}</b> {x.distribuicao.motivo}</div></>}
                           {e === 'rejeitada' && <><span className="badge bg-danger">{tx('Rejeitada pelo Comandante: faça uma lista nova')}</span><div className="text-danger mt-1"><b>{tx('Recomendações:')}</b> {x.distribuicao.motivo}</div></>}
                           {e === 'aprovada' && x.distribuicao.recomendacoes && <div className="mb-1"><b>{tx('Recomendações do Comandante:')}</b> {x.distribuicao.recomendacoes}</div>}
-                          {e !== 'pendente' && (x.propostos ? <span className="badge bg-warning text-dark">{tx('Por enviar')}</span>
+                          {!['pendente', 'director', 'devolvida_director'].includes(e) && (x.propostos ? <span className="badge bg-warning text-dark">{tx('Por enviar')}</span>
                             : x.semDocentes >= x.cadeiras ? <span className="badge bg-secondary">{tx('Por distribuir')}</span>
                               : e !== 'devolvida' && e !== 'rejeitada' && <span className="badge bg-success">{tx('Aprovada')}</span>)}
                         </td>
@@ -175,7 +169,7 @@ function Alocacao() {
                       <td className="text-end text-nowrap">
                         <Link to={`/academico/documentos/distribuicao?ano=${encodeURIComponent(x.anoLetivo)}`} className="btn btn-sm btn-white me-1"><i className="fa fa-print me-1" />{tx('Imprimir a lista')}</Link>
                         {d.aprovacaoComandante && aprova && e === 'pendente' && <Link to="/publicacoes" className="btn btn-sm btn-success"><i className="fa fa-check me-1" />{tx('Decidir')}</Link>}
-                        {d.aprovacaoComandante && gere && !aprova && e !== 'pendente' && x.propostos > 0 && <button type="button" className="btn btn-sm btn-primary" onClick={() => enviar(x.anoLetivo, x.propostos)}><i className="fa fa-paper-plane me-1" />{tx('Enviar ao Comandante')}</button>}
+                        <Link to={`/academico/lista-docentes?ano=${encodeURIComponent(x.anoLetivo)}`} className="btn btn-sm btn-primary"><i className="fa fa-clipboard-list me-1" />{tx('Lista e aprovação')}</Link>
                       </td>
                     </tr>
                   )

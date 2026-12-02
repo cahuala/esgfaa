@@ -13,12 +13,15 @@ const ANO = '2026/2027'
   aos estudantes quando o Comandante aprova a publicação.
 */
 describe('Aprovações do Comandante: distribuição dos docentes e publicação de notas', () => {
-  let amb, ensino, comandante, cadeira, turma
+  let amb, ensino, director, comandante, cadeira, turma
   const contas = {}
   const entrarPortal = (email, senha) => amb.http().post('/api/portal/entrar').send({ email, senha })
   let tokenProf, tokenAna
   const portal = (t) => amb.com(t)
   const decidir = (colecao, id, corpo) => comandante.post(`/api/admin/publicacoes/${colecao}/${id}/decisao`).send(corpo)
+  // a Repartição envia ao Director de Ensino e o Director aprova: a lista vai ao Comandante
+  const aoDirector = () => director.post('/api/admin/academico/distribuicao/director').send({ anoLetivo: ANO, decisao: 'aprovar' })
+  const enviarAteAoComandante = async () => { await ensino.post('/api/admin/academico/distribuicao').send({ anoLetivo: ANO }).expect(200); await aoDirector().expect(200) }
   const correio = () => amb.contentor.servicos.administracaoEscolar.aprovacoes.correio
 
   before(async () => {
@@ -27,6 +30,7 @@ describe('Aprovações do Comandante: distribuição dos docentes e publicação
     await amb.com(admin).post('/api/admin/colecoes/cursos').send({ nome: 'Curso de Estado-Maior' })
     ensino = amb.com((await amb.criarUtilizador('ensino')).token)
     comandante = amb.com((await amb.oComandante()).token)
+    director = amb.com((await amb.criarUtilizador('director_ensino')).token)
     turma = (await ensino.post('/api/admin/academico/turmas').send({ curso: 'curso-de-estado-maior', anoLetivo: '2026/2027', nome: 'CEM A' })).body
     contas.prof = (await ensino.post('/api/admin/academico/contas').send({ tipo: 'docente', nome: 'Docente Prof Teste', email: 'prof@esgfaa.gov.ao' })).body
     contas.ana = (await amb.registarEMatricular(ensino, turma.id, { nome: 'Estudante Ana Teste', email: 'ana@esgfaa.gov.ao' })).body
@@ -60,6 +64,11 @@ describe('Aprovações do Comandante: distribuição dos docentes e publicação
   it('o Ensino envia a lista; o Comandante devolve com motivo e depois aprova: o docente recebe a conta por e-mail', async () => {
     assert.equal((await ensino.post('/api/admin/academico/distribuicao').send({ anoLetivo: ANO })).status, 200)
     assert.equal((await ensino.post('/api/admin/academico/distribuicao').send({ anoLetivo: ANO })).status, 409)
+    // com o Director: a Repartição já não altera; o Director vê-a para aprovar e aprova (vai ao Comandante)
+    assert.equal((await ensino.put(`/api/admin/academico/cadeiras/${cadeira.id}/docentes`).send({ docentes: [] })).status, 409)
+    assert.ok((await director.get('/api/admin/publicacoes')).body.some((x) => x.colecao === 'distribuicao_director' && x.id === ANO))
+    assert.equal((await comandante.get('/api/admin/publicacoes')).body.filter((x) => x.colecao === 'distribuicao_docente').length, 0)
+    await aoDirector().expect(200)
     // o Ensino não decide
     assert.equal((await ensino.post(`/api/admin/publicacoes/distribuicao_docente/${encodeURIComponent(ANO)}/decisao`).send({ decisao: 'aprovar' })).status, 403)
     const lista = (await comandante.get('/api/admin/publicacoes')).body
@@ -72,9 +81,10 @@ describe('Aprovações do Comandante: distribuição dos docentes e publicação
     assert.equal((await decidir('distribuicao_docente', encodeURIComponent(ANO), { decisao: 'recusar' })).status, 400)
     assert.equal((await decidir('distribuicao_docente', encodeURIComponent(ANO), { decisao: 'recusar', motivo: 'Falta o assistente.' })).status, 200)
     const al = (await ensino.get('/api/admin/academico/alocacao')).body.turmas.find((t) => t.id === turma.id)
-    assert.deepEqual([al.distribuicao.estado, al.distribuicao.motivo], ['devolvida', 'Falta o assistente.'])
-    // reenviada e aprovada
-    await ensino.post('/api/admin/academico/distribuicao').send({ anoLetivo: ANO }).expect(200)
+    // mandar mudar volta ao Director (não à Repartição); o Director corrige e volta a aprovar
+    assert.deepEqual([al.distribuicao.estado, al.distribuicao.motivo], ['devolvida_director', 'Falta o assistente.'])
+    assert.deepEqual((await ensino.get(`/api/admin/academico/distribuicao/estado?anoLetivo=${encodeURIComponent(ANO)}`).expect(200)).body.passos.map((x) => x.acao), ['enviada_director', 'aprovada_director', 'devolvida_director'])
+    await aoDirector().expect(200)
     const r = (await decidir('distribuicao_docente', encodeURIComponent(ANO), { decisao: 'aprovar' })).body
     assert.deepEqual([r.docentes, r.contasNovas, r.emails], [1, 1, 1])
     const email = correio().enviados.find((m) => m.para === 'prof@esgfaa.gov.ao')
@@ -122,21 +132,24 @@ describe('Aprovações do Comandante: distribuição dos docentes e publicação
     const propor = () => ensino.put(`/api/admin/academico/cadeiras/${uc.id}/docentes`).send({ docentes: [{ docenteId: d.id, papel: 'regente', horas: 15 }] }).expect(200)
     const estado = async () => (await ensino.get('/api/admin/academico/alocacao')).body.turmas.find((t) => t.id === turma.id).distribuicao
     await propor()
-    await ensino.post('/api/admin/academico/distribuicao').send({ anoLetivo: ANO }).expect(200)
+    await enviarAteAoComandante()
     assert.equal((await decidir('distribuicao_docente', encodeURIComponent(ANO), { decisao: 'rejeitar' })).status, 400) // sem recomendações
     const rej = (await decidir('distribuicao_docente', encodeURIComponent(ANO), { decisao: 'rejeitar', motivo: 'Docente sem habilitação para a cadeira.' }).expect(200)).body
     assert.ok(rej.decisao === 'rejeitar' && rej.retirados >= 1) // todos os propostos da turma saem
     assert.equal(await amb.contentor.prisma.docencia.count({ where: { estado: 'proposta', cadeira: { turmaId: turma.id } } }), 0)
     assert.deepEqual([(await estado()).estado, (await estado()).motivo], ['rejeitada', 'Docente sem habilitação para a cadeira.'])
     assert.equal(await amb.contentor.prisma.docencia.count({ where: { cadeiraId: uc.id } }), 0)
-    // nova lista: manda refazer (os propostos ficam para corrigir)
+    // nova lista: manda refazer (volta ao Director, que a devolve à Repartição com as observações)
     await propor()
-    await ensino.post('/api/admin/academico/distribuicao').send({ anoLetivo: ANO }).expect(200)
+    await enviarAteAoComandante()
     await decidir('distribuicao_docente', encodeURIComponent(ANO), { decisao: 'refazer', motivo: 'Reduzir para 12 horas.' }).expect(200)
-    assert.deepEqual([(await estado()).estado, (await estado()).motivo], ['devolvida', 'Reduzir para 12 horas.'])
+    assert.deepEqual([(await estado()).estado, (await estado()).motivo], ['devolvida_director', 'Reduzir para 12 horas.'])
+    assert.equal((await director.post('/api/admin/academico/distribuicao/director').send({ anoLetivo: ANO, decisao: 'devolver' })).status, 400)
+    await director.post('/api/admin/academico/distribuicao/director').send({ anoLetivo: ANO, decisao: 'devolver', motivo: 'O Comandante pede 12 horas.' }).expect(200)
+    assert.deepEqual([(await estado()).estado, (await estado()).motivo], ['devolvida', 'O Comandante pede 12 horas.'])
     assert.equal(await amb.contentor.prisma.docencia.count({ where: { cadeiraId: uc.id, estado: 'proposta' } }), 1)
     // reenviada e aprovada com recomendações
-    await ensino.post('/api/admin/academico/distribuicao').send({ anoLetivo: ANO }).expect(200)
+    await enviarAteAoComandante()
     await decidir('distribuicao_docente', encodeURIComponent(ANO), { decisao: 'aprovar', motivo: 'Acompanhar as primeiras aulas.' }).expect(200)
     assert.deepEqual([(await estado()).estado, (await estado()).recomendacoes], ['aprovada', 'Acompanhar as primeiras aulas.'])
     assert.equal(await amb.contentor.prisma.docencia.count({ where: { cadeiraId: uc.id, estado: 'aprovada' } }), 1)
@@ -148,7 +161,7 @@ describe('Aprovações do Comandante: distribuição dos docentes e publicação
     const ucA = (await ensino.post(`/api/admin/academico/turmas/${turma.id}/cadeiras`).send({ codigo: 'GEO104', nome: 'Geopolítica' })).body
     const ucB = (await ensino.post(`/api/admin/academico/turmas/${b.id}/cadeiras`).send({ codigo: 'GEO104', nome: 'Geopolítica' })).body
     for (const uc of [ucA, ucB]) await ensino.put(`/api/admin/academico/cadeiras/${uc.id}/docentes`).send({ docentes: [{ docenteId: d.id, papel: 'regente', horas: 10 }] }).expect(200)
-    await ensino.post('/api/admin/academico/distribuicao').send({ anoLetivo: ANO }).expect(200)
+    await enviarAteAoComandante()
     const itens = (await comandante.get('/api/admin/publicacoes')).body.filter((x) => x.colecao === 'distribuicao_docente')
     assert.equal(itens.length, 1)
     assert.match(itens[0].titulo, /de 2 turma\(s\)/)

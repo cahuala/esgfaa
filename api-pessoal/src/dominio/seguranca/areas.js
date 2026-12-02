@@ -127,6 +127,7 @@ export const ROTAS = [
   R('POST', '/ponto/aparelhos/:id/enviar-pessoal', ['ponto', 'pontoAparelhos']), R('POST', '/ponto/aparelhos/:id/digital', ['ponto', 'pontoAparelhos']),
   R('GET', '/tabela-salarial', 'salarios'), R('PUT', '/tabela-salarial/:posto', 'salarios'), R('GET', '/tabela-salarial-civis', 'salarios'), R('PUT', '/tabela-salarial-civis/:categoria', 'salarios'),
   R('GET', '/tabela-salarial-civis/cargos', 'salarios'), R('PUT', '/tabela-salarial-civis/cargos', 'salarios'),
+  R('GET', '/tabela-salarial-civis/categorias', 'salarios'), R('PUT', '/tabela-salarial-civis/categorias', 'salarios'), R('POST', '/tabela-salarial-civis/categorias/carregar', 'salarios'),
   // documentos
   R('GET', '/definicoes/numeracao-declaracoes', 'documentos'), R('PUT', '/definicoes/numeracao-declaracoes', 'documentos'), R('GET', '/definicoes/salarios-docentes', ['documentos', 'salarios']), R('PUT', '/definicoes/salarios-docentes', ['documentos', 'salarios']),
   R('GET', '/declaracoes', 'documentos'), R('POST', '/declaracoes/impressoes', 'documentos'), R('GET', '/pessoas/:id/documentos-emitidos', 'documentos'), R('POST', '/pessoas/:id/documentos-emitidos', 'documentos'),

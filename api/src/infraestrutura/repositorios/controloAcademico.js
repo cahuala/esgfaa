@@ -122,6 +122,16 @@ export class RepositorioControloAcademico {
     return this.prisma.turma.findMany({ where: { distribuicao: { path: ['estado'], equals: 'pendente' } }, include: TURMA_COM_DOCENCIAS, orderBy: { id: 'asc' } })
   }
 
+  // com o Director de Ensino (enviada pela Repartição ou devolvida pelo Comandante)
+  turmasComDistribuicaoNoDirector() {
+    return this.prisma.turma.findMany({ where: { OR: [{ distribuicao: { path: ['estado'], equals: 'director' } }, { distribuicao: { path: ['estado'], equals: 'devolvida_director' } }] }, include: TURMA_COM_DOCENCIAS, orderBy: { id: 'asc' } })
+  }
+
+  async contarDistribuicoesNoDirector() {
+    const l = await this.prisma.turma.findMany({ where: { OR: [{ distribuicao: { path: ['estado'], equals: 'director' } }, { distribuicao: { path: ['estado'], equals: 'devolvida_director' } }] }, select: { anoLetivo: true }, distinct: ['anoLetivo'] })
+    return l.length
+  }
+
   // a distribuição vai ao Comandante por ano lectivo: conta os anos à espera
   async contarDistribuicoesPendentes() {
     const l = await this.prisma.turma.findMany({ where: { distribuicao: { path: ['estado'], equals: 'pendente' } }, select: { anoLetivo: true }, distinct: ['anoLetivo'] })

@@ -133,6 +133,7 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
     const c = ctx(req)
     // só a distribuição dos docentes distingue «refazer» de «rejeitar»; nas outras é recusar
     const corpo = colecao === 'distribuicao_docente' || req.dados.body.decisao === 'aprovar' ? req.dados.body : { ...req.dados.body, decisao: 'recusar' }
+    // o Director de Ensino: aprovar (vai ao Comandante) ou devolver à Repartição
     const decidir = {
       paginas: () => servicos.paginas.decidir(c, id, corpo),
       biblioteca_obras: () => servicos.biblioteca.catalogo.decidir(c, id, corpo),
@@ -142,6 +143,7 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
       utilizadores: () => servicos.utilizadores.decidir(c, id, corpo),
       comentarios: () => servicos.interacoes.decidir(c, id, corpo),
       distribuicao_docente: () => aprovacoesEnsino.decidirDistribuicao(c, id, corpo),
+      distribuicao_director: () => aprovacoesEnsino.decidirDirector(c, id, { decisao: corpo.decisao === 'aprovar' ? 'aprovar' : 'devolver', motivo: corpo.motivo }),
       publicacao_notas: () => aprovacoesEnsino.decidirNotas(c, id, corpo),
       director_curso: () => aprovacoesEnsino.decidirDirectorCurso(c, id, corpo),
       certificados_curso: () => servicos.administracaoEscolar.conclusao.decidirCertificados(c, id, corpo),

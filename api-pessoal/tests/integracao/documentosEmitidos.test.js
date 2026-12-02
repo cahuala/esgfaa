@@ -128,19 +128,22 @@ describe('Documentos pessoais emitidos (declarações numeradas, guias, fichas) 
     assert.equal((await adm.get(`/api/pessoas/${c.id}`)).body.remuneracao.vencimentoBase, 160000)
   })
 
-  it('tabela salarial dos civis por cargo (como no SIGP): o vencimento do cargo vai para a ficha', async () => {
-    const cg = (await adm.post('/api/cargos').send({ nome: 'Operador de Computador', tipo: 'civil', funcao: 'execucao', vagas: 2 }))
-    assert.ok([200, 201].includes(cg.status), JSON.stringify(cg.body))
-    const t = (await adm.get('/api/tabela-salarial-civis/cargos').expect(200)).body
-    const l = t.find((x) => x.nome === 'Operador de Computador')
-    assert.deepEqual([l.lugares, l.vencimento], [2, null])
-    const novo = (await adm.put('/api/tabela-salarial-civis/cargos').send({ chave: l.chave, vencimento: 172408.5 }).expect(200)).body
-    assert.equal(novo.find((x) => x.chave === l.chave).vencimento, 172408.5)
-    assert.equal((await adm.put('/api/tabela-salarial-civis/cargos').send({ chave: 'inventado', vencimento: 1 })).status, 400)
-    const c = (await adm.post('/api/pessoas').send({ tipo: 'civil', vinculo: 'funcionario', nome: 'Jodiana Suja Manuel', genero: 'F', carreiraCivil: 'tecnico_medio', cargoId: cg.body.id })).body
-    assert.equal((await adm.get(`/api/pessoas/${c.id}`)).body.vencimentoCargo, 172408.5)
-    await adm.put('/api/tabela-salarial-civis/cargos').send({ chave: l.chave, vencimento: null }).expect(200)
-    assert.equal((await adm.get(`/api/pessoas/${c.id}`)).body.vencimentoCargo, null)
+  it('tabela salarial dos civis por categoria (como nas folhas): cada categoria com o seu vencimento; carrega-se da folha', async () => {
+    const t = (await adm.get('/api/tabela-salarial-civis/categorias').expect(200)).body
+    const l = t.find((x) => x.nome === 'Técnico Médio de 2.ª Classe')
+    assert.deepEqual([l.carreira, l.definida], ['tecnico_medio', false])
+    await adm.put('/api/tabela-salarial-civis/categorias').send({ nome: 'Técnico Médio de 2.ª Classe', base: 285000, subsidioAlimentacao: 15000, subsidioTransporte: 10000 }).expect(200)
+    const c = (await adm.post('/api/pessoas').send({ tipo: 'civil', vinculo: 'funcionario', nome: 'Jodiana Suja Manuel', genero: 'F', carreiraCivil: 'tecnico_medio', categoriaCivil: 'Técnico Médio de 2.ª Classe' })).body
+    const r = (await adm.get(`/api/pessoas/${c.id}`)).body.remuneracao
+    assert.deepEqual([r.vencimentoBase, r.liquido], [285000, 285000 + 15000 + 10000 - 8550 - 19950])
+    // da folha salarial: fica o vencimento que mais se repete em cada categoria
+    const linhas = [{ categoria: 'Primeiro Oficial', base: 210000 }, { categoria: 'Primeiro Oficial', base: 210000 }, { categoria: 'Primeiro Oficial', base: 199000 }, { categoria: 'Motorista de Ligeiros', base: 140000 }]
+    const sim = (await adm.post('/api/tabela-salarial-civis/categorias/carregar').send({ linhas }).expect(200)).body
+    assert.deepEqual(sim.categorias.map((x) => [x.nome, x.base, x.pessoas, x.valores]), [['Motorista de Ligeiros', 140000, 1, 1], ['Primeiro Oficial', 210000, 3, 2]])
+    await adm.post('/api/tabela-salarial-civis/categorias/carregar').send({ linhas, simular: false }).expect(200)
+    const depois = (await adm.get('/api/tabela-salarial-civis/categorias').expect(200)).body
+    assert.equal(depois.find((x) => x.nome === 'Primeiro Oficial').vencimentoBase, 210000)
+    assert.ok(depois.some((x) => x.nome === 'Motorista de Ligeiros'))
   })
 
   it('o militar pode ser funcionário e também docente e aluno; aparece nas listas de cada função', async () => {

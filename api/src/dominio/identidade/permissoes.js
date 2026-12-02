@@ -14,7 +14,7 @@ export const RECURSOS = [
   { id: 'comentarios', acoes: ['ver', 'apagar', 'aprovar'] },
   { id: 'contactos', acoes: ['ver', 'gerir'] },
   // conselho: Director de Ensino (juízo ampliativo, proposta, Conselho de Curso); homologar: Comandante
-  { id: 'academico', acoes: ['ver', 'gerir', 'notas', 'conselho', 'homologar'] },
+  { id: 'academico', acoes: ['ver', 'gerir', 'notas', 'conselho', 'homologar', 'distribuir'] },
   { id: 'pessoal', acoes: ['ver', 'registar'] },
   { id: 'biblioteca', acoes: ['ver', 'gerir'] },
   { id: 'integridade', acoes: ['ver', 'gerir'] },
@@ -46,7 +46,8 @@ const conteudo = (recursos, acoes) => recursos.flatMap((r) => acoes.map((a) => `
 export const VER_TUDO_COMANDANTE = [...TODAS]
 export const VER_ENSINO = ['academico.ver', 'academico.conselho', 'cursos.ver', 'integridade.ver', 'biblioteca.ver', 'pessoal.ver']
 // o que estes papéis têm sempre (os já criados recebem o que falta ao arrancar)
-export const MINIMOS = { comandante: VER_TUDO_COMANDANTE, director_ensino: VER_ENSINO, gabinete_ensino: VER_ENSINO, area_cientifica: VER_ENSINO, director_curso: VER_ENSINO }
+// o Director de Ensino revê e aprova a lista dos docentes do ano (antes do Comandante)
+export const MINIMOS = { comandante: VER_TUDO_COMANDANTE, director_ensino: [...VER_ENSINO, 'academico.distribuir'], gabinete_ensino: VER_ENSINO, area_cientifica: VER_ENSINO, director_curso: VER_ENSINO }
 
 export const PAPEIS_PADRAO = [
   {
@@ -93,9 +94,9 @@ export const PAPEIS_PADRAO = [
   {
     id: 'director_ensino',
     nome: 'Director de Ensino',
-    descricao: 'Vê tudo o que é do Ensino; juízo ampliativo dos auditores, proposta das classificações finais e confirmação em Conselho de Curso.',
+    descricao: 'Vê tudo o que é do Ensino; revê e aprova a lista dos docentes de cada ano lectivo (antes do Comandante); juízo ampliativo dos auditores, proposta das classificações finais e confirmação em Conselho de Curso.',
     sistema: 0,
-    permissoes: VER_ENSINO,
+    permissoes: [...VER_ENSINO, 'academico.distribuir'],
   },
   {
     id: 'gabinete_ensino',

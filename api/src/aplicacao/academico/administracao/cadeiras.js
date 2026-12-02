@@ -1,6 +1,6 @@
 import { noCatalogo } from '../../../dominio/academico/cadeirasCatalogo.js'
 import { CHAVE_CATALOGO } from './arquivo.js'
-import { ErroValidacao, NaoEncontrado } from '../../../dominio/comum/erros.js'
+import { Conflito, ErroValidacao, NaoEncontrado } from '../../../dominio/comum/erros.js'
 import { escolha, texto } from '../../../dominio/academico/comum/validacao.js'
 import { PERIODOS, validarAlocacao } from '../../../dominio/academico/organizacao/cadeira.js'
 import { validarHorario } from '../../../dominio/academico/organizacao/horario.js'
@@ -261,8 +261,16 @@ export class ServicoCadeiras {
   }
 
   async alocarDocentes(ctx, cadeiraId, lista) {
-    ctx.actor.exigir('academico.gerir')
+    ctx.actor.exigir('academico.gerir', 'academico.distribuir', 'academico.homologar')
     const c = await this.#cadeira(cadeiraId)
+    // quem altera depende de onde está a lista do ano: com o Director de Ensino, só ele; com o Comandante, só ele;
+    // de resto, a Repartição de Administração Escolar
+    const circuito = c.turma?.distribuicao?.estado
+    if (circuito === 'director' || circuito === 'devolvida_director') {
+      if (!ctx.actor.pode('academico.distribuir')) throw new Conflito('A lista dos docentes deste ano lectivo está com o Director de Ensino: só ele a altera agora.')
+    } else if (circuito === 'pendente') {
+      if (!ctx.actor.pode('academico.homologar')) throw new Conflito('A lista dos docentes deste ano lectivo está com o Comandante: só ele a altera agora.')
+    } else ctx.actor.exigir('academico.gerir')
     const docentes = validarAlocacao(lista)
     for (const d of docentes) {
       const conta = await this.contas.porId(d.docenteId)
@@ -275,7 +283,9 @@ export class ServicoCadeiras {
     // Comandante e sem dar acesso ao portal (as notas e as turmas desse ano continuam fechadas)
     const anoLetivo = c.turma?.anoLetivo ?? (await this.academico.turma?.(c.turmaId))?.anoLetivo
     const historico = anoLetivo ? Boolean((await this.anosLetivos?.prisma.anoLetivo.findUnique({ where: { id: anoLetivo }, select: { fechado: true } }).catch(() => null))?.fechado) : false
-    const direto = historico || !this.aprovacaoComandante || ctx.actor.pode('academico.homologar')
+    // em circuito (com o Director ou com o Comandante), o que muda fica proposto até o Comandante aprovar a lista
+    const emCircuito = ['director', 'devolvida_director', 'pendente'].includes(circuito)
+    const direto = historico || (!emCircuito && (!this.aprovacaoComandante || ctx.actor.pode('academico.homologar')))
     await this.academico.definirDocentes(c.id, docentes.map((d) => ({ ...d, estado: direto || aprovados.has(d.docenteId) ? 'aprovada' : 'proposta' })))
     // foi o Comandante a alocar: já está aprovado — quem ainda não tinha acesso recebe-o agora (como na aprovação)
     let fichas = []

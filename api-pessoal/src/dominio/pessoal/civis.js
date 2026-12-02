@@ -43,6 +43,28 @@ export function remuneracaoDaCategoria(chave, bases = {}) {
   return { vencimentoBase, subsidioAlimentacao: c.subsidioAlimentacao, subsidioTransporte: c.subsidioTransporte, bruto, segSocial, irt, liquido: bruto - segSocial - irt, percSegSocial: c.percSegSocial, percIrt: c.percIrt }
 }
 
+/*
+  O salário do civil é o da sua CATEGORIA (a classe: «Técnico Superior de 1.ª Classe», «Primeiro Oficial»…), como
+  nas folhas salariais (SIGP/DPQ: faa_categorias_civis): cada categoria tem o vencimento base e os subsídios.
+  classes: { [nome da categoria]: { base, subsidioAlimentacao?, subsidioTransporte? } } (a tabela dos civis);
+  sem valor para a categoria, vale o da carreira.
+*/
+export const chaveClasse = (nome) => String(nome ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+export function remuneracaoDaClasse(classe, carreira, classes = {}, basesCarreira = {}) {
+  const c = CARREIRAS_CIVIS[carreira] ?? Object.values(CARREIRAS_CIVIS).find((x) => x.categorias.some((k) => chaveClasse(k) === chaveClasse(classe)))
+  const v = classes[chaveClasse(classe)]
+  const vencimentoBase = Number(v?.base ?? basesCarreira[carreira] ?? c?.vencimentoBase)
+  if (!vencimentoBase) return null
+  const subsidioAlimentacao = Number(v?.subsidioAlimentacao ?? c?.subsidioAlimentacao ?? 0)
+  const subsidioTransporte = Number(v?.subsidioTransporte ?? c?.subsidioTransporte ?? 0)
+  const percSegSocial = c?.percSegSocial ?? 3
+  const percIrt = c?.percIrt ?? 7
+  const bruto = vencimentoBase + subsidioAlimentacao + subsidioTransporte
+  const segSocial = Math.round(vencimentoBase * percSegSocial) / 100
+  const irt = Math.round(vencimentoBase * percIrt) / 100
+  return { vencimentoBase, subsidioAlimentacao, subsidioTransporte, bruto, segSocial, irt, liquido: bruto - segSocial - irt, percSegSocial, percIrt, daCategoria: Boolean(v?.base) }
+}
+
 export const VINCULOS_CIVIS = { nomeacao_definitiva: 'Nomeação definitiva', nomeacao_provisoria: 'Nomeação provisória', contrato: 'Contrato' }
 // anos mínimos numa categoria para progredir à seguinte (regime geral — a confirmar)
 export const TEMPO_PROGRESSAO_CIVIL = 3

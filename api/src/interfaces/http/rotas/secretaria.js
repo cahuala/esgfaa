@@ -148,6 +148,9 @@ export function rotasSecretaria({ servicos, config, privados }) {
   r.get('/listas', validar({ query: z.object({ anoLetivo: z.string().max(9), pessoal: z.enum(['0', '1']).optional() }) }), async (req, res) => res.json(await a.listas.listas(ctx(req), { anoLetivo: req.dados.query.anoLetivo, pessoal: req.dados.query.pessoal === '1' })))
   r.get('/distribuicao', validar({ query: anoLetivo }), async (req, res) => res.json(await a.aprovacoes.listaDoAno(ctx(req), req.dados.query.anoLetivo)))
   r.post('/distribuicao', validar({ body: anoLetivo }), async (req, res) => res.json(await a.aprovacoes.enviarDistribuicao(ctx(req), req.dados.body.anoLetivo)))
+  // o circuito da lista dos docentes: o estado (com quem está, os passos) e a decisão do Director de Ensino
+  r.get('/distribuicao/estado', validar({ query: anoLetivo }), async (req, res) => res.json(await a.aprovacoes.estadoDistribuicao(ctx(req), req.dados.query.anoLetivo)))
+  r.post('/distribuicao/director', validar({ body: anoLetivo.extend({ decisao: z.enum(['aprovar', 'devolver']), motivo: z.string().max(2000).optional() }) }), async (req, res) => res.json(await a.aprovacoes.decidirDirector(ctx(req), req.dados.body.anoLetivo, req.dados.body)))
 
   r.get('/cadeiras/:id/pauta', validar({ params: pId }), async (req, res) => res.json(await a.pautas.pauta(ctx(req), req.dados.params.id)))
   r.put('/cadeiras/:id/pauta', validar({ params: pId, body: E.pauta }), async (req, res) => res.json(await a.pautas.gravarPauta(ctx(req), req.dados.params.id, req.dados.body.linhas)))

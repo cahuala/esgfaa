@@ -1,7 +1,7 @@
 import { invalido } from '../erros.js'
 import { exigir } from './sessao.js'
 import { COMPONENTES, FORMAS_SERVICO_TABELA, PERCENTAGENS, REPRESENTACAO_QP, VENCIMENTO_BASE, chavePosto, tabelaSalarial } from '../dominio/pessoal/tabelaSalarial.js'
-import { CARREIRAS_CIVIS, remuneracaoDaCategoria } from '../dominio/pessoal/civis.js'
+import { CARREIRAS_CIVIS, chaveClasse, remuneracaoDaCategoria, remuneracaoDaClasse } from '../dominio/pessoal/civis.js'
 
 /*
   Tabela salarial dos militares (como no SIGP): em cada posto e forma de serviço altera-se o vencimento base e, se for preciso,
@@ -17,6 +17,80 @@ export class ServicoTabelaSalarial {
     return (await this.bd.definicao.findUnique({ where: { chave } }))?.valor ?? {}
   }
   basesCivis() { return this.bases('tabela-salarial-civis') }
+  basesClasses() { return this.bases('tabela-salarial-civis-categorias') }
+
+  // a remuneração de um civil: pela sua categoria (a da folha salarial)
+  async remuneracaoCivil(p) {
+    return remuneracaoDaClasse(p.categoriaCivil, p.carreiraCivil, await this.basesClasses(), await this.basesCivis())
+  }
+
+  /*
+    Tabela salarial dos civis por CATEGORIA (como nas folhas salariais): uma linha por categoria, agrupadas pela
+    carreira — as categorias das carreiras e as que estão nas fichas —, com quantas pessoas a têm.
+  */
+  async verCategorias(u) {
+    exigir(u, 'ver')
+    const classes = await this.basesClasses()
+    const basesCarreira = await this.basesCivis()
+    const fichas = await this.bd.pessoa.groupBy({ by: ['carreiraCivil', 'categoriaCivil'], where: { tipo: 'civil', ativo: true, categoriaCivil: { not: null } }, _count: true })
+    const linhas = new Map()
+    const juntar = (carreira, nome, pessoas = 0) => {
+      const k = chaveClasse(nome)
+      if (!k) return
+      const l = linhas.get(k) ?? { chave: k, nome: String(nome).trim(), carreira: carreira ?? '', pessoas: 0 }
+      l.pessoas += pessoas
+      if (!l.carreira && carreira) l.carreira = carreira
+      linhas.set(k, l)
+    }
+    for (const [k, c] of Object.entries(CARREIRAS_CIVIS)) if (!c.esg) c.categorias.forEach((n) => juntar(k, n))
+    for (const f of fichas) if (!CARREIRAS_CIVIS[f.carreiraCivil]?.esg) juntar(f.carreiraCivil, f.categoriaCivil, f._count)
+    for (const [k, v] of Object.entries(classes)) if (!linhas.has(k)) juntar(v.carreira ?? '', v.nome ?? k)
+    const ordem = (l) => CARREIRAS_CIVIS[l.carreira]?.categorias.findIndex((n) => chaveClasse(n) === l.chave) ?? 99
+    return [...linhas.values()]
+      .map((l) => ({ ...l, carreiraNome: CARREIRAS_CIVIS[l.carreira]?.nome ?? 'Outras categorias', nivel: CARREIRAS_CIVIS[l.carreira]?.nivel ?? 9, ...(remuneracaoDaClasse(l.nome, l.carreira, classes, basesCarreira) ?? { vencimentoBase: null }), definida: Boolean(classes[l.chave]?.base) }))
+      .sort((a, b) => a.nivel - b.nivel || a.carreiraNome.localeCompare(b.carreiraNome, 'pt') || ordem(a) - ordem(b) || a.nome.localeCompare(b.nome, 'pt'))
+  }
+
+  // valores: { base, subsidioAlimentacao?, subsidioTransporte? } (base null = volta a valer o da carreira)
+  async alterarCategoria(u, nome, valores) {
+    exigir(u, 'administrar')
+    const k = chaveClasse(nome)
+    if (!k) throw invalido('Categoria desconhecida.')
+    const todas = { ...(await this.basesClasses()) }
+    if (valores.base === null) delete todas[k]
+    else todas[k] = { ...(todas[k] ?? {}), nome: String(nome).trim(), ...(valores.carreira ? { carreira: valores.carreira } : {}), ...Object.fromEntries(['base', 'subsidioAlimentacao', 'subsidioTransporte'].filter((x) => valores[x] !== undefined && valores[x] !== null).map((x) => [x, Math.round(Number(valores[x]) * 100) / 100])) }
+    await this.bd.definicao.upsert({ where: { chave: 'tabela-salarial-civis-categorias' }, create: { chave: 'tabela-salarial-civis-categorias', valor: todas }, update: { valor: todas } })
+    await this.auditoria.registar(u, 'alterar_tabela_salarial_categoria', `${nome}: ${valores.base ?? 'pela carreira'}`)
+  }
+
+  /*
+    Carregar a tabela a partir da folha salarial (as linhas: categoria, vencimento base e subsídios — o vencimento
+    base de cada categoria é o que mais se repete em quem a tem). simular: só mostra o que mudaria.
+  */
+  async carregarCategorias(u, linhas, simular = true) {
+    exigir(u, 'administrar')
+    const porCat = new Map()
+    for (const l of linhas ?? []) {
+      const k = chaveClasse(l.categoria)
+      const base = Number(l.base)
+      if (!k || !(base > 0)) continue
+      const x = porCat.get(k) ?? { nome: String(l.categoria).trim(), bases: [], alim: [], transp: [] }
+      x.bases.push(Math.round(base * 100) / 100)
+      if (Number(l.subsidioAlimentacao) > 0) x.alim.push(Number(l.subsidioAlimentacao))
+      if (Number(l.subsidioTransporte) > 0) x.transp.push(Number(l.subsidioTransporte))
+      porCat.set(k, x)
+    }
+    const moda = (v) => { if (!v.length) return undefined; const n = new Map(); for (const x of v) n.set(x, (n.get(x) ?? 0) + 1); return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0] }
+    const antes = await this.basesClasses()
+    const resultado = [...porCat.entries()].map(([k, x]) => ({ chave: k, nome: x.nome, base: moda(x.bases), subsidioAlimentacao: moda(x.alim), subsidioTransporte: moda(x.transp), pessoas: x.bases.length, valores: new Set(x.bases).size, antes: antes[k]?.base ?? null }))
+    if (!simular && resultado.length) {
+      const todas = { ...antes }
+      for (const r of resultado) todas[r.chave] = { ...(todas[r.chave] ?? {}), nome: r.nome, base: r.base, ...(r.subsidioAlimentacao !== undefined ? { subsidioAlimentacao: r.subsidioAlimentacao } : {}), ...(r.subsidioTransporte !== undefined ? { subsidioTransporte: r.subsidioTransporte } : {}) }
+      await this.bd.definicao.upsert({ where: { chave: 'tabela-salarial-civis-categorias' }, create: { chave: 'tabela-salarial-civis-categorias', valor: todas }, update: { valor: todas } })
+      await this.auditoria.registar(u, 'carregar_tabela_salarial_categorias', `${resultado.length} categoria(s) da folha salarial`)
+    }
+    return { simulado: Boolean(simular), categorias: resultado.sort((a, b) => a.nome.localeCompare(b.nome, 'pt')) }
+  }
 
   async ver(u) {
     exigir(u, 'ver')
