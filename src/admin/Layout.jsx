@@ -345,7 +345,9 @@ function Layout({ children }) {
               { para: '/biblioteca/leitores', icone: 'fa-id-card', texto: tx('Leitores'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/sugestoes', icone: 'fa-lightbulb', texto: tx('Sugestões de compra'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/inventario', icone: 'fa-clipboard-check', texto: tx('Inventário'), ver: pode('biblioteca.ver') },
-              { para: '/biblioteca/relatorios', icone: 'fa-chart-bar', texto: tx('Relatórios'), ver: pode('biblioteca.ver') },
+              { para: '/biblioteca/ofertas', icone: 'fa-gift', texto: tx('Ofertas de acervo'), ver: pode('biblioteca.ver') },
+              { para: '/biblioteca/relatorios', icone: 'fa-chart-bar', texto: tx('Estatísticas'), ver: pode('biblioteca.ver') },
+              { para: '/biblioteca/relatorios-imprimir', icone: 'fa-print', texto: tx('Relatórios para imprimir'), ver: pode('biblioteca.ver') },
             ]} />
 
             {(pode('utilizadores.ver') || pode('papeis.ver') || pode('papeis.gerir') || pode('atividades.ver') || pode('seguranca.ver')) && <div className="menu-header">{tx('Administração do sistema')}</div>}

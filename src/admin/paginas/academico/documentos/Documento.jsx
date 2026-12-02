@@ -13,6 +13,7 @@ import { descarregarWord } from './exportarWord'
   anoLetivo: o ano do documento — num ano fechado só se consultam os dados e se imprimem os documentos (não se muda nada).
   aprovado: { cargo, nome, posto } — «APROVADO» no canto superior esquerdo, para o Comandante assinar (como nos mapas
   do Pessoal). assinaturas: textos ou { cargo, nome, posto } (o nome e o posto vão por baixo da linha).
+  orgao: a linha do órgão por baixo da Escola (por omissão, a Repartição de Administração Escolar; a Biblioteca usa a sua).
 */
 const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro']
 const dataPorExtenso = (d = new Date()) => `Luanda, aos ${d.getDate()} de ${MESES[d.getMonth()]} de ${d.getFullYear()}`
@@ -25,7 +26,7 @@ const Assinante = ({ a }) => (
   </>
 )
 
-function Documento({ titulo, subtitulo, voltar, acoes, paisagem = false, aprovado = null, assinaturas = [], children, rodape = true, anoLetivo = '' }) {
+function Documento({ titulo, subtitulo, voltar, acoes, paisagem = false, aprovado = null, assinaturas = [], children, rodape = true, anoLetivo = '', orgao = 'Direcção de Ensino — Repartição de Administração Escolar' }) {
   const { anos } = useAnoTrabalho()
   const folha = useRef(null)
   const [aGerar, setAGerar] = useState(false)
@@ -75,7 +76,7 @@ function Documento({ titulo, subtitulo, voltar, acoes, paisagem = false, aprovad
             <div>República de Angola</div>
             <div>Forças Armadas Angolanas</div>
             <div className="of-escola">Escola Superior de Guerra</div>
-            <div className="of-repar">Direcção de Ensino — Repartição de Administração Escolar</div>
+            <div className="of-repar">{orgao}</div>
           </header>
           {visto && <div aria-hidden="true" />}
         </div>

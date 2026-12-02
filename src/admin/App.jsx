@@ -65,6 +65,8 @@ import FichaLeitorPessoal from './paginas/biblioteca/FichaLeitorPessoal'
 import SugestoesBiblioteca from './paginas/biblioteca/Sugestoes'
 import InventarioBiblioteca from './paginas/biblioteca/Inventario'
 import RelatoriosBiblioteca from './paginas/biblioteca/Relatorios'
+import { OfertaBiblioteca, OfertasBiblioteca, TermoOferta } from './paginas/biblioteca/Ofertas'
+import RelatoriosImprimir from './paginas/biblioteca/RelatoriosImprimir'
 import EspacoBiblioteca from './paginas/biblioteca/Espaco'
 import AgendamentosBiblioteca from './paginas/biblioteca/Agendamentos'
 import Integridade from './paginas/integridade/Integridade'
@@ -140,6 +142,10 @@ function App() {
         {pode('biblioteca.ver') && <Route path="/biblioteca/leitores/:id/ficha" element={<FichaLeitorPessoal />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/sugestoes" element={<SugestoesBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/inventario" element={<InventarioBiblioteca />} />}
+        {pode('biblioteca.ver') && <Route path="/biblioteca/ofertas" element={<OfertasBiblioteca />} />}
+        {pode('biblioteca.ver') && <Route path="/biblioteca/ofertas/:id" element={<OfertaBiblioteca />} />}
+        {pode('biblioteca.ver') && <Route path="/biblioteca/ofertas/:id/termo" element={<TermoOferta />} />}
+        {pode('biblioteca.ver') && <Route path="/biblioteca/relatorios-imprimir" element={<RelatoriosImprimir />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/relatorios" element={<RelatoriosBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/espaco" element={<EspacoBiblioteca />} />}
         {pode('biblioteca.ver') && <Route path="/biblioteca/estantes" element={<EspacoBiblioteca key="estantes" inicio="estantes" />} />}

@@ -1,6 +1,6 @@
 import { Conflito, ErroValidacao, NaoEncontrado } from '../../dominio/comum/erros.js'
 import {
-  ACESSOS_DIGITAL, ESTADOS_EXEMPLAR, IDIOMAS, TIPOS_OBRA, dublinCore, exemplarEmprestavel, normalizarIsbn, ondeEsta, CLASSES_CDU, classeCdu, podeLerDigital, validarExemplar, validarObra,
+  ACESSOS_DIGITAL, ESTADOS_EXEMPLAR, IDIOMAS, TIPOS_OBRA, dublinCore, exemplarEmprestavel, normalizarIsbn, ondeEsta, CLASSES_CDU, classeCdu, podeLerDigital, validarExemplar, validarObra, AQUISICOES,
 } from '../../dominio/biblioteca/obra.js'
 
 const semAcentos = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -42,7 +42,7 @@ export class ServicoCatalogo {
 
   async resumo(ctx) {
     ctx.actor.exigir('biblioteca.ver')
-    return { ...(await this.biblioteca.resumo(this.relogio.agora())), tipos: TIPOS_OBRA, acessos: ACESSOS_DIGITAL, estados: ESTADOS_EXEMPLAR, idiomas: IDIOMAS, regras: REGRAS_EMPRESTIMO }
+    return { ...(await this.biblioteca.resumo(this.relogio.agora())), tipos: TIPOS_OBRA, acessos: ACESSOS_DIGITAL, estados: ESTADOS_EXEMPLAR, idiomas: IDIOMAS, aquisicoes: AQUISICOES, regras: REGRAS_EMPRESTIMO }
   }
 
   async listar(ctx, filtros = {}) {

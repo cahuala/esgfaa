@@ -10,7 +10,7 @@ import { CampoFicheiro } from '../../componentes/Campo'
 import { TAMANHOS } from '../../imagens'
 import { t as tx, localAtual } from '../../../i18n/linguas'
 
-const VAZIA = { capa: '', tipo: 'livro', titulo: '', subtitulo: '', autores: [], ano: '', editora: '', edicao: '', isbn: '', cota: '', assuntos: [], idioma: 'pt', resumo: '', acesso: 'todos' }
+const VAZIA = { capa: '', tipo: 'livro', titulo: '', subtitulo: '', autores: [], ano: '', editora: '', edicao: '', isbn: '', cota: '', assuntos: [], idioma: 'pt', resumo: '', acesso: 'todos', aquisicao: 'compra' }
 const dia = (iso) => new Date(iso).toLocaleDateString(localAtual())
 
 /*
@@ -85,7 +85,7 @@ function Formulario({ o, meta, nova, feito, falhou }) {
     setAGuardar(true)
     try {
       const fd = new FormData()
-      for (const k of ['capa', 'tipo', 'titulo', 'subtitulo', 'autores', 'ano', 'editora', 'edicao', 'isbn', 'cota', 'assuntos', 'idioma', 'resumo', 'acesso']) fd.append(k, f[k] ?? '')
+      for (const k of ['capa', 'tipo', 'titulo', 'subtitulo', 'autores', 'ano', 'editora', 'edicao', 'isbn', 'cota', 'assuntos', 'idioma', 'resumo', 'acesso', 'aquisicao']) fd.append(k, f[k] ?? '')
       if (pdf) fd.append('ficheiro', pdf)
       else if (remover) fd.append('removerDigital', 'true')
       const g = await api(nova ? '/biblioteca/obras' : `/biblioteca/obras/${o.id}`, { metodo: nova ? 'POST' : 'PUT', formulario: fd })
@@ -117,7 +117,8 @@ function Formulario({ o, meta, nova, feito, falhou }) {
               <button type="button" className="btn btn-white" disabled={!String(f.isbn ?? '').trim()} onClick={() => api(`/biblioteca/isbn/${encodeURIComponent(String(f.isbn).trim())}`).then((d) => setF((x) => ({ ...x, isbn: d.isbn, titulo: x.titulo || d.titulo, subtitulo: x.subtitulo || d.subtitulo, autores: x.autores || d.autores.join('\n'), editora: x.editora || d.editora, ano: x.ano || d.ano || '', assuntos: x.assuntos || d.assuntos.join('; ') }))).catch(falhou)} title={tx('Preencher o título, os autores, a editora e o ano a partir do ISBN')}><i className="fa fa-magic me-1" />{tx('Preencher')}</button>
             </div>
           </div>
-          <div className="col-md-6"><label className="form-label" htmlFor="o-cota">{tx('Cota')} <span className="text-muted small">{tx('(CDU e lugar na estante)')}</span></label><input className="form-control" {...campo('cota')} placeholder={tx('355.01 CLA')} /></div>
+          <div className="col-md-3"><label className="form-label" htmlFor="o-cota">{tx('Cota')} <span className="text-muted small">{tx('(CDU e lugar na estante)')}</span></label><input className="form-control" {...campo('cota')} placeholder={tx('355.01 CLA')} /></div>
+          <div className="col-md-3"><label className="form-label" htmlFor="o-aquisicao">{tx('Como entrou')}</label><select className="form-select" {...campo('aquisicao')}><option value="">—</option>{Object.entries(meta.aquisicoes ?? {}).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
           <div className="col-12"><label className="form-label" htmlFor="o-resumo">{tx('Resumo')}</label><textarea className="form-control" rows={4} {...campo('resumo')} /></div>
         </div>
         <fieldset className="border rounded p-2 mt-3">

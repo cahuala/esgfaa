@@ -302,10 +302,16 @@ export const obra = z.object({
   ano: z.union([z.number(), texto(10)]).nullable().optional(), editora: texto(300).optional(), edicao: texto(100).optional(),
   isbn: texto(40).nullable().optional(), cota: texto(100).optional(), assuntos: textoOuLista.optional(), idioma: texto(10).optional(),
   resumo: texto(6000).optional(), acesso: texto(20).optional(), capa: texto(300).optional(), removerDigital: z.union([z.boolean(), texto(5)]).optional(),
+  aquisicao: texto(20).optional(), doacaoId: z.coerce.number().int().positive().nullable().optional(),
 })
 export const exemplares = z.object({ quantidade: z.coerce.number().int().optional(), codigo: texto(60).optional(), estado: texto(20).optional(), localizacao: texto(200).optional(), estanteId: idNumerico.nullable().optional(), prateleira: texto(10).optional() })
 export const exemplar = z.object({ codigo: texto(60).optional(), estado: texto(20).optional(), localizacao: texto(200).optional(), estanteId: idNumerico.nullable().optional(), prateleira: texto(10).optional() })
-export const filtrosObras = z.object({ q: texto(200).default(''), tipo: texto(20).default(''), soDigital: z.enum(['1', '0', '']).default('').transform((v) => v === '1') })
+export const filtrosObras = z.object({
+  q: texto(200).default(''), tipo: texto(20).default(''), soDigital: z.enum(['1', '0', '']).default('').transform((v) => v === '1'),
+  // o painel abre o catálogo já filtrado: o idioma, a aquisição, a oferta, só na estante / digital, sem lugar, o estado, o assunto
+  idioma: texto(10).default(''), aquisicao: texto(20).default(''), doacaoId: z.coerce.number().int().positive().optional(), suporte: z.enum(['', 'fisico', 'digital']).default('').catch(''),
+  semLugar: z.enum(['1', '0', '']).default('').transform((v) => v === '1'), estado: z.enum(['', 'bom', 'danificado', 'perdido', 'abatido']).default('').catch(''), assunto: texto(120).default(''),
+})
 export const emprestar = z.object({ codigo: texto(60).default(''), contaId: idNumerico.optional(), leitorId: idNumerico.optional() })
 export const devolver = z.object({ codigo: texto(60).optional(), id: idNumerico.optional() })
 export const filtrosEmprestimos = z.object({ estado: z.enum(['ativos', 'atrasados', 'historico']).default('ativos').catch('ativos') })

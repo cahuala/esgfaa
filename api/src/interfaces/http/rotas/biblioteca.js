@@ -9,7 +9,7 @@ const pId = z.object({ id: E.idNumerico })
 // Biblioteca no painel: /api/admin/biblioteca/… (já autenticado)
 export function rotasBiblioteca({ servicos, config, privados }) {
   const r = Router()
-  const { catalogo, circulacao, leitura } = servicos.biblioteca
+  const { catalogo, circulacao, leitura, doacoes, relatorios } = servicos.biblioteca
   const ctx = (req) => req.contexto
   const ficheiro = privados ? receberFicheiro({ privados, config }) : (req, res, next) => next()
 
@@ -99,5 +99,19 @@ export function rotasBiblioteca({ servicos, config, privados }) {
   r.post('/inventario/verificar', validar({ body: z.object({ codigo: z.string().max(60) }) }), async (req, res) => res.json(await leitura.verificar(ctx(req), req.dados.body)))
   r.post('/inventario/terminar', validar({ body: z.object({ marcarPerdidos: z.boolean().default(false) }) }), async (req, res) => res.json(await leitura.terminarInventario(ctx(req), req.dados.body)))
   r.get('/relatorio', validar({ query: z.object({ de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }) }), async (req, res) => res.json(await leitura.relatorio(ctx(req), req.dados.query)))
+  // ofertas de acervo à Escola e a catalogação automática
+  const dataOpc = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional()
+  const doacao = z.object({ doador: z.string().max(200), tipoDoador: z.enum(['instituicao', 'particular']).optional(), contacto: z.string().max(200).optional(), data: dataOpc, documento: z.string().max(200).optional(), observacoes: z.string().max(2000).optional() })
+  const txt = (n) => z.union([z.string().max(n), z.number()]).optional().transform((v) => (v == null ? undefined : String(v)))
+  const entrada = z.object({ isbn: txt(20), titulo: txt(500), autores: z.union([z.string().max(1000), z.array(z.string().max(200)).max(20)]).optional(), ano: z.union([z.number(), z.string().max(10)]).optional(), editora: txt(300), assuntos: z.union([z.string().max(1000), z.array(z.string().max(100)).max(20)]).optional(), idioma: z.string().max(5).optional(), quantidade: z.union([z.number(), z.string().max(5)]).optional() })
+  const catalogar = z.object({ entradas: z.array(entrada).min(1).max(2000), estanteId: z.union([z.number().int(), z.null()]).optional(), prateleira: z.string().max(20).optional(), simular: z.boolean().optional() })
+  r.get('/doacoes', async (req, res) => res.json(await doacoes.listar(ctx(req))))
+  r.post('/doacoes', validar({ body: doacao }), async (req, res) => res.status(201).json(await doacoes.guardar(ctx(req), null, req.dados.body)))
+  r.get('/doacoes/:id', validar({ params: pId }), async (req, res) => res.json(await doacoes.doacao(ctx(req), req.dados.params.id)))
+  r.put('/doacoes/:id', validar({ params: pId, body: doacao }), async (req, res) => res.json(await doacoes.guardar(ctx(req), req.dados.params.id, req.dados.body)))
+  r.post('/doacoes/:id/catalogar', validar({ params: pId, body: catalogar }), async (req, res) => res.json(await doacoes.catalogar(ctx(req), req.dados.params.id, req.dados.body)))
+  // quem assina (do Pessoal) e os relatórios para imprimir
+  r.get('/assinantes', async (req, res) => res.json(await doacoes.assinantes(ctx(req))))
+  r.get('/relatorios/:tipo', validar({ params: z.object({ tipo: z.string().max(30) }), query: z.object({ de: dataOpc, ate: dataOpc }) }), async (req, res) => res.json(await relatorios.relatorio(ctx(req), req.dados.params.tipo, req.dados.query)))
   return r
 }

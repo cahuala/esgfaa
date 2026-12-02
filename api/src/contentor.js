@@ -116,6 +116,8 @@ import { RepositorioBiblioteca } from './infraestrutura/repositorios/biblioteca.
 import { ServicoCatalogo } from './aplicacao/biblioteca/catalogo.js'
 import { ServicoCirculacao } from './aplicacao/biblioteca/circulacao.js'
 import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
+import { ServicoDoacoesBiblioteca } from './aplicacao/biblioteca/doacoes.js'
+import { ServicoRelatoriosBiblioteca } from './aplicacao/biblioteca/relatorios.js'
 import { ServicoRevista } from './aplicacao/revista/revista.js'
 import { ServicoListas } from './aplicacao/academico/administracao/listas.js'
 import { ServicoAgendamentos } from './aplicacao/biblioteca/agendamentos.js'
@@ -373,6 +375,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
       circulacao: new ServicoCirculacao({ fichasPessoal, biblioteca: r.biblioteca, leitura: r.bibliotecaLeitura, contas: r.contasPortal, notificacoes, auditoria, relogio }),
       // leitores da biblioteca, salas de leitura, sugestões, inventário e relatórios
       leitura: new ServicoBibliotecaLeitura({ leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, contas: r.contasPortal, notificacoes, auditoria, relogio }),
+      // ofertas de acervo (catalogação automática) e os relatórios para imprimir
+      relatorios: new ServicoRelatoriosBiblioteca({ prisma, biblioteca: r.biblioteca, relogio }),
     },
     // Repartição de Pessoal e Quadros: registo de estudantes e docentes
     pessoal: {
@@ -393,6 +397,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   servicos.procuraGeral = new ServicoProcuraGeral({ turmas: servicos.administracaoEscolar.turmas, biblioteca: r.biblioteca, leituraBiblioteca: r.bibliotecaLeitura, conteudos: r.conteudos, utilizadores: r.utilizadores })
   // visitas à biblioteca marcadas no site
   servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico })
+  servicos.biblioteca.doacoes = new ServicoDoacoesBiblioteca({ prisma, biblioteca: r.biblioteca, catalogo: servicos.biblioteca.catalogo, auditoria, relogio, fichasPessoal })
   servicos.avisosComandante = new ServicoAvisosComandante({ utilizadores: r.utilizadores, papeis: r.papeis, correio, registar: (x) => console.error(JSON.stringify(x)) })
   servicos.avisosComandante.ligar(auditoria)
   // sistemas separados: a troca com os outros (o que é de cada um; sem passar pela cifra — vai tal como está guardado)

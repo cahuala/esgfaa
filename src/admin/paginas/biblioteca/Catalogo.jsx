@@ -1,28 +1,36 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, obterFicheiro } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import { imprimirEtiquetas, lerTabela } from './comum'
 import Capa from '../../../portal/biblioteca/Capa'
 import Exportar from '../../componentes/Exportar'
+import PainelBiblioteca from './PainelBiblioteca'
 import { t as tx } from '../../../i18n/linguas'
 
-const NUMEROS = [['obras', tx('Obras'), 'fa-book', 'bg-theme'], ['exemplares', tx('Exemplares'), 'fa-barcode', 'bg-dark'], ['ativos', tx('Emprestados'), 'fa-hand-holding', 'bg-info'], ['atrasados', tx('Em atraso'), 'fa-clock', 'bg-danger'], ['digitais', tx('Digitais'), 'fa-file-pdf', 'bg-success'], ['reservas', tx('Reservas'), 'fa-bookmark', 'bg-purple']]
+// os filtros que o painel põe no endereço (cada número abre o catálogo já filtrado)
+const FILTROS_URL = ['tipo', 'idioma', 'aquisicao', 'doacaoId', 'suporte', 'semLugar', 'estado', 'assunto']
+const NOMES_SUPORTE = { fisico: tx('só na estante (sem digital)'), digital: tx('com versão digital') }
 
 // catálogo da biblioteca: números, pesquisa e lista de obras
 function Catalogo() {
   const [resumo, setResumo] = useState(null)
   const gere = useSessao().pode('biblioteca.gerir')
   const [obras, setObras] = useState(null)
-  const [f, setF] = useState({ q: '', tipo: '' })
+  const [params, setParams] = useSearchParams()
+  const [q, setQ] = useState('')
+  const filtrosUrl = Object.fromEntries(FILTROS_URL.filter((k) => params.get(k)).map((k) => [k, params.get(k)]))
+  const chaveUrl = new URLSearchParams(filtrosUrl).toString()
+  const f = { q, tipo: filtrosUrl.tipo ?? '' }
+  const mudarFiltro = (k, v) => { const p = new URLSearchParams(params); if (v) p.set(k, v); else p.delete(k); setParams(p) }
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState(null)
   const [importar, setImportar] = useState(false)
   useEffect(() => { api('/biblioteca').then(setResumo).catch((e) => setErro(e.message)) }, [])
   const procurar = useCallback((filtros) => api(`/biblioteca/obras?${new URLSearchParams(filtros)}`).then(setObras).catch((e) => setErro(e.message)), [])
   // pesquisa enquanto escreve, com uma pequena pausa
-  useEffect(() => { const t = setTimeout(() => procurar(f), 250); return () => clearTimeout(t) }, [f, procurar])
+  useEffect(() => { const t = setTimeout(() => procurar({ q, ...Object.fromEntries(new URLSearchParams(chaveUrl)) }), 250); return () => clearTimeout(t) }, [q, chaveUrl, procurar])
   if (erro) return <Erro texto={erro} />
   if (!resumo) return <Carregando />
 
@@ -36,30 +44,24 @@ function Catalogo() {
           {gere && <Link to="/biblioteca/obras/nova" className="btn btn-theme"><i className="fa fa-plus me-1" />{tx('Nova obra')}</Link>}
         </div>
       </CabecalhoPagina>
-      <div className="row g-3 mb-3">
-        {NUMEROS.map(([k, rotulo, icone, cor]) => (
-          <div key={k} className="col-6 col-md">
-            <div className={`widget widget-stats ${cor} mb-0`}>
-              <div className="stats-icon"><i className={`fa ${icone}`} /></div>
-              <div className="stats-info"><h4>{rotulo}</h4><p>{resumo[k]}</p></div>
-              {k === 'reservas' && resumo[k] > 0 && <div className="stats-link"><Link to="/biblioteca/emprestimos?estado=reservas">{tx('Atender')} <i className="fa fa-arrow-alt-circle-right" /></Link></div>}
-              {k === 'atrasados' && resumo[k] > 0 && <div className="stats-link"><Link to="/biblioteca/emprestimos?estado=atrasados">{tx('Ver atrasos')} <i className="fa fa-arrow-alt-circle-right" /></Link></div>}
-            </div>
-          </div>
-        ))}
-      </div>
+      <PainelBiblioteca r={resumo} comFiltro={Boolean(chaveUrl || q)} />
       <Painel titulo={obras ? tx('Obras ({0})', { 0: obras.length }) : tx('Obras')} corpo={false}>
         <div className="p-3 d-flex flex-wrap gap-2 border-bottom">
-          <input type="search" className="form-control" style={{ maxWidth: 420 }} placeholder={tx('Título, autor, assunto, ISBN, cota ou código do exemplar')} value={f.q} onChange={(e) => setF({ ...f, q: e.target.value })} aria-label={tx('Pesquisar no catálogo')} />
-          <select className="form-select" style={{ maxWidth: 240 }} value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })} aria-label={tx('Tipo de obra')}>
+          <input type="search" className="form-control" style={{ maxWidth: 420 }} placeholder={tx('Título, autor, assunto, ISBN, cota ou código do exemplar')} value={f.q} onChange={(e) => setQ(e.target.value)} aria-label={tx('Pesquisar no catálogo')} />
+          <select className="form-select" style={{ maxWidth: 240 }} value={f.tipo} onChange={(e) => mudarFiltro('tipo', e.target.value)} aria-label={tx('Tipo de obra')}>
             <option value="">{tx('Todos os tipos')}</option>
             {Object.entries(resumo.tipos).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
+          {Object.entries(filtrosUrl).filter(([k]) => k !== 'tipo').map(([k, v]) => (
+            <button key={k} type="button" className="btn btn-sm btn-light border align-self-center" onClick={() => mudarFiltro(k, '')} title={tx('Tirar este filtro')}>
+              {nomeFiltro(k, v, resumo)} <i className="fa fa-times ms-1" />
+            </button>
+          ))}
           {obras && (
             <Exportar
               className="ms-auto align-self-center"
               titulo={tx('Catálogo da biblioteca')}
-              filtro={[f.tipo && resumo.tipos[f.tipo], f.q.trim() && tx('pesquisa: «{0}»', { 0: f.q.trim() })].filter(Boolean).join(' · ')}
+              filtro={[f.tipo && resumo.tipos[f.tipo], ...Object.entries(filtrosUrl).filter(([k]) => k !== 'tipo').map(([k, v]) => nomeFiltro(k, v, resumo)), f.q.trim() && tx('pesquisa: «{0}»', { 0: f.q.trim() })].filter(Boolean).join(' · ')}
               linhas={obras}
               colunas={[
                 { titulo: tx('Título'), valor: (o) => (o.subtitulo ? `${o.titulo}: ${o.subtitulo}` : o.titulo) },
@@ -81,7 +83,7 @@ function Catalogo() {
             <table className="table table-hover align-middle mb-0">
               <thead><tr><th>{tx('Obra')}</th><th>{tx('Tipo')}</th><th>{tx('Cota')}</th><th className="text-center">{tx('Disponíveis')}</th><th className="text-center">{tx('Digital')}</th></tr></thead>
               <tbody>
-                {obras.length === 0 && <tr><td colSpan={5} className="text-center text-muted py-4">{f.q || f.tipo ? tx('Nada encontrado.') : tx('O catálogo está vazio. Registe a primeira obra.')}</td></tr>}
+                {obras.length === 0 && <tr><td colSpan={5} className="text-center text-muted py-4">{f.q || chaveUrl ? tx('Nada encontrado.') : tx('O catálogo está vazio. Registe a primeira obra.')}</td></tr>}
                 {obras.map((o) => {
                   const uteis = o.exemplares.filter((x) => x.estado === 'bom' || x.estado === 'danificado')
                   const livres = uteis.filter((x) => !x.emprestimo).length
@@ -110,9 +112,21 @@ function Catalogo() {
         )}
       </Painel>
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
-      {importar && <ImportarCatalogo fechar={() => setImportar(false)} feito={(t) => { setImportar(false); setAviso({ texto: t }); procurar(f); api('/biblioteca').then(setResumo).catch(() => {}) }} falhou={(e) => setAviso({ tipo: 'erro', texto: e.message })} />}
+      {importar && <ImportarCatalogo fechar={() => setImportar(false)} feito={(t) => { setImportar(false); setAviso({ texto: t }); procurar({ q, ...filtrosUrl }); api('/biblioteca').then(setResumo).catch(() => {}) }} falhou={(e) => setAviso({ tipo: 'erro', texto: e.message })} />}
     </>
   )
+}
+
+// o filtro em palavras (no botão para o tirar e no título do que se exporta)
+function nomeFiltro(k, v, r) {
+  if (k === 'idioma') return tx('idioma: {0}', { 0: r.idiomas[v] ?? v })
+  if (k === 'aquisicao') return tx('entrada: {0}', { 0: r.aquisicoes[v] ?? v })
+  if (k === 'suporte') return NOMES_SUPORTE[v] ?? v
+  if (k === 'semLugar') return tx('exemplares sem lugar na estante')
+  if (k === 'estado') return tx('exemplares: {0}', { 0: r.estados[v] ?? v })
+  if (k === 'doacaoId') return tx('da oferta n.º {0}', { 0: v })
+  if (k === 'assunto') return tx('assunto: {0}', { 0: v })
+  return v
 }
 
 const COLUNAS = {

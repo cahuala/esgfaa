@@ -5,13 +5,17 @@ import { limparTexto } from '../comum/texto.js'
   Obra do catálogo da biblioteca (livro, tese, TFC, …). Pode ter exemplares físicos (que se emprestam)
   e/ou uma versão digital (PDF), lida no portal por todos ou só pelos docentes.
 */
+// qualquer obra que a biblioteca tenha (só na estante, só digital ou as duas)
 export const TIPOS_OBRA = {
-  livro: 'Livro', tese: 'Tese / dissertação', monografia: 'Monografia', tfc: 'Trabalho de fim de curso',
-  artigo: 'Artigo', revista: 'Revista', outro: 'Outro',
+  livro: 'Livro', manual: 'Manual / regulamento', dicionario: 'Dicionário', enciclopedia: 'Enciclopédia', atlas: 'Atlas / mapa',
+  tese: 'Tese / dissertação', monografia: 'Monografia', tfc: 'Trabalho de fim de curso', artigo: 'Artigo', revista: 'Revista / periódico',
+  jornal: 'Jornal', relatorio: 'Relatório', legislacao: 'Legislação', documento: 'Documento oficial', audiovisual: 'Audiovisual (CD, DVD)', outro: 'Outro',
 }
+// como a obra chegou à biblioteca
+export const AQUISICOES = { compra: 'Compra', oferta: 'Oferta (doação)', permuta: 'Permuta', deposito: 'Depósito / edição da Escola', outro: 'Outra' }
 export const ACESSOS_DIGITAL = { todos: 'Estudantes e docentes', docentes: 'Só docentes' }
 export const ESTADOS_EXEMPLAR = { bom: 'Bom', danificado: 'Danificado', perdido: 'Perdido', abatido: 'Abatido' }
-export const IDIOMAS = { pt: 'Português', en: 'Inglês', fr: 'Francês', es: 'Espanhol', outro: 'Outro' }
+export const IDIOMAS = { pt: 'Português', en: 'Inglês', fr: 'Francês', es: 'Espanhol', ru: 'Russo', de: 'Alemão', it: 'Italiano', ar: 'Árabe', zh: 'Chinês', outro: 'Outro' }
 
 const erro = (campo, mensagem) => new ErroValidacao(mensagem, { campo })
 const texto = (v, campo, rotulo, { min = 0, max = 300 } = {}) => {
@@ -73,6 +77,11 @@ export function validarObra(d, atual = null) {
     if (!ACESSOS_DIGITAL[d.acesso ?? 'todos']) throw erro('acesso', 'Acesso desconhecido.')
     r.acesso = d.acesso ?? 'todos'
   }
+  if (d.aquisicao !== undefined) {
+    if (d.aquisicao && !AQUISICOES[d.aquisicao]) throw erro('aquisicao', 'Forma de aquisição desconhecida.')
+    r.aquisicao = d.aquisicao || ''
+  }
+  if (d.doacaoId !== undefined) r.doacaoId = d.doacaoId ? Number(d.doacaoId) || null : null
   return r
 }
 

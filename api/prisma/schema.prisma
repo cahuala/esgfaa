@@ -1417,6 +1417,9 @@ model Obra {
   portalPedidoPor String    @default("") @map("portal_pedido_por")
   portalPedidoEm  DateTime? @map("portal_pedido_em") @db.Timestamptz(3)
   portalMotivo    String    @default("") @map("portal_motivo")
+  // como chegou: compra | oferta | permuta | deposito | outro (vazio = não indicado); a oferta (doação) de onde veio
+  aquisicao       String    @default("")
+  doacaoId        Int?      @map("doacao_id")
   criadoEm        DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
   atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
@@ -2183,4 +2186,20 @@ model RevistaDecisao {
 
   @@unique([submissaoId, utilizadorId, ronda])
   @@map("revista_decisoes")
+}
+
+// as ofertas de acervo à Escola (doações de livros): quem oferece, quando, o ofício, e as obras que entraram por ela
+// (obra.doacaoId). O termo de aceitação imprime-se com a aprovação do Comandante. Só no Sistema de Biblioteca.
+model DoacaoBiblioteca {
+  id          Int      @id @default(autoincrement())
+  doador      String
+  tipoDoador  String   @default("instituicao") @map("tipo_doador") // instituicao | particular
+  contacto    String   @default("")
+  data        DateTime @db.Date
+  documento   String   @default("") // o ofício ou a carta que acompanha a oferta
+  observacoes String   @default("")
+  criadaEm    DateTime @default(now()) @map("criada_em") @db.Timestamptz(3)
+  criadaPor   String   @default("") @map("criada_por")
+
+  @@map("biblioteca_doacoes")
 }

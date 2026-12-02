@@ -17,7 +17,7 @@ const paraEmprestimo = (e) => e && new Emprestimo({
 
 const paraObra = (o) => o && {
   id: o.id, tipo: o.tipo, titulo: o.titulo, subtitulo: o.subtitulo, autores: o.autores, ano: o.ano, editora: o.editora, edicao: o.edicao, isbn: o.isbn,
-  cota: o.cota, assuntos: o.assuntos, idioma: o.idioma, resumo: o.resumo, ficheiroId: o.ficheiroId, acesso: o.acesso, capa: o.capa,
+  cota: o.cota, assuntos: o.assuntos, idioma: o.idioma, resumo: o.resumo, ficheiroId: o.ficheiroId, acesso: o.acesso, capa: o.capa, aquisicao: o.aquisicao ?? '', doacaoId: o.doacaoId ?? null,
   portal: o.portal ?? 'local', portalPedidoPor: o.portalPedidoPor ?? '', portalPedidoEm: iso(o.portalPedidoEm), portalMotivo: o.portalMotivo ?? '',
   ficheiro: o.ficheiro ? { nome: o.ficheiro.nome, tamanho: o.ficheiro.tamanho, tipo: o.ficheiro.tipo } : null,
   criadoEm: iso(o.criadoEm), atualizadoEm: iso(o.atualizadoEm),
@@ -56,9 +56,16 @@ export class RepositorioBiblioteca {
   // ---------- catálogo ----------
 
   // soPortal: só as que o Comandante autorizou para o portal; portal: as que estão nesse estado (ex.: «pedido»)
-  async listarObras({ tipo = '', soDigital = false, soPortal = false, portal = '' } = {}) {
+  // suporte: fisico (só na estante, sem versão digital) | digital; semLugar: com exemplares sem estante; estado: dos exemplares
+  async listarObras({ tipo = '', soDigital = false, soPortal = false, portal = '', idioma = '', aquisicao = '', doacaoId = null, suporte = '', semLugar = false, estado = '', assunto = '' } = {}) {
     const l = await this.prisma.obra.findMany({
-      where: { ...(tipo ? { tipo } : {}), ...(soDigital ? { ficheiroId: { not: null } } : {}), ...(soPortal ? { portal: 'aprovado' } : portal ? { portal } : {}) }, orderBy: [{ titulo: 'asc' }], take: 20_000,
+      where: {
+        ...(tipo ? { tipo } : {}), ...(soDigital || suporte === 'digital' ? { ficheiroId: { not: null } } : {}), ...(suporte === 'fisico' ? { ficheiroId: null, exemplares: { some: {} } } : {}),
+        ...(soPortal ? { portal: 'aprovado' } : portal ? { portal } : {}), ...(idioma ? { idioma } : {}), ...(aquisicao ? { aquisicao } : {}), ...(doacaoId ? { doacaoId: Number(doacaoId) } : {}),
+        ...(semLugar ? { exemplares: { some: { estanteId: null, estado: { in: ['bom', 'danificado'] } } } } : {}), ...(estado ? { exemplares: { some: { estado } } } : {}),
+        ...(assunto ? { assuntos: { array_contains: [assunto] } } : {}),
+      },
+      orderBy: [{ titulo: 'asc' }], take: 20_000,
       include: { ficheiro: true, exemplares: { orderBy: { codigo: 'asc' }, include: { emprestimos: ativoCom, consultas: emConsulta, estante: true } } },
     })
     return l.map(paraObra)
@@ -250,6 +257,22 @@ export class RepositorioBiblioteca {
       this.prisma.emprestimo.count({ where: { devolvidoEm: null, prazo: { lt: agora } } }), this.prisma.obra.count({ where: { ficheiroId: { not: null } } }),
       this.prisma.reserva.count({ where: { estado: { in: ['pendente', 'pronta'] } } }),
     ])
-    return { obras, exemplares, ativos, atrasados, digitais, reservas }
+    // mais números para o painel (cada um abre a lista correspondente)
+    const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1)
+    const [fisicas, semLugar, perdidos, danificados, abatidos, ofertas, doacoes, porTipo, porIdioma, porAquisicao, emprestimosMes, leitores, novasMes] = await Promise.all([
+      this.prisma.obra.count({ where: { ficheiroId: null, exemplares: { some: {} } } }),
+      this.prisma.exemplar.count({ where: { estanteId: null, estado: { in: ['bom', 'danificado'] } } }),
+      this.prisma.exemplar.count({ where: { estado: 'perdido' } }), this.prisma.exemplar.count({ where: { estado: 'danificado' } }), this.prisma.exemplar.count({ where: { estado: 'abatido' } }),
+      this.prisma.obra.count({ where: { aquisicao: 'oferta' } }), this.prisma.doacaoBiblioteca.count().catch(() => 0),
+      this.prisma.obra.groupBy({ by: ['tipo'], _count: true }), this.prisma.obra.groupBy({ by: ['idioma'], _count: true }), this.prisma.obra.groupBy({ by: ['aquisicao'], _count: true }),
+      this.prisma.emprestimo.count({ where: { emprestadoEm: { gte: inicioMes } } }),
+      this.prisma.leitorBiblioteca.count(),
+      this.prisma.obra.count({ where: { criadoEm: { gte: inicioMes } } }),
+    ])
+    const contar = (l, k) => Object.fromEntries(l.map((x) => [x[k] || '', x._count]))
+    return {
+      obras, exemplares, ativos, atrasados, digitais, reservas, fisicas, semLugar, perdidos, danificados, abatidos, ofertas, doacoes, emprestimosMes, leitores, novasMes,
+      porTipo: contar(porTipo, 'tipo'), porIdioma: contar(porIdioma, 'idioma'), porAquisicao: contar(porAquisicao, 'aquisicao'),
+    }
   }
 }
