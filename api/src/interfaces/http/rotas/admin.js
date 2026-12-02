@@ -121,6 +121,7 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
     r.get('/comandante/ligacoes', async (req, res) => res.json(await cmd.ligacoes(ctx(req))))
     r.put('/comandante/ligacoes', validar({ body: z.object({ sistemas: z.array(z.object({ sistema: z.string().max(20), api: z.string().max(300).default(''), painel: z.string().max(300).default('') })).max(10) }) }), async (req, res) => res.json(await cmd.guardarLigacoes(ctx(req), req.dados.body.sistemas)))
     r.get('/comandante/pendentes', async (req, res) => res.json(await cmd.pendentes(ctx(req))))
+    r.get('/comandante/geral', async (req, res) => res.json(await cmd.geral(ctx(req))))
     const pSis = z.object({ sistema: z.string().max(20) })
     r.get('/comandante/:sistema/utilizadores', validar({ params: pSis }), async (req, res) => res.json(await cmd.utilizadores(ctx(req), req.dados.params.sistema)))
     r.post('/comandante/:sistema/utilizadores', validar({ params: pSis, body: z.object({ id: z.number().int().positive(), accao: z.enum(['bloquear', 'desbloquear', 'papel']), papel: z.string().max(60).optional() }) }), async (req, res) => res.json(await cmd.accaoUtilizador(ctx(req), req.dados.params.sistema, req.dados.body)))

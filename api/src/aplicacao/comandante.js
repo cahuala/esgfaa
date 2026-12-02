@@ -84,6 +84,24 @@ export class ServicoComandante {
     return { sistemas: r, porLigar: Object.keys(SISTEMAS).filter((k) => !g[k]?.api).map((k) => ({ sistema: k, nome: SISTEMAS[k] })), em: this.relogio.agora().toISOString() }
   }
 
+  // tudo de todos os sistemas num só pedido: o que espera pela decisão, o retrato de cada sistema (a escola, o site,
+  // a biblioteca, a revista), os utilizadores e a actividade — cada sistema à parte (um que falhe não impede os outros)
+  async geral(ctx) {
+    this.#exigir(ctx)
+    const g = await this.#ligacoes()
+    const ligados = Object.keys(SISTEMAS).filter((k) => g[k]?.api)
+    const pedir = async (k, caminho, corpo) => { try { return { ok: true, ...(await this.#pedir(g[k].api, caminho, corpo)) } } catch (e) { return { ok: false, erro: e.name === 'TimeoutError' ? 'Não respondeu a tempo.' : e.message } } }
+    const sistemas = await Promise.all(ligados.map(async (k) => {
+      const [pend, resumo, us, act] = await Promise.all([pedir(k, 'pendentes', {}), pedir(k, 'resumo', {}), pedir(k, 'utilizadores', {}), pedir(k, 'actividade', { limite: 40 })])
+      return {
+        sistema: k, nome: SISTEMAS[k], painel: g[k].painel, ok: pend.ok || resumo.ok, erro: pend.ok ? '' : pend.erro,
+        itens: pend.itens ?? [], resumo: resumo.ok ? { escola: resumo.escola, site: resumo.site, biblioteca: resumo.biblioteca, revista: resumo.revista } : null,
+        papeis: us.papeis ?? [], utilizadores: us.utilizadores ?? [], actividade: act.actividade ?? [],
+      }
+    }))
+    return { sistemas, porLigar: Object.keys(SISTEMAS).filter((k) => !g[k]?.api).map((k) => ({ sistema: k, nome: SISTEMAS[k] })), em: this.relogio.agora().toISOString() }
+  }
+
   async decidir(ctx, { sistema, colecao, id, decisao, motivo }) {
     this.#exigir(ctx)
     const g = await this.#ligacoes()

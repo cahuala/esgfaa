@@ -76,4 +76,17 @@ describe('Sistema do Comandante: o que espera por ele em todos os sistemas, num 
     // o código só serve uma vez
     assert.equal((await amb.http().post('/api/admin/entrar-comandante').send({ codigo })).status, 401)
   })
+  it('a Escola num só pedido: o retrato de cada sistema (turmas e discentes, site, biblioteca), os utilizadores e a actividade', async () => {
+    await comandante.put('/api/admin/comandante/ligacoes').send({ sistemas: [{ sistema: 'escolar', api: 'http://escolar.teste', painel: 'http://escolar.teste' }] }).expect(200)
+    assert.equal((await ensino.get('/api/admin/comandante/geral')).status, 403)
+    const g = (await comandante.get('/api/admin/comandante/geral').expect(200)).body
+    const esc = g.sistemas.find((x) => x.sistema === 'escolar')
+    assert.equal(esc.ok, true, esc.erro)
+    assert.ok(esc.resumo.escola.geral.turmas >= 1, 'as turmas do ano')
+    assert.ok(esc.resumo.escola.turmas.some((t) => t.nome === 'CEM A'))
+    assert.ok(esc.resumo.site && esc.resumo.biblioteca, 'o site e a biblioteca')
+    assert.ok(esc.utilizadores.some((u) => u.papel === 'comandante'))
+    assert.ok(esc.papeis.length > 0)
+    assert.ok(esc.actividade.length > 0, 'o que se fez')
+  })
 })

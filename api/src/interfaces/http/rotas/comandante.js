@@ -109,5 +109,38 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
       res.json({ total: l.total, actividade: l.linhas.map((x) => ({ em: x.data, quem: x.utilizador_nome ?? '', acao: x.acao, alvo: x.alvo_titulo ?? '', colecao: x.colecao ?? '', ip: x.ip ?? '' })) })
     } catch (e) { next(e) }
   })
+  // o retrato do sistema para o Comandante ver tudo num só lugar (cada parte à parte: uma que falhe não apaga as outras)
+  r.post('/resumo', ...receber(z.object({}).passthrough()), async (req, res, next) => {
+    try {
+      const c = await comandante()
+      const tentar = async (f) => { try { return await f() } catch { return null } }
+      const temEscola = ['completo', 'escolar'].includes(sistema)
+      const temSite = ['completo', 'site'].includes(sistema)
+      const temBiblioteca = ['completo', 'biblioteca'].includes(sistema)
+      const [escola, site, biblioteca, revista] = await Promise.all([
+        temEscola ? tentar(async () => {
+          const d = await servicos.indicadores.indicadores(c)
+          return {
+            anoLetivo: d.anoLetivo, geral: d.geral,
+            turmas: d.turmas.map((t) => ({ nome: t.nome, curso: t.curso, estudantes: t.estudantes, cadeiras: t.cadeiras, emRisco: t.emRisco, taxaAprovacao: t.taxaAprovacao, media: t.media, assiduidade: t.assiduidade })),
+            risco: d.risco.slice(0, 15).map((x) => ({ nome: x.estudante.nome, turma: x.turma.nome, motivos: x.motivos.map((m) => m.texto) })),
+            atrasos: d.atrasos.slice(0, 10).map((a) => ({ cadeira: `${a.cadeira.codigo} ${a.cadeira.nome}`, turma: a.turma, docentes: a.docentes, dias: a.diasAtraso, titulo: a.titulo ?? '' })),
+            semDocente: d.cadeiras.filter((x) => x.semDocente).slice(0, 15).map((x) => `${x.codigo} ${x.nome} (${x.turma})`),
+          }
+        }) : null,
+        temSite ? tentar(async () => {
+          const d = await servicos.estatisticas.painel(c)
+          return { totais: d.totais, rascunhos: d.rascunhos, visitas: d.visitas ?? null, porPublicar: (d.porPublicar ?? []).map((x) => ({ colecao: x.colecao, titulo: x.titulo, em: x.atualizado })), comentarios: (d.ultimosComentarios ?? []).map((x) => ({ nome: x.nome, texto: String(x.texto ?? '').slice(0, 200), sobre: x.tituloItem, em: x.criado_em ?? x.criadoEm })) }
+        }) : null,
+        temBiblioteca ? tentar(async () => {
+          const d = await servicos.biblioteca.catalogo.resumo(c)
+          const CAMPOS = ['obras', 'exemplares', 'ativos', 'atrasados', 'digitais', 'reservas', 'fisicas', 'perdidos', 'danificados', 'emprestimosMes', 'leitores', 'novasMes', 'porTipo']
+          return { ...Object.fromEntries(CAMPOS.map((k) => [k, d[k] ?? null])), nomesTipos: d.tipos ?? {} }
+        }) : null,
+        sistema === 'revista' ? tentar(() => servicos.revista.resumo(c)) : null,
+      ])
+      res.json({ sistema, nome: NOMES[sistema] ?? sistema, escola, site, biblioteca, revista })
+    } catch (e) { next(e) }
+  })
   return r
 }

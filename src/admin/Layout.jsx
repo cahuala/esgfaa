@@ -268,13 +268,10 @@ function Layout({ children }) {
             {/* no Sistema do Comandante: o que espera por ele em todos os sistemas e as ligações */}
             {sistema === 'comandante' && <>
               <div className="menu-header">{tx('Comandante')}</div>
-              <ItemMenu para="/" fim icone="fa-stamp" texto={tx('Resumo (todos os sistemas)')} />
-              <div className="menu-header">{tx('Sistemas')}</div>
-              <ItemMenu para="/sistema/escolar" icone="fa-graduation-cap" texto={tx('Gestão Escolar')} />
-              <ItemMenu para="/sistema/site" icone="fa-globe" texto={tx('Gestão do Site')} />
-              <ItemMenu para="/sistema/biblioteca" icone="fa-book" texto={tx('Biblioteca')} />
-              <ItemMenu para="/sistema/revista" icone="fa-newspaper" texto={tx('Revista')} />
-              <ItemMenu para="/sistema/ciberseguranca" icone="fa-shield-alt" texto={tx('Cibersegurança')} />
+              <ItemMenu para="/" fim icone="fa-chart-pie" texto={tx('Visão geral da Escola')} />
+              <ItemMenu para="/decidir" icone="fa-stamp" texto={tx('Por decidir')} />
+              <ItemMenu para="/contas" icone="fa-users-cog" texto={tx('Utilizadores')} />
+              <ItemMenu para="/actividade" icone="fa-history" texto={tx('Actividade')} />
               <div className="menu-header">{tx('Configuração')}</div>
               <ItemMenu para="/ligacoes" icone="fa-plug" texto={tx('Ligações aos sistemas')} />
             </>}
