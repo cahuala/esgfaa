@@ -22,3 +22,18 @@ export const DOCUMENTOS_TURMA = {
   turma: { nome: 'A turma (estudantes, histórico de cada um, cadeiras e pautas das cadeiras)', ligacao: (t) => `/academico/turmas/${t}` },
 }
 
+
+// as listas do ano lectivo (Documentos › Listas): dos docentes e dos discentes
+export const LISTAS = {
+  docentes: { grupo: 'docentes', titulo: 'Lista dos docentes do ano lectivo' },
+  docentes_tel: { grupo: 'docentes', titulo: 'Lista telefónica dos docentes' },
+  docentes_cadeira: { grupo: 'docentes', titulo: 'Docentes por cadeira e turma' },
+  discentes_foto: { grupo: 'discentes', titulo: 'Discentes por curso, com fotografia' },
+  por_ramo: { grupo: 'discentes', titulo: 'Discentes por Ramo' },
+  por_posto: { grupo: 'discentes', titulo: 'Discentes por posto' },
+  por_unidade: { grupo: 'discentes', titulo: 'Discentes por unidade de origem' },
+  aniversariantes: { grupo: 'discentes', titulo: 'Aniversariantes do mês (discentes e docentes)' },
+  finalistas: { grupo: 'discentes', titulo: 'Finalistas: média final e menção' },
+  notas_falta: { grupo: 'discentes', titulo: 'Notas em falta por cadeira' },
+  faltas: { grupo: 'discentes', titulo: 'Discentes com faltas acima do limite' },
+}

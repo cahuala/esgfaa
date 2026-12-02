@@ -84,6 +84,26 @@ function DiplomasTurma() {
       }
     } catch (e) { setAviso({ tipo: 'erro', texto: e.message }) } finally { setEstado('') }
   }
+  // tudo de uma vez: emite (ou envia ao Comandante) quem concluiu e ainda não tem, e descarrega o PDF de todos os prontos
+  async function tudo() {
+    setEstado('tudo')
+    try {
+      let atual = lista
+      const ids = lista.filter((x) => PODE_ENVIAR.includes(x.estado)).map((x) => x.estudante.id)
+      if (ids.length) {
+        const r = await api(`/academico/turmas/${turmaId}/certificados`, { metodo: 'POST', corpo: { estudanteIds: ids } })
+        setD({ turma: r.turma, direto: r.direto, estudantes: r.estudantes, biblioteca: r.biblioteca })
+        atual = r.estudantes
+        if (r.erros?.length) setAviso({ tipo: 'erro', texto: r.erros.join(' ') })
+      }
+      const prontos = atual.filter((x) => x.estado === 'aprovado')
+      if (!prontos.length) { setAviso({ texto: direto ? tx('Ninguém pronto a imprimir: veja a situação de cada estudante.') : tx('{0} enviado(s) ao Comandante: ficam prontos quando ele aprovar.', { 0: ids.length }) }); return }
+      await guardar()
+      const nome = `diplomas-${t.nome}-${t.anoLetivo}`.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').toLowerCase()
+      await gerarDiplomasDeVarios(prontos, opcoes, quais, { nomeFicheiro: nome, abrir: false })
+      setAviso({ texto: tx('{0} estudante(s): certificados e diplomas num só PDF.', { 0: prontos.length }) })
+    } catch (e) { setAviso({ tipo: 'erro', texto: e.message }) } finally { setEstado('') }
+  }
   const assinante = (x, cargo) => (x?.nome ? `${[x.posto, x.nome].filter(Boolean).join(' ')} (${x.cargo || cargo})` : null)
   const assinam = [assinante(cfg.directorEnsino, tx('Director de Ensino')), assinante(cfg.comandante, tx('Comandante'))]
   const ocupado = Boolean(estado)
@@ -95,6 +115,13 @@ function DiplomasTurma() {
         <Link to={`/academico/turmas/${t.id}`} className="btn btn-white"><i className="fa fa-arrow-left me-1" />{tx('Voltar à turma')}</Link>
       </CabecalhoPagina>
 
+      {lista.some((x) => x.estado !== 'nao concluido' && x.estado !== 'pendente') && (
+        <div className="alert alert-success d-flex flex-wrap align-items-center gap-3">
+          <i className="fa fa-award fa-2x" />
+          <div className="flex-grow-1"><b>{tx('Tudo de uma vez')}</b><div className="small">{direto ? tx('Emite os certificados e diplomas de todos os que concluíram e descarrega-os num só PDF (os já emitidos entram também, como 2.ª via).') : tx('Envia ao Comandante todos os que concluíram e descarrega o PDF dos que ele já aprovou.')}</div></div>
+          <button type="button" className="btn btn-success btn-lg" disabled={ocupado || !quais.length} onClick={tudo}><i className={`fa ${estado === 'tudo' ? 'fa-spinner fa-spin' : 'fa-bolt'} me-1`} />{direto ? tx('Emitir e descarregar todos') : tx('Enviar todos e descarregar os prontos')}</button>
+        </div>
+      )}
       <div className="alert alert-light border small">
         <b>{tx('Como fazer:')}</b> {direto
           ? tx('1) marque os estudantes; 2) «Emitir»; 3) «Imprimir» ou «Descarregar PDF» — todos de uma vez.')

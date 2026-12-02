@@ -32,6 +32,8 @@ import AntigosAlunos from './paginas/academico/AntigosAlunos'
 import PautaTurma from './paginas/academico/documentos/PautaTurma'
 import ListaTurma from './paginas/academico/documentos/ListaTurma'
 import ListaCurso from './paginas/academico/documentos/ListaCurso'
+import CertificadosAno from './paginas/academico/documentos/Certificados'
+import ListasAno from './paginas/academico/documentos/Listas'
 import DistribuicaoDocente from './paginas/academico/documentos/DistribuicaoDocente'
 import PautaCadeira from './paginas/academico/documentos/PautaCadeira'
 import FolhaPresencas from './paginas/academico/documentos/FolhaPresencas'
@@ -39,6 +41,7 @@ import ListaProva from './paginas/academico/documentos/ListaProva'
 import Historico from './paginas/academico/documentos/Historico'
 import CertificadoCurso from './paginas/academico/documentos/CertificadoCurso'
 import DiplomasTurma from './paginas/academico/documentos/DiplomasTurma'
+import LancarNotas from './paginas/academico/LancarNotas'
 import Pautas from './paginas/academico/Pautas'
 import Matriculas from './paginas/academico/Matriculas'
 import DocentesHorarios from './paginas/academico/DocentesHorarios'
@@ -151,6 +154,8 @@ function App() {
         {pode('academico.ver') && <Route path="/academico/documentos/turma/:id/lista" element={<ListaTurma />} />}
         {pode('academico.ver') && <Route path="/academico/documentos/curso/:curso/lista" element={<ListaCurso />} />}
         {pode('academico.ver') && <Route path="/academico/documentos/distribuicao" element={<DistribuicaoDocente />} />}
+        {pode('academico.ver') && <Route path="/academico/documentos/listas" element={<ListasAno />} />}
+        {pode('academico.ver') && <Route path="/academico/certificados" element={<CertificadosAno />} />}
         {pode('academico.ver') && <Route path="/academico/documentos/cadeira/:id/pauta" element={<PautaCadeira />} />}
         {pode('academico.ver') && <Route path="/academico/documentos/cadeira/:id/presencas" element={<FolhaPresencas />} />}
         {pode('academico.ver') && <Route path="/academico/documentos/cadeira/:id/prova" element={<ListaProva />} />}
@@ -158,7 +163,7 @@ function App() {
         {pode('academico.gerir') && <Route path="/academico/documentos/turma/:turmaId/certificado/:estudanteId" element={<CertificadoCurso />} />}
         {pode('academico.gerir') && <Route path="/academico/documentos/turma/:turmaId/diplomas" element={<DiplomasTurma />} />}
         {pode('academico.ver') && <Route path="/academico/pautas" element={<Pautas />} />}
-        {pode('academico.ver') && <Route path="/academico/lancar-notas" element={<Pautas lancar key="lancar" />} />}
+        {pode('academico.ver') && <Route path="/academico/lancar-notas" element={<LancarNotas />} />}
         {pode('academico.ver') && <Route path="/academico/matriculas" element={<Matriculas />} />}
         {pode('academico.ver') && <Route path="/academico/docentes-horarios" element={<DocentesHorarios />} />}
         {pode('academico.ver') && <Route path="/academico/documentos/conta/:id/declaracao" element={<Declaracao />} />}

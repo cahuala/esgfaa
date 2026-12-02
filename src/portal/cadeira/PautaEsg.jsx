@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { enterDesce } from './teclasPauta'
 import { FaEye, FaEyeSlash, FaPrint, FaSave } from 'react-icons/fa'
 import { Cartao, Vazio, Carregando } from '../componentes'
 import { Nota, Situacao } from '../avaliacao'
@@ -26,7 +27,7 @@ const VAZIA = { tipo: 'TAI', forma: 'teste', titulo: '', data: '' }
   abre o prazo de pedido de recuperação (até às 17h do dia útil seguinte).
   pedir(caminho, opções): a função da API (portal ou painel); base: «/cadeiras/:id».
 */
-export function PautaEsg({ c, avisar, pedir, base, abrirDocumento, soLeitura = false }) {
+export function PautaEsg({ c, avisar, pedir, base, abrirDocumento, soLeitura = false, aoAlterar }) {
   const [p, setP] = useState(null)
   const [edicao, setEdicao] = useState({}) // { provaId: { estudanteId: { nota, recuperacao } } }
   const [mudadas, setMudadas] = useState(new Set())
@@ -41,6 +42,8 @@ export function PautaEsg({ c, avisar, pedir, base, abrirDocumento, soLeitura = f
   const falhou = useCallback((e) => avisar({ tipo: 'erro', texto: e.message }), [avisar])
   useEffect(() => { pedir(`${base}/pauta`).then(aplicar).catch(falhou) }, [base, pedir, aplicar, falhou])
 
+  // quem tem a pauta aberta (Lançar notas) sabe se há notas por guardar
+  useEffect(() => { aoAlterar?.(mudadas.size > 0) }, [mudadas, aoAlterar])
   if (!p) return <Carregando texto={tx('A carregar a pauta…')} />
   const termo = p.plano?.termo === 'auditor' ? tx('Auditor') : tx('Discente')
   if (p.linhas.length === 0) return <Vazio>{tx('A turma não tem estudantes matriculados.')}</Vazio>
@@ -200,10 +203,10 @@ export function PautaEsg({ c, avisar, pedir, base, abrirDocumento, soLeitura = f
                         const pedida = l.notas[a.id]?.recuperacaoPedidaEm
                         return (
                           <td key={a.id}>
-                            <input className={`form-control form-control-sm p-nota ${r.invalidas.includes(`${a.id}-nota`) ? 'p-nota-invalida' : ''}`} readOnly={soLeitura} inputMode="decimal" value={e.nota ?? ''} placeholder="—" aria-label={tx('{0} de {1}', { 0: a.titulo, 1: l.estudante.nome })} onChange={(x) => mudar(a.id, l.estudante.id, 'nota', x.target.value)} />
+                            <input className={`form-control form-control-sm p-nota ${r.invalidas.includes(`${a.id}-nota`) ? 'p-nota-invalida' : ''}`} readOnly={soLeitura} data-col={`${a.id}-n`} data-lin={i} onKeyDown={enterDesce} inputMode="decimal" value={e.nota ?? ''} placeholder="—" aria-label={tx('{0} de {1}', { 0: a.titulo, 1: l.estudante.nome })} onChange={(x) => mudar(a.id, l.estudante.id, 'nota', x.target.value)} />
                             {(negativa || e.recuperacao) && (
                               <div className="mt-1" title={tx('Teste de recuperação: conta no máximo {0}', { 0: NOTA_MAXIMA_RECUPERACAO })}>
-                                <input className={`form-control form-control-sm p-nota ${r.invalidas.includes(`${a.id}-rec`) ? 'p-nota-invalida' : ''}`} readOnly={soLeitura} inputMode="decimal" value={e.recuperacao ?? ''} placeholder={tx('Rec.')} aria-label={tx('Recuperação de {0}', { 0: l.estudante.nome })} onChange={(x) => mudar(a.id, l.estudante.id, 'recuperacao', x.target.value)} />
+                                <input className={`form-control form-control-sm p-nota ${r.invalidas.includes(`${a.id}-rec`) ? 'p-nota-invalida' : ''}`} readOnly={soLeitura} data-col={`${a.id}-r`} data-lin={i} onKeyDown={enterDesce} inputMode="decimal" value={e.recuperacao ?? ''} placeholder={tx('Rec.')} aria-label={tx('Recuperação de {0}', { 0: l.estudante.nome })} onChange={(x) => mudar(a.id, l.estudante.id, 'recuperacao', x.target.value)} />
                                 {pedida && <small className="text-warning d-block">{tx('pedida')}</small>}
                               </div>
                             )}

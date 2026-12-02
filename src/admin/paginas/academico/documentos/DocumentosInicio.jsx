@@ -4,7 +4,7 @@ import { api } from '../../../api'
 import { CabecalhoPagina, Carregando, Erro, Painel } from '../../../componentes/Ui'
 import { useAnoTrabalho } from '../../../anoTrabalho'
 import { useSessao } from '../../../sessaoContexto'
-import { DOCUMENTOS_ANO, DOCUMENTOS_TURMA } from './tiposDocumentosAno'
+import { DOCUMENTOS_ANO, DOCUMENTOS_TURMA, LISTAS } from './tiposDocumentosAno'
 import EscolherDocumento from './EscolherDocumento'
 import { t as tx } from '../../../../i18n/linguas'
 
@@ -50,6 +50,19 @@ function DocumentosInicio() {
           </Painel>
         </div>
         <div className="col-xl-6">
+          <Painel titulo={tx('Listas do ano lectivo {0}', { 0: ano })}>
+            <div className="row g-2">
+              {['docentes', 'discentes'].map((g) => (
+                <div key={g} className="col-md-6">
+                  <div className="form-label fw-bold">{g === 'docentes' ? tx('Docentes') : tx('Discentes')}</div>
+                  <div className="d-grid gap-1">
+                    {Object.entries(LISTAS).filter(([, x]) => x.grupo === g).map(([k, x]) => <Link key={k} to={`/academico/documentos/listas?tipo=${k}&ano=${encodeURIComponent(ano)}`} className="btn btn-sm btn-white text-start"><i className={`fa ${g === 'docentes' ? 'fa-chalkboard-teacher' : 'fa-user-graduate'} me-2 text-muted`} />{tx(x.titulo)}</Link>)}
+                    {g === 'docentes' && <Link to={`/academico/documentos/distribuicao?ano=${encodeURIComponent(ano)}`} className="btn btn-sm btn-white text-start"><i className="fa fa-chalkboard-teacher me-2 text-muted" />{tx('Distribuição de serviço docente')}</Link>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Painel>
           <Painel titulo={tx('De todo o ano lectivo {0}', { 0: ano })}>
             <div className="d-grid gap-2">
               {Object.entries(DOCUMENTOS_ANO).map(([k, n]) => <Link key={k} to={`/academico/documentos/ano/${k}?ano=${encodeURIComponent(ano)}`} className="btn btn-white text-start"><i className="fa fa-chart-bar me-2 text-muted" />{tx(n)}</Link>)}

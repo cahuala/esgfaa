@@ -291,6 +291,8 @@ function Layout({ children }) {
             ]} />
             <GrupoMenu icone="fa-print" texto={tx('Documentos')} aoAbrir={abrirMenu} itens={[
               { para: '/academico/documentos', icone: 'fa-print', texto: tx('Emitir documentos'), ver: pode('academico.ver') },
+              { para: '/academico/certificados', icone: 'fa-award', texto: tx('Certificados e diplomas'), ver: pode('academico.ver') },
+              { para: '/academico/documentos/listas', icone: 'fa-list-ol', texto: tx('Listas'), ver: pode('academico.ver') },
               { para: '/academico/pedidos', icone: 'fa-file-signature', texto: tx('Pedidos de documentos'), ver: pode('academico.ver'), contador: pode('academico.gerir') ? pendentes.pedidosDocumentos ?? 0 : 0 },
             ]} />
             <GrupoMenu icone="fa-calendar-alt" texto={tx('Calendário e avisos')} aoAbrir={abrirMenu} itens={[

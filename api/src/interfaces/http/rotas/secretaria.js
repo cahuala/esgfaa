@@ -53,6 +53,7 @@ export function rotasSecretaria({ servicos, config, privados }) {
   r.get('/contas/:id/ficha-docente', validar({ params: pId }), async (req, res) => res.json(await p.registo.fichaDocente(ctx(req), req.dados.params.id)))
   r.put('/contas/:id/ficha-docente', validar({ params: pId, body: z.record(z.string().max(40), z.union([z.string().max(250), z.null()])) }), async (req, res) => res.json(await p.registo.editarFichaDocente(ctx(req), req.dados.params.id, req.dados.body)))
   r.put('/contas/:id', validar({ params: pId, body: E.conta }), async (req, res) => res.json(await p.registo.editarConta(ctx(req), req.dados.params.id, req.dados.body)))
+  r.post('/alocacao/copiar-ano-anterior', validar({ body: z.object({ anoLetivo: z.string().max(9) }) }), async (req, res) => res.json(await a.cadeiras.copiarDoAnoAnterior(ctx(req), req.dados.body.anoLetivo)))
   r.post('/alocacao/fichas-acesso', validar({ body: z.object({ anoLetivo: z.string().regex(/^\d{4}\/\d{4}$/).optional() }) }), async (req, res) => res.json(await a.cadeiras.aprovacoes.fichasDosDocentes(ctx(req), req.dados.body)))
   r.post('/turmas/:id/fichas-acesso', validar({ params: pId }), async (req, res) => res.json(await p.registo.fichasDaTurma(ctx(req), req.dados.params.id)))
   r.post('/contas/:id/repor-senha', validar({ params: pId }), async (req, res) => res.json(await p.registo.reporSenha(ctx(req), req.dados.params.id)))
@@ -135,6 +136,7 @@ export function rotasSecretaria({ servicos, config, privados }) {
   // o Ensino envia ao Comandante a distribuição dos docentes de uma turma
   // a distribuição dos docentes: uma só lista por ano lectivo (para imprimir e enviar ao Comandante)
   const anoLetivo = z.object({ anoLetivo: z.string().min(4).max(20) })
+  r.get('/listas', validar({ query: z.object({ anoLetivo: z.string().max(9), pessoal: z.enum(['0', '1']).optional() }) }), async (req, res) => res.json(await a.listas.listas(ctx(req), { anoLetivo: req.dados.query.anoLetivo, pessoal: req.dados.query.pessoal === '1' })))
   r.get('/distribuicao', validar({ query: anoLetivo }), async (req, res) => res.json(await a.aprovacoes.listaDoAno(ctx(req), req.dados.query.anoLetivo)))
   r.post('/distribuicao', validar({ body: anoLetivo }), async (req, res) => res.json(await a.aprovacoes.enviarDistribuicao(ctx(req), req.dados.body.anoLetivo)))
 

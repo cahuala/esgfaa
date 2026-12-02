@@ -36,6 +36,17 @@ function Alocacao() {
       .then((r) => { setAviso({ texto: tx('Enviada ao Comandante ({0} docente(s) propostos).', { 0: r.propostos }) }); carregar() })
       .catch((e) => setAviso({ tipo: 'erro', texto: e.message }))
   }
+  // alocar mais depressa: os docentes do ano anterior nas cadeiras ainda sem ninguém
+  const copiarAnterior = () => {
+    if (!window.confirm(tx('Pôr em cada cadeira de {0} ainda sem docentes os docentes que leccionaram a mesma cadeira no ano anterior? Ficam propostos; depois ajusta-se o que mudou.', { 0: ano }))) return
+    api('/academico/alocacao/copiar-ano-anterior', { metodo: 'POST', corpo: { anoLetivo: ano } })
+      .then(async (r) => {
+        if (r.fichas?.length) await imprimirFichas(r.fichas)
+        setAviso({ texto: tx('{0} cadeira(s) receberam os docentes de {1}. {2} cadeira(s) sem correspondência no ano anterior: aloque-as à mão.', { 0: r.copiadas, 1: r.anterior, 2: r.semPar }) })
+        carregar()
+      })
+      .catch((e) => setAviso({ tipo: 'erro', texto: e.message }))
+  }
   const [filtro, setFiltro] = useState('todas')
   // filtros: o ano letivo (o atual por omissão) e o semestre em que a cadeira é dada
   // o ano lectivo de trabalho (do menu); «todos» só nesta página
@@ -88,6 +99,7 @@ function Alocacao() {
   return (
     <>
       <CabecalhoPagina titulo={tx('Docentes nas cadeiras')} subtitulo={tx('regentes, assistentes e carga horária')} migalhas={[{ rotulo: tx('Administração Escolar') }, { rotulo: tx('Docentes nas cadeiras') }]}>
+        {gere && ano && <button type="button" className="btn btn-theme" title={tx('Cada cadeira ainda sem docentes recebe os docentes que leccionaram a mesma cadeira do mesmo curso no ano anterior (propostos). Depois ajusta-se.')} onClick={copiarAnterior}><i className="fa fa-copy me-1" />{tx('Copiar os docentes do ano anterior')}</button>}
         <Link to="/academico/docentes-horarios" className="btn btn-white"><i className="fa fa-user-tag me-1" />{tx('Docentes dos horários do arquivo')}</Link>
         {gere && <button type="button" className="btn btn-white" title={tx('Os docentes já aprovados nas cadeiras que ainda não receberam o acesso ao portal')} onClick={() => api('/academico/alocacao/fichas-acesso', { metodo: 'POST', corpo: {} })
           .then(async (r) => { if (r.fichas.length) await imprimirFichas(r.fichas, r.portal ? { portal: r.portal } : undefined); setAviso({ texto: r.fichas.length ? tx('{0} ficha(s) de acesso de docentes para entregar em mão.', { 0: r.fichas.length }) : tx('Todos os docentes aprovados já receberam o acesso ao portal.') }) })
@@ -194,7 +206,7 @@ function Alocacao() {
           >
             {cadeiras.length === 0 && <div className="text-center text-muted py-4">{tx('Nada a mostrar.')}</div>}
             {porTurma.map(([turma, lista]) => {
-              const aberta = abertas[turma.id] ?? porTurma.length === 1
+              const aberta = abertas[turma.id] ?? porTurma.length <= 6
               const sem = lista.filter((c) => c.docentes.length === 0).length
               const horas = lista.reduce((s2, c) => s2 + c.horasAlocadas, 0)
               const total = lista.reduce((s2, c) => s2 + c.horas, 0)

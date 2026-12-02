@@ -10,6 +10,7 @@ import Composicao from '../../../portal/cadeira/Composicao'
 import { exportarPautaExcel } from '../../../portal/exportarPauta'
 import { assinantesDaEscola } from './documentos/csv'
 import { PautaEsg } from '../../../portal/cadeira/PautaEsg'
+import { enterDesce } from '../../../portal/cadeira/teclasPauta'
 import { t as tx, localAtual } from '../../../i18n/linguas'
 
 const COR = { cinzento: 'bg-gray-400', verde: 'bg-success', azul: 'bg-primary', dourado: 'bg-warning text-dark', vermelho: 'bg-danger' }
@@ -26,7 +27,7 @@ const nota = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleS
   Pauta da cadeira no painel: a Administração Escolar lança e publica notas (permissão academico.notas),
   com a mesma regra do portal (MAC, dispensa, exame, recurso).
 */
-function PautaAdmin({ cadeira, avisar }) {
+function PautaAdmin({ cadeira, avisar, aoAlterar }) {
   const { pode } = useSessao()
   // num ano lectivo fechado as notas só se consultam (o Comandante reabre o ano)
   const [fechado, setFechado] = useState(false)
@@ -45,9 +46,11 @@ function PautaAdmin({ cadeira, avisar }) {
   }, [])
   useEffect(() => { api(`/academico/cadeiras/${cadeira.id}/pauta`).then(aplicar).catch((e) => avisar({ tipo: 'erro', texto: e.message })) }, [cadeira.id, aplicar, avisar])
 
+  // quem tem a pauta aberta (Lançar notas) sabe se há notas por guardar
+  useEffect(() => { aoAlterar?.(alterado) }, [alterado, aoAlterar])
   if (!p) return <Carregando />
   // turma com plano de curso da ESG: as provas TAI/TAG
-  if (p.modo === 'esg') return <PautaEsg c={cadeira} avisar={avisar} pedir={api} base={`/academico/cadeiras/${cadeira.id}`} soLeitura={fechado || !(pode('academico.notas') || pode('academico.homologar'))} />
+  if (p.modo === 'esg') return <PautaEsg c={cadeira} avisar={avisar} pedir={api} base={`/academico/cadeiras/${cadeira.id}`} aoAlterar={aoAlterar} soLeitura={fechado || !(pode('academico.notas') || pode('academico.homologar'))} />
   if (p.linhas.length === 0) return <div className="alert alert-info mb-0">{tx('A turma não tem estudantes matriculados.')}</div>
 
   const resultado = (l) => {
@@ -111,6 +114,9 @@ function PautaAdmin({ cadeira, avisar }) {
           className={`form-control form-control-sm text-center mx-auto fw-bold ${mal ? 'is-invalid' : ''}`}
           style={{ width: 70 }}
           inputMode="decimal"
+          data-col={k}
+          data-lin={p.linhas.indexOf(l)}
+          onKeyDown={enterDesce}
           disabled={!editar}
           aria-label={tx('{0} de {1}', { 0: NOMES_COMPONENTES[k], 1: l.estudante.nome })}
           value={edicao[id][k]}

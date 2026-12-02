@@ -194,6 +194,41 @@ export class ServicoCadeiras {
     }
   }
 
+  /*
+    Alocar mais depressa: cada cadeira do ano ainda sem docentes recebe os docentes que leccionaram a mesma cadeira
+    (o mesmo código ou o mesmo nome) do mesmo curso no ano lectivo anterior, com o mesmo papel e as mesmas horas —
+    propostos ao Comandante, como se se pusessem à mão. Os que já saíram da Escola não se copiam. Ajusta-se depois.
+  */
+  async copiarDoAnoAnterior(ctx, anoLetivo) {
+    ctx.actor.exigir('academico.gerir')
+    const m = /^(\d{4})\/(\d{4})$/.exec(String(anoLetivo ?? ''))
+    if (!m) throw new ErroValidacao('Escolha o ano lectivo.', { campo: 'anoLetivo' })
+    const anterior = `${Number(m[1]) - 1}/${Number(m[2]) - 1}`
+    const todas = await this.academico.listarTurmas()
+    const deste = todas.filter((t) => t.anoLetivo === anoLetivo)
+    const doAnterior = todas.filter((t) => t.anoLetivo === anterior)
+    if (!deste.length) throw new ErroValidacao(`Não há turmas no ano lectivo ${anoLetivo}.`)
+    if (!doAnterior.length) throw new ErroValidacao(`Não há turmas no ano lectivo ${anterior} para copiar.`)
+    const chave = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+    const antigas = await this.academico.cadeirasDasTurmas(doAnterior.map((t) => t.id))
+    const cursoDe = new Map(doAnterior.map((t) => [t.id, t.curso]))
+    const contas = new Map((await this.contas.listar({ tipo: 'docente' })).map((c) => [c.id, c]))
+    let copiadas = 0
+    let semPar = 0
+    const fichas = []
+    for (const c of await this.academico.cadeirasDasTurmas(deste.map((t) => t.id))) {
+      if (c.docentes.length || c.docentesPropostos.length) continue
+      const curso = deste.find((t) => t.id === c.turmaId)?.curso
+      const par = antigas.find((x) => cursoDe.get(x.turmaId) === curso && x.docentes.length && (chave(x.codigo) === chave(c.codigo) || chave(x.nome) === chave(c.nome)))
+      const lista = (par?.docentes ?? []).filter((d) => contas.get(d.id)?.ativo !== false).map((d) => ({ docenteId: d.id, papel: d.papel, horas: d.horas }))
+      if (!lista.length) { semPar += 1; continue }
+      const r = await this.alocarDocentes(ctx, c.id, lista)
+      fichas.push(...(r.fichas ?? []))
+      copiadas += 1
+    }
+    return { copiadas, semPar, anterior, fichas }
+  }
+
   async alocarDocentes(ctx, cadeiraId, lista) {
     ctx.actor.exigir('academico.gerir')
     const c = await this.#cadeira(cadeiraId)

@@ -117,6 +117,7 @@ import { ServicoCatalogo } from './aplicacao/biblioteca/catalogo.js'
 import { ServicoCirculacao } from './aplicacao/biblioteca/circulacao.js'
 import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
 import { ServicoRevista } from './aplicacao/revista/revista.js'
+import { ServicoListas } from './aplicacao/academico/administracao/listas.js'
 import { ServicoAgendamentos } from './aplicacao/biblioteca/agendamentos.js'
 import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibliotecaLeitura.js'
 import { ServicoProcuraGeral } from './aplicacao/procuraGeral.js'
@@ -309,6 +310,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
       conclusao: conclusaoCurso,
       documentos: new ServicoDocumentos(d),
       turmas: new ServicoTurmas(d),
+      // as listas do ano lectivo (docentes, discentes) para imprimir
+      listas: new ServicoListas({ ...d, aprovacoes }),
       anosLetivos,
       cadeiras: Object.assign(new ServicoCadeiras(d), { aprovacoes }),
       pautas: new ServicoPautasAdministracao(d),
