@@ -62,10 +62,14 @@ const ESQUEMA = z.object({
   // de notas; «nao» desliga (só os testes antigos, que não passam por ele)
   APROVACAO_COMANDANTE: z.enum(['sim', 'nao']).default('sim'),
   PAINEL_REDES: z.string().max(1000).default(''),
+  // o prefixo do endereço quando este sistema está atrás de um caminho (ex.: /sistema-revista no servidor do site): o cookie
+  // da sessão do painel fica nesse caminho (/sistema-revista/api/admin), senão o navegador não o envia
+  API_PREFIXO: z.union([z.literal(''), z.string().regex(/^\/[a-z0-9-]{1,40}$/)]).default(''),
   // sistemas separados (cada um com a sua base de dados): completo = tudo num só (desenvolvimento, servidor de teste);
   // escolar = Gestão Escolar (interno); site = Gestão do Site (interno); biblioteca = Biblioteca (interna);
   // online = o site público e o Portal (internet)
-  SISTEMA: z.enum(['completo', 'escolar', 'site', 'biblioteca', 'online', 'ciberseguranca']).default('completo'),
+  // revista = o Sistema da Revista (no servidor do site, com a sua base de dados; não troca dados com os outros)
+  SISTEMA: z.enum(['completo', 'escolar', 'site', 'biblioteca', 'online', 'ciberseguranca', 'revista']).default('completo'),
   // chave partilhada entre os sistemas (a mesma nos três) e, nos internos, o endereço do servidor online
   REPLICACAO_CHAVE: z.union([z.literal(''), z.string().min(32, 'REPLICACAO_CHAVE deve ter pelo menos 32 caracteres.')]).default(''),
   REPLICACAO_URL: z.union([z.literal(''), z.url()]).default(''),
@@ -135,7 +139,7 @@ export function criarConfig(env = process.env, extras = {}) {
     throw new Error('JWT_SECRET demasiado curto: use pelo menos 32 caracteres aleatórios.')
   }
 
-  if (e.SISTEMA !== 'completo' && !e.REPLICACAO_CHAVE) throw new Error(`O sistema ${e.SISTEMA} precisa de REPLICACAO_CHAVE (a mesma nos três sistemas).`)
+  if (!['completo', 'revista'].includes(e.SISTEMA) && !e.REPLICACAO_CHAVE) throw new Error(`O sistema ${e.SISTEMA} precisa de REPLICACAO_CHAVE (a mesma nos três sistemas).`)
   if (['escolar', 'site', 'biblioteca'].includes(e.SISTEMA) && !e.REPLICACAO_URL && producao) throw new Error(`O sistema ${e.SISTEMA} precisa de REPLICACAO_URL (o endereço do servidor online).`)
   if (producao && !e.DADOS_CHAVE) throw new Error('Defina DADOS_CHAVE (32 bytes aleatórios: openssl rand -hex 32) antes de arrancar em produção: encripta os dados pessoais.')
   if (!e.DATABASE_URL && producao) throw new Error('Defina DATABASE_URL (PostgreSQL) antes de arrancar a API em produção.')
@@ -186,6 +190,7 @@ export function criarConfig(env = process.env, extras = {}) {
     // o painel de gestão só abre a partir destas redes (a rede interna da Escola), ex.: «10.0.0.0/8,192.168.0.0/16»;
     // vazio = de qualquer lado. O site, o Portal Académico e a ligação do Pessoal continuam na internet.
     sistema: e.SISTEMA,
+    prefixo: e.API_PREFIXO,
     replicacao: { chave: e.REPLICACAO_CHAVE, url: e.REPLICACAO_URL.replace(/\/$/, ''), intervaloS: e.REPLICACAO_INTERVALO_S, pares: e.REPLICACAO_PARES.split(',').map((x) => x.trim()).filter(Boolean) },
     painelRedes: String(e.PAINEL_REDES ?? '').split(',').map((x) => x.trim()).filter(Boolean),
     // serviços externos opcionais (sem chave ficam desligados)

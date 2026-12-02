@@ -1394,29 +1394,29 @@ model ParticipacaoInstitucional {
 // ---------- Biblioteca ----------
 
 model Obra {
-  id           Int      @id @default(autoincrement())
-  tipo         String // livro | tese | monografia | tfc | artigo | revista | outro
-  titulo       String
-  subtitulo    String   @default("")
-  autores      Json     @default("[]")
-  ano          Int?
-  editora      String   @default("")
-  edicao       String   @default("")
-  isbn         String?  @unique
-  cota         String   @default("") // classificação (CDU) e lugar na estante
-  assuntos     Json     @default("[]")
-  idioma       String   @default("pt")
-  resumo       String   @default("")
-  ficheiroId   String?  @map("ficheiro_id") // versão digital (PDF)
-  acesso       String   @default("todos") // quem lê a versão digital: todos | docentes
-  capa         String   @default("") // imagem pública (/uploads/…); sem ela, o portal desenha uma capa
+  id              Int       @id @default(autoincrement())
+  tipo            String // livro | tese | monografia | tfc | artigo | revista | outro
+  titulo          String
+  subtitulo       String    @default("")
+  autores         Json      @default("[]")
+  ano             Int?
+  editora         String    @default("")
+  edicao          String    @default("")
+  isbn            String?   @unique
+  cota            String    @default("") // classificação (CDU) e lugar na estante
+  assuntos        Json      @default("[]")
+  idioma          String    @default("pt")
+  resumo          String    @default("")
+  ficheiroId      String?   @map("ficheiro_id") // versão digital (PDF)
+  acesso          String    @default("todos") // quem lê a versão digital: todos | docentes
+  capa            String    @default("") // imagem pública (/uploads/…); sem ela, o portal desenha uma capa
   // no portal: local (só na biblioteca) | pedido (à espera do Comandante) | aprovado (aparece no portal)
   portal          String    @default("local")
   portalPedidoPor String    @default("") @map("portal_pedido_por")
   portalPedidoEm  DateTime? @map("portal_pedido_em") @db.Timestamptz(3)
   portalMotivo    String    @default("") @map("portal_motivo")
-  criadoEm     DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
-  atualizadoEm DateTime @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  criadoEm        DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm    DateTime  @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
   ficheiro   Ficheiro?  @relation(fields: [ficheiroId], references: [id], onDelete: SetNull)
   exemplares Exemplar[]
@@ -1528,9 +1528,9 @@ model SalaLeitura {
   ordem     Int      @default(0)
   criadaEm  DateTime @default(now()) @map("criada_em") @db.Timestamptz(3)
   // quantos estão lá agora (só o número: vai para o portal, sem nomes)
-  ocupados   Int      @default(0)
+  ocupados  Int      @default(0)
   // horário próprio da sala (o mesmo formato do da biblioteca); vazio: o da biblioteca
-  horario    Json?
+  horario   Json?
 
   visitas VisitaBiblioteca[]
 
@@ -1565,33 +1565,33 @@ model ConfiguracaoBiblioteca {
 // visitas marcadas no site (sem conta): o visitante pede o dia e a hora; a biblioteca confirma ou recusa; no dia,
 // «chegou» regista a entrada na sala. O código serve ao visitante para consultar ou cancelar.
 model AgendamentoBiblioteca {
-  id            Int       @id @default(autoincrement())
-  codigo        String    @unique
-  nome          String
-  documento     String    @default("")
-  instituicao   String    @default("")
-  email         String    @default("")
-  contacto      String    @default("")
-  data          String // AAAA-MM-DD
-  hora          String // HH:MM
-  pessoas       Int       @default(1)
-  motivo        String    @default("")
+  id                Int       @id @default(autoincrement())
+  codigo            String    @unique
+  nome              String
+  documento         String    @default("")
+  instituicao       String    @default("")
+  email             String    @default("")
+  contacto          String    @default("")
+  data              String // AAAA-MM-DD
+  hora              String // HH:MM
+  pessoas           Int       @default(1)
+  motivo            String    @default("")
   // os livros que o visitante quer consultar: [{ obraId?, titulo }]
-  livros        Json      @default("[]")
+  livros            Json      @default("[]")
   // pendente → encaminhado (o bibliotecário verificou os livros e encaminhou ao Comandante) → confirmado (deferido) |
   // recusado (indeferido); no dia: realizado | faltou
-  estado        String    @default("pendente")
+  estado            String    @default("pendente")
   // a verificação do bibliotecário: [{ titulo, temos, nota }] e o seu parecer para o Comandante
-  livrosVerificados Json   @default("[]") @map("livros_verificados")
-  parecer       String    @default("")
-  encaminhadoPor String   @default("") @map("encaminhado_por")
-  encaminhadoEm DateTime? @map("encaminhado_em") @db.Timestamptz(3)
-  resposta      String    @default("")
-  respondidoEm  DateTime? @map("respondido_em") @db.Timestamptz(3)
-  respondidoPor String    @default("") @map("respondido_por")
+  livrosVerificados Json      @default("[]") @map("livros_verificados")
+  parecer           String    @default("")
+  encaminhadoPor    String    @default("") @map("encaminhado_por")
+  encaminhadoEm     DateTime? @map("encaminhado_em") @db.Timestamptz(3)
+  resposta          String    @default("")
+  respondidoEm      DateTime? @map("respondido_em") @db.Timestamptz(3)
+  respondidoPor     String    @default("") @map("respondido_por")
   // o visitante cancelou (no site)
-  canceladoEm   DateTime? @map("cancelado_em") @db.Timestamptz(3)
-  criadoEm      DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
+  canceladoEm       DateTime? @map("cancelado_em") @db.Timestamptz(3)
+  criadoEm          DateTime  @default(now()) @map("criado_em") @db.Timestamptz(3)
 
   @@index([data])
   @@map("biblioteca_agendamentos")
@@ -2078,4 +2078,107 @@ model ReplicacaoCursor {
   atualizadoEm DateTime  @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
 
   @@map("replicacao_cursores")
+}
+
+// ======================================================================================================
+// Sistema da Revista (SISTEMA=revista, no servidor do site): só existe na base de dados da revista. Os artigos
+// das instituições militares e civis entram aqui (pelo sistema ou por e-mail), passam pela avaliação às cegas e
+// pela decisão conjunta dos directores (o Comandante da Escola e o Assessor da Cooperação Russa).
+// ======================================================================================================
+
+// as secções da revista (Dossiê, Estratégia, Entrevista, Curiosidades…): o nome em cada língua, a cor e a ordem
+model RevistaSeccao {
+  id         Int                @id @default(autoincrement())
+  nome       Json // { pt, ru, en, es, fr }
+  cor        String             @default("#a5121b")
+  ordem      Int                @default(0)
+  ativa      Boolean            @default(true)
+  // os tipos de peça que a secção aceita (artigo, entrevista, curiosidades…); vazio = todos
+  tipos      String[]           @default([])
+  criadaEm   DateTime           @default(now()) @map("criada_em") @db.Timestamptz(3)
+  submissoes RevistaSubmissao[]
+
+  @@map("revista_seccoes")
+}
+
+// um texto enviado à revista (artigo, entrevista, curiosidades…) e o seu percurso até ser aceite ou recusado
+model RevistaSubmissao {
+  id            Int                @id @default(autoincrement())
+  codigo        String             @unique // RV-2027-K7Q2MX: o autor acompanha o envio com ele
+  tipo          String             @default("artigo")
+  titulo        String
+  resumo        String             @default("")
+  palavras      String             @default("")
+  lingua        String             @default("pt")
+  seccaoId      Int?               @map("seccao_id")
+  autores       Json               @default("[]") // [{ nome, instituicao, email, orcid }]
+  instituicao   String             @default("")
+  contactoNome  String             @map("contacto_nome")
+  contactoEmail String             @map("contacto_email")
+  origem        String             @default("sistema") // sistema | email | painel
+  // recebida → em_avaliacao → em_decisao → aceite | correcoes → em_decisao… | recusada | retirada
+  estado        String             @default("recebida")
+  ronda         Int                @default(1) // sobe quando o autor envia a versão corrigida
+  notas         String             @default("") // notas internas da secretaria (o autor não as vê)
+  criadoEm      DateTime           @default(now()) @map("criado_em") @db.Timestamptz(3)
+  atualizadoEm  DateTime           @default(now()) @updatedAt @map("atualizado_em") @db.Timestamptz(3)
+  seccao        RevistaSeccao?     @relation(fields: [seccaoId], references: [id], onDelete: SetNull)
+  ficheiros     RevistaFicheiro[]
+  avaliacoes    RevistaAvaliacao[]
+  decisoes      RevistaDecisao[]
+
+  @@index([estado])
+  @@map("revista_submissoes")
+}
+
+// as versões do texto (a original, as corrigidas): na pasta privada
+model RevistaFicheiro {
+  id          Int              @id @default(autoincrement())
+  submissaoId Int              @map("submissao_id")
+  versao      Int              @default(1)
+  nome        String
+  caminho     String
+  tipo        String
+  tamanho     Int              @default(0)
+  enviadoPor  String           @default("autor") @map("enviado_por")
+  criadoEm    DateTime         @default(now()) @map("criado_em") @db.Timestamptz(3)
+  submissao   RevistaSubmissao @relation(fields: [submissaoId], references: [id], onDelete: Cascade)
+
+  @@map("revista_ficheiros")
+}
+
+// o parecer de um avaliador (às cegas: não vê os autores)
+model RevistaAvaliacao {
+  id          Int              @id @default(autoincrement())
+  submissaoId Int              @map("submissao_id")
+  avaliadorId Int              @map("avaliador_id") // a conta do avaliador neste sistema
+  avaliador   String           @default("") // o nome (para a ficha)
+  estado      String           @default("pedida") // pedida | entregue | recusou
+  parecer     String? // aceitar | correcoes | recusar
+  paraAutor   String           @default("") @map("para_autor")
+  paraEditor  String           @default("") @map("para_editor")
+  ronda       Int              @default(1)
+  prazo       DateTime?        @db.Date
+  pedidaEm    DateTime         @default(now()) @map("pedida_em") @db.Timestamptz(3)
+  entregueEm  DateTime?        @map("entregue_em") @db.Timestamptz(3)
+  submissao   RevistaSubmissao @relation(fields: [submissaoId], references: [id], onDelete: Cascade)
+
+  @@unique([submissaoId, avaliadorId, ronda])
+  @@map("revista_avaliacoes")
+}
+
+// a decisão de cada director em cada ronda (o texto só é aceite com o «sim» de todos os directores)
+model RevistaDecisao {
+  id           Int              @id @default(autoincrement())
+  submissaoId  Int              @map("submissao_id")
+  utilizadorId Int              @map("utilizador_id")
+  nome         String           @default("")
+  decisao      String // aprovar | correcoes | recusar
+  motivo       String           @default("")
+  ronda        Int              @default(1)
+  em           DateTime         @default(now()) @db.Timestamptz(3)
+  submissao    RevistaSubmissao @relation(fields: [submissaoId], references: [id], onDelete: Cascade)
+
+  @@unique([submissaoId, utilizadorId, ronda])
+  @@map("revista_decisoes")
 }

@@ -1,0 +1,18 @@
+import { t as tx } from '../../../i18n/linguas'
+
+// os estados de um texto na revista (o mesmo do servidor) e a cor de cada um
+export const ESTADOS = {
+  recebida: [tx('Recebido'), 'bg-secondary'],
+  em_avaliacao: [tx('Em avaliação'), 'bg-info text-dark'],
+  em_decisao: [tx('À espera dos directores'), 'bg-warning text-dark'],
+  correcoes: [tx('Correcções pedidas'), 'bg-orange'],
+  aceite: [tx('Aceite'), 'bg-success'],
+  recusada: [tx('Recusado'), 'bg-danger'],
+  retirada: [tx('Retirado'), 'bg-dark'],
+}
+export const LINGUAS = { pt: 'Português', ru: 'Русский', en: 'English', es: 'Español', fr: 'Français' }
+export const DECISOES = { aprovar: [tx('Aprovou'), 'text-success', 'fa-check-circle'], correcoes: [tx('Pediu correcções'), 'text-warning', 'fa-edit'], recusar: [tx('Recusou'), 'text-danger', 'fa-times-circle'] }
+export const PARECERES = { aceitar: tx('Aceitar'), correcoes: tx('Aceitar com correcções'), recusar: tx('Recusar') }
+// a equipa editorial (vê os textos com os autores); o avaliador só vê o que lhe pedem
+export const daEquipa = (pode) => ['revista.gerir', 'revista.editar', 'revista.decidir', 'revista.traduzir', 'revista.paginar'].some((p) => pode(p))
+export const nomeSeccao = (s) => s?.nome?.pt ?? ''

@@ -10,6 +10,7 @@ export const NOMES_SISTEMA = {
   site: 'Sistema de Gestão do Site',
   biblioteca: 'Sistema de Biblioteca',
   ciberseguranca: 'Sistema de Cibersegurança',
+  revista: 'Sistema da Revista',
 }
 export const nomeDoSistema = (sistema) => NOMES_SISTEMA[sistema] ?? 'Painel de gestão'
 

@@ -14,6 +14,7 @@ import AvatarConta from './componentes/AvatarConta'
 import AvisoPrivacidade from '../components/AvisoPrivacidade'
 import { useAnoTrabalho } from './anoTrabalho'
 import { nomeDoSistema, useSistema } from './sistema'
+import { daEquipa } from './paginas/revista/comum'
 import PesquisaGlobal from './componentes/PesquisaGlobal'
 
 const SITE = import.meta.env.BASE_URL
@@ -263,10 +264,13 @@ function Layout({ children }) {
               </Link>
             </div>
 
-            <div className="menu-header">{tx('Geral')}</div>
-            <ItemMenu para="/" fim icone="fa-th-large" texto={tx('Painel')} />
-            {aprova && <ItemMenu para="/publicacoes" icone="fa-stamp" texto={tx('Por aprovar')} contador={porAprovar} />}
-            {aprova && pode('atividades.ver') && <ItemMenu para="/acontecimentos" icone="fa-bell" texto={tx('Acontecimentos importantes')} />}
+            {/* no Sistema da Revista, o menu é só o da revista (a página inicial é o painel da revista) */}
+            {sistema !== 'revista' && <>
+              <div className="menu-header">{tx('Geral')}</div>
+              <ItemMenu para="/" fim icone="fa-th-large" texto={tx('Painel')} />
+              {aprova && <ItemMenu para="/publicacoes" icone="fa-stamp" texto={tx('Por aprovar')} contador={porAprovar} />}
+              {aprova && pode('atividades.ver') && <ItemMenu para="/acontecimentos" icone="fa-bell" texto={tx('Acontecimentos importantes')} />}
+            </>}
             {pode('estatisticas.ver') && <ItemMenu para="/estatisticas" icone="fa-chart-line" texto={tx('Estatísticas')} />}
 
             {/* o dia-a-dia da Administração Escolar: o ano lectivo e, em grupos, as turmas, as notas, os documentos */}
@@ -321,6 +325,13 @@ function Layout({ children }) {
               { para: '/mensagens-site', icone: 'fa-envelope-open-text', texto: tx('Mensagens do site'), ver: verContactos, contador: contactosNovos },
               { para: '/comentarios', icone: 'fa-comments', texto: tx('Comentários'), ver: pode('comentarios.ver'), contador: comentariosPorRever },
               { para: '/colecao/publicidade', icone: 'fa-bullhorn', texto: tx('Publicidade'), ver: pode('publicidade.ver') },
+            ]} />
+            <GrupoMenu icone="fa-newspaper" texto={tx('Revista')} aoAbrir={abrirMenu} itens={[
+              { para: '/revista', icone: 'fa-home', texto: tx('Painel da revista'), fim: true, ver: pode('revista.ver') || pode('revista.avaliar') },
+              { para: '/revista/textos', icone: 'fa-file-alt', texto: tx('Textos'), ver: daEquipa(pode) },
+              { para: '/revista/avaliacoes', icone: 'fa-clipboard-check', texto: tx('As minhas avaliações'), ver: pode('revista.avaliar') },
+              { para: '/revista/seccoes', icone: 'fa-layer-group', texto: tx('Secções'), ver: daEquipa(pode) },
+              { para: '/revista/configuracao', icone: 'fa-cog', texto: tx('Configuração'), ver: daEquipa(pode) },
             ]} />
             <GrupoMenu icone="fa-book" texto={tx('Biblioteca')} aoAbrir={abrirMenu} itens={[
               { para: '/biblioteca', icone: 'fa-book', texto: tx('Catálogo'), fim: true, ver: pode('biblioteca.ver') },

@@ -82,6 +82,33 @@ services:
     volumes:
       - dados:/app/api/dados
 
+  # o Sistema da Revista: base de dados própria (esgfaa_revista, no mesmo PostgreSQL do site), em
+  # https://${DOMINIO}/sistema-revista/ (as páginas e a API). Não troca dados com os outros sistemas.
+  revista:
+    build:
+      context: ..
+      dockerfile: api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      bd:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      SISTEMA: revista
+      API_PREFIXO: /sistema-revista
+      DATABASE_URL: postgresql://esgfaa:${BD_SENHA}@bd:5432/esgfaa_revista
+      PUBLIC_URL: https://${DOMINIO}/sistema-revista
+      CORS_ORIGINS: https://${DOMINIO}
+      TRUST_PROXY: "2"
+      JWT_SECRET: ${REVISTA_JWT_SECRET:?defina REVISTA_JWT_SECRET}
+      DADOS_CHAVE: ${REVISTA_DADOS_CHAVE:?defina REVISTA_DADOS_CHAVE}
+      ADMIN_NAME: Administrador da Revista
+      ADMIN_EMAIL: ${REVISTA_ADMIN_EMAIL:-admin@revista.esg.ao}
+      ADMIN_PASSWORD: ${REVISTA_ADMIN_SENHA:?defina REVISTA_ADMIN_SENHA}
+      DADOS_FORA_DE_ANGOLA: "nao"
+    volumes:
+      - dados-revista:/app/api/dados
+
   pessoal:
     build:
       context: ..
@@ -123,9 +150,11 @@ services:
         # vazio no modo online (o painel fica nos sistemas internos da Escola)
         ADMIN_PATH: ${ADMIN_PATH:-}
         VITE_AMBIENTE: teste
+        REVISTA: sim
     restart: unless-stopped
     depends_on:
       - api
+      - revista
     environment:
       ADMIN_PATH: ${ADMIN_PATH}
     volumes:
@@ -169,6 +198,7 @@ volumes:
   bd:
   bd-pessoal:
   dados:
+  dados-revista:
   dados-pessoal:
   tradutor:
   copias:

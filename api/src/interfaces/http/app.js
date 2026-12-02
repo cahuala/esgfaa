@@ -5,6 +5,7 @@ import { idPedido, registoPedidos, semCache } from './middlewares/pedido.js'
 import { naoEncontrado, tratarErros } from './middlewares/erros.js'
 import { rotasAdmin } from './rotas/admin.js'
 import { rotasPublicas } from './rotas/publico.js'
+import { rotasRevistaPublicas } from './rotas/revista.js'
 import { rotasPortal } from './rotas/portal.js'
 import { rotasPacotes } from './rotas/pacotes.js'
 import { rotasLti } from './rotas/lti.js'
@@ -117,7 +118,9 @@ export function criarApp(contentor, { registarErro } = {}) {
     next()
   }
   app.use('/api/publico', apagarSeMudou, rotasPublicas({ servicos, config, cache }))
-  if (tem('escolar', 'site', 'biblioteca', 'ciberseguranca')) app.use('/api/admin', soRedeInterna(config.painelRedes), semCache, apagarSeMudou, rotasAdmin({ servicos, config, armazenamento, privados }))
+  // o Sistema da Revista: a página pública (enviar um texto, ver o estado) e o painel da equipa (na internet)
+  if (tem('revista')) app.use('/api/revista', semCache, rotasRevistaPublicas({ servicos, config, privados }))
+  if (tem('escolar', 'site', 'biblioteca', 'ciberseguranca', 'revista')) app.use('/api/admin', soRedeInterna(config.painelRedes), semCache, apagarSeMudou, rotasAdmin({ servicos, config, armazenamento, privados }))
   if (tem('online')) {
     app.use('/api/pacotes', rotasPacotes({ servicos, config }))
     app.use('/api/lti', semCache, rotasLti({ servicos, config }))

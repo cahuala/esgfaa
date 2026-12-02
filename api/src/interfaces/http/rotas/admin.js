@@ -12,6 +12,7 @@ import { absolutizar, baseUrl } from '../apresentacao.js'
 import * as E from '../esquemas.js'
 import { rotasSecretaria } from './secretaria.js'
 import { rotasBiblioteca } from './biblioteca.js'
+import { rotasRevistaPainel } from './revista.js'
 import { rotasIntegridade } from './integridade.js'
 import { rotasTraducoes } from './traducoes.js'
 import { sessaoEmCookie } from '../middlewares/sessaoCookie.js'
@@ -32,7 +33,7 @@ const nomeOriginal = (n) => limparTexto(Buffer.from(n, 'latin1').toString('utf8'
 export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   const r = Router()
   const ctx = (req) => req.contexto
-  r.use(sessaoEmCookie({ nome: COOKIE_PAINEL, caminho: '/api/admin', caminhos: ['/entrar', '/eu/senha'], seguro: config.producao, entreSites: config.sessaoEntreSites }))
+  r.use(sessaoEmCookie({ nome: COOKIE_PAINEL, caminho: `${config.prefixo ?? ''}/api/admin`, caminhos: ['/entrar', '/eu/senha'], seguro: config.producao, entreSites: config.sessaoEntreSites }))
   const enviar = (req, res, dados, estado = 200) => res.status(estado).json(absolutizar(dados, baseUrl(req, config)))
 
   // ---------- sessão ----------
@@ -321,6 +322,7 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   // ---------- gestão académica (Secretaria) ----------
   r.use('/academico', rotasSecretaria({ servicos, config, privados }))
   r.use('/biblioteca', rotasBiblioteca({ servicos, config, privados }))
+  r.use('/revista', rotasRevistaPainel({ servicos, config, privados }))
   r.use('/integridade', rotasIntegridade({ servicos, config, privados }))
   r.use('/traducoes', rotasTraducoes({ servicos }))
 

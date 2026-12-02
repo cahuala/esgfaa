@@ -10,9 +10,12 @@ ARG DOMINIO
 ARG ADMIN_PATH
 # «teste» mostra a faixa do servidor de testes (deploy/docker-compose.teste.yml); vazio na instalação da Escola
 ARG VITE_AMBIENTE=
+# REVISTA=sim: o painel serve também o Sistema da Revista em /sistema-revista/ (a API dele em /sistema-revista/api)
+ARG REVISTA=
 RUN VITE_API_URL="https://${DOMINIO}" VITE_AMBIENTE="${VITE_AMBIENTE}" npm run build \
   # o sistema de pessoal é só da rede interna: nunca vai para o servidor público
   && rm -rf dist/pessoal \
+  && if [ "$REVISTA" = sim ]; then cp -r dist/admin dist/sistema-revista; fi \
   # o painel fica num endereço reservado (ADMIN_PATH); sem ele, não é publicado
   && if echo "$ADMIN_PATH" | grep -Eq '^[a-z0-9-]{8,64}$'; then mv dist/admin "dist/$ADMIN_PATH"; else rm -rf dist/admin; fi
 

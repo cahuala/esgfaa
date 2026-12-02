@@ -116,6 +116,7 @@ import { RepositorioBiblioteca } from './infraestrutura/repositorios/biblioteca.
 import { ServicoCatalogo } from './aplicacao/biblioteca/catalogo.js'
 import { ServicoCirculacao } from './aplicacao/biblioteca/circulacao.js'
 import { ServicoBibliotecaLeitura } from './aplicacao/biblioteca/leitura.js'
+import { ServicoRevista } from './aplicacao/revista/revista.js'
 import { ServicoAgendamentos } from './aplicacao/biblioteca/agendamentos.js'
 import { RepositorioBibliotecaLeitura } from './infraestrutura/repositorios/bibliotecaLeitura.js'
 import { ServicoProcuraGeral } from './aplicacao/procuraGeral.js'
@@ -382,6 +383,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   servicos.tempoReal = tempoReal
   // a pesquisa em todo o sistema (o campo do cabeçalho do painel), conforme as permissões de cada conta
   servicos.fichasPessoal = fichasPessoal
+  // o Sistema da Revista (as suas tabelas só existem para ele; nos outros sistemas fica sem uso)
+  servicos.revista = new ServicoRevista({ prisma, paginas: r.paginas, utilizadores: r.utilizadores, papeis: r.papeis, auditoria, relogio, privados, cifraDados, correio, registar: (x) => console.error(JSON.stringify(x)) })
   // o Director de curso escolhe-se entre todos os docentes: quem ainda não tem conta no painel recebe-a do Pessoal
   if (servicos.administracaoEscolar?.turmas) servicos.administracaoEscolar.turmas.criarContaDoPessoal = (ctx, ref, papel) => servicos.utilizadores.criarDoPessoal(ctx, { ref, papel }, { directorDeCurso: true })
   servicos.procuraGeral = new ServicoProcuraGeral({ turmas: servicos.administracaoEscolar.turmas, biblioteca: r.biblioteca, leituraBiblioteca: r.bibliotecaLeitura, conteudos: r.conteudos, utilizadores: r.utilizadores })

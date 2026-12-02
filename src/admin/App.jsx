@@ -1,8 +1,16 @@
 import { Fragment } from 'react'
-import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSessao } from './sessaoContexto'
 import Layout from './Layout'
 import Entrar from './paginas/Entrar'
+import PainelRevista from './paginas/revista/PainelRevista'
+import TextosRevista from './paginas/revista/Textos'
+import TextoRevista from './paginas/revista/Texto'
+import SeccoesRevista from './paginas/revista/Seccoes'
+import ConfiguracaoRevista from './paginas/revista/Configuracao'
+import { Avaliar as AvaliarRevista, MinhasAvaliacoes as AvaliacoesRevista } from './paginas/revista/Avaliacoes'
+import { EnviarTexto, EstadoTexto } from './paginas/revista/Publica'
+import { daEquipa } from './paginas/revista/comum'
 import Painel from './paginas/Painel'
 import ListaColecao from './paginas/ListaColecao'
 import EditarItem from './paginas/EditarItem'
@@ -81,10 +89,14 @@ function PorEndereco({ children }) {
 
 function App() {
   const { utilizador, aVerificar, pode } = useSessao()
+  const { pathname } = useLocation()
 
   if (aVerificar) {
     return <div className="app-loader"><span className="spinner" /></div>
   }
+  // a revista: as páginas públicas (enviar um texto, acompanhar o envio) abrem sem entrar
+  if (pathname === '/enviar') return <EnviarTexto />
+  if (pathname === '/estado') return <EstadoTexto />
   if (!utilizador) return <Entrar />
 
   return (
@@ -92,7 +104,14 @@ function App() {
       <JanelaDialogo />
       <Routes>
         {/* no Sistema de Cibersegurança, a página inicial é o centro de monitorização */}
-        <Route path="/" element={utilizador?.sistema === 'ciberseguranca' ? <Monitorizacao /> : <Painel />} />
+        <Route path="/" element={utilizador?.sistema === 'ciberseguranca' ? <Monitorizacao /> : utilizador?.sistema === 'revista' ? <PainelRevista /> : <Painel />} />
+        {(pode('revista.ver') || pode('revista.avaliar')) && <Route path="/revista" element={<PainelRevista />} />}
+        {daEquipa(pode) && <Route path="/revista/textos" element={<TextosRevista />} />}
+        {daEquipa(pode) && <Route path="/revista/textos/:id" element={<TextoRevista />} />}
+        {pode('revista.avaliar') && <Route path="/revista/avaliacoes" element={<AvaliacoesRevista />} />}
+        {pode('revista.avaliar') && <Route path="/revista/avaliacoes/:id" element={<AvaliarRevista />} />}
+        {daEquipa(pode) && <Route path="/revista/seccoes" element={<SeccoesRevista />} />}
+        {daEquipa(pode) && <Route path="/revista/configuracao" element={<ConfiguracaoRevista />} />}
         <Route path="/colecao/:colecao" element={<PorEndereco><ListaColecao /></PorEndereco>} />
         <Route path="/colecao/:colecao/novo" element={<PorEndereco><EditarItem /></PorEndereco>} />
         <Route path="/colecao/:colecao/:id" element={<PorEndereco><EditarItem /></PorEndereco>} />

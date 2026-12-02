@@ -9,6 +9,7 @@ import { dataHora } from '../formatar'
 import { t as tx } from '../../i18n/linguas'
 
 const VAZIO = { nome: '', email: '', papel: 'redator', senha: '' }
+const VAZIO_REVISTA = { ...VAZIO, papel: 'avaliador_revista' }
 const CORES_PAPEIS = { administrador: 'bg-danger', editor_chefe: 'bg-primary', redator: 'bg-teal', moderador: 'bg-warning text-dark', analista: 'bg-indigo' }
 
 // palavra-passe aleatória e forte para novos utilizadores
@@ -44,7 +45,10 @@ function Utilizadores() {
 
   const papel = (id) => papeis.find((p) => p.id === id)
   // só quem gere papéis pode dar o papel de Administrador
+  // no Sistema da Revista só os papéis da revista (e o Administrador); nos outros, os papéis da revista não aparecem
+  const daRevista = (p) => (p.permissoes ?? []).some((x) => x.startsWith('revista.')) && !(p.permissoes ?? []).some((x) => !x.startsWith('revista.'))
   const papeisAtribuiveis = papeis.filter((p) => p.id !== 'administrador' || pode('papeis.gerir'))
+    .filter((p) => p.id === 'administrador' || (eu?.sistema === 'revista' ? daRevista(p) : !daRevista(p) || !eu?.sistema || eu.sistema === 'completo'))
 
   async function guardar(e) {
     e.preventDefault()
@@ -112,7 +116,7 @@ function Utilizadores() {
     <>
       <CabecalhoPagina titulo={tx('Utilizadores')} subtitulo={tx('quem pode entrar no painel')} migalhas={[{ rotulo: tx('Utilizadores') }]}>
         {pode('utilizadores.criar') && (
-          <button className="btn btn-theme" onClick={() => setDoPessoal(true)}>
+          <button className="btn btn-theme" onClick={() => (eu?.sistema === 'revista' ? (setErroForm(''), setForm({ ...VAZIO_REVISTA, senha: gerarSenha() })) : setDoPessoal(true))}>
             <i className="fa fa-user-plus me-1" /> {tx('Novo utilizador')}
           </button>
         )}

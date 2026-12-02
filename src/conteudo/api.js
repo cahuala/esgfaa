@@ -2,7 +2,11 @@
 // «mesma-origem»: a API está no mesmo endereço das páginas (/api), seja qual for o domínio — é o que leva o
 // pacote de instalação da Escola, que só conhece o domínio na instalação.
 const URL_BUILD = import.meta.env.VITE_API_URL || ''
-export const API_URL = (URL_BUILD === 'mesma-origem' ? (typeof window === 'undefined' ? '' : window.location.origin) : URL_BUILD).replace(/\/$/, '')
+const BASE = (URL_BUILD === 'mesma-origem' ? (typeof window === 'undefined' ? '' : window.location.origin) : URL_BUILD).replace(/\/$/, '')
+// o Sistema da Revista no servidor do site: o painel abre em /sistema-revista/ e a API dele está em /sistema-revista/api
+// (o /Revista do site é a página de leitura das revistas)
+const NA_REVISTA = typeof window !== 'undefined' && /^\/sistema-revista(\/|$)/.test(window.location.pathname)
+export const API_URL = NA_REVISTA && BASE ? `${window.location.origin}/sistema-revista` : BASE
 
 export async function pedido(caminho, opcoes = {}) {
   if (!API_URL) throw new Error('API não configurada')

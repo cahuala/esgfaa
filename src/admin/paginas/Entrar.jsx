@@ -70,6 +70,12 @@ function Entrar() {
           </div>
 
           <div className="login-content">
+            {/* a revista: quem quer enviar um texto não precisa de conta */}
+            {sistema === 'revista' && (
+              <div className="alert alert-light border small mb-3">
+                {tx('Quer publicar na revista?')} <a href="#/enviar" className="fw-bold">{tx('Envie o seu texto')}</a> · <a href="#/estado">{tx('Acompanhe um envio')}</a>
+              </div>
+            )}
             <form onSubmit={submeter} className="fs-13px">
               {!API_URL && (
                 <div className="alert alert-warning py-2 mb-20px" role="alert">

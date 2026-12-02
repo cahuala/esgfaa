@@ -26,6 +26,10 @@ export const RECURSOS = [
   { id: 'seguranca', acoes: ['ver', 'gerir'] },
   // aprovar: só com isto um conteúdo do site (notícia, artigo, evento, página…) chega ao público — o Comandante
   { id: 'publicacoes', acoes: ['aprovar'] },
+  // a revista (Sistema da Revista): gerir = configuração, secções e equipa; editar = secretaria e edição (receber,
+  // encaminhar, montar os números); avaliar = avaliador científico (só o que lhe pedem, às cegas); decidir = director
+  // (o texto só é aceite com o «sim» de todos os directores); traduzir e paginar = a produção
+  { id: 'revista', acoes: ['ver', 'gerir', 'editar', 'avaliar', 'decidir', 'traduzir', 'paginar'] },
 ]
 
 export const TODAS = RECURSOS.flatMap((r) => r.acoes.map((a) => `${r.id}.${a}`))
@@ -142,6 +146,49 @@ export const PAPEIS_PADRAO = [
     sistema: 0,
     permissoes: ['seguranca.ver', 'seguranca.gerir', 'atividades.ver'],
   },
+  // ---- a equipa da revista (Sistema da Revista)
+  {
+    id: 'director_revista',
+    nome: 'Director da Revista',
+    descricao: 'Decide sobre cada texto (aprovar, pedir correcções ou recusar): o Comandante da Escola e o Assessor da Cooperação Russa. Um texto só é aceite com o «sim» de todos os directores.',
+    sistema: 0,
+    permissoes: ['revista.ver', 'revista.decidir'],
+  },
+  {
+    id: 'editor_revista',
+    nome: 'Editor-chefe da Revista',
+    descricao: 'Configura a revista (secções, equipa, e-mail), recebe e encaminha os textos, escolhe os avaliadores e envia à decisão dos directores.',
+    sistema: 0,
+    permissoes: ['revista.ver', 'revista.gerir', 'revista.editar'],
+  },
+  {
+    id: 'secretaria_revista',
+    nome: 'Secretaria Editorial',
+    descricao: 'Recebe os textos (pelo sistema e por e-mail), confere, encaminha para avaliação e acompanha os prazos.',
+    sistema: 0,
+    permissoes: ['revista.ver', 'revista.editar'],
+  },
+  {
+    id: 'avaliador_revista',
+    nome: 'Avaliador científico',
+    descricao: 'Avalia, às cegas, os textos que lhe pedem: dá o parecer (aceitar, correcções, recusar) e os comentários para o autor e para o editor.',
+    sistema: 0,
+    permissoes: ['revista.avaliar'],
+  },
+  {
+    id: 'tradutor_revista',
+    nome: 'Tradutor / Revisor da Revista',
+    descricao: 'Traduz e revê os textos aceites, língua a língua.',
+    sistema: 0,
+    permissoes: ['revista.ver', 'revista.traduzir'],
+  },
+  {
+    id: 'paginador_revista',
+    nome: 'Paginador da Revista',
+    descricao: 'Monta e pagina os números no formato de revista.',
+    sistema: 0,
+    permissoes: ['revista.ver', 'revista.paginar'],
+  },
   {
     id: 'analista',
     nome: 'Analista',
@@ -175,10 +222,13 @@ export function limparPermissoes(lista) {
 const DO_SITE = new Set([...CONTEUDOS, 'paginas', 'comentarios', 'contactos', 'estatisticas', 'publicacoes'])
 const DO_ESCOLAR = new Set(['academico', 'pessoal', 'integridade'])
 const DA_BIBLIOTECA = new Set(['biblioteca'])
+const DA_REVISTA = new Set(['revista'])
 export function permissoesDoSistema(permissoes, sistema = 'completo') {
+  // o Sistema da Revista: só a revista e a administração do sistema (contas, papéis, actividades, segurança)
+  if (sistema === 'revista') return [...permissoes].filter((p) => ['revista', 'utilizadores', 'papeis', 'atividades', 'seguranca'].includes(p.split('.')[0]))
   if (sistema === 'ciberseguranca') return [...permissoes].filter((p) => ['seguranca', 'utilizadores', 'papeis', 'atividades'].includes(p.split('.')[0]))
   if (!['site', 'escolar', 'biblioteca'].includes(sistema)) return [...permissoes]
-  const fora = new Set([...(sistema === 'site' ? [] : DO_SITE), ...(sistema === 'escolar' ? [] : DO_ESCOLAR), ...(sistema === 'biblioteca' ? [] : DA_BIBLIOTECA)])
+  const fora = new Set([...(sistema === 'site' ? [] : DO_SITE), ...(sistema === 'escolar' ? [] : DO_ESCOLAR), ...(sistema === 'biblioteca' ? [] : DA_BIBLIOTECA), ...DA_REVISTA])
   // na Gestão Escolar, os cursos vêm do site (só se vêem: escolher o curso de uma turma); as pessoas registam-se só
   // no Sistema de Pessoal (a Gestão Escolar consulta as fichas, não regista ninguém)
   return [...permissoes].filter((p) => (!fora.has(p.split('.')[0]) || (sistema === 'escolar' && p === 'cursos.ver')) && !(sistema === 'escolar' && p === 'pessoal.registar'))

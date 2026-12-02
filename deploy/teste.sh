@@ -22,7 +22,7 @@ rsync -az --delete -e "${SSH[*]}" \
   --exclude node_modules --exclude .git --exclude '/dist' --exclude '/dist-pessoal' --exclude coverage \
   --exclude test-results --exclude playwright-report --exclude 'api/dados' --exclude 'api-pessoal/dados' \
   --exclude '.env' --exclude '*.env' --exclude 'CONTAS-*.md' --exclude 'docs/PLANOS*' --exclude 'docs/QUADRO*' \
-  --exclude 'docs/DOCENTES*' --exclude 'docs/ARQUIVO*' --exclude 'docs/formacao' --exclude 'docs/*.docx' --exclude '~$*' \
+  --exclude 'docs/DOCENTES*' --exclude 'docs/ARQUIVO*' --exclude 'docs/formacao' --exclude 'docs/revista' --exclude 'docs/*.docx' --exclude '~$*' \
   --exclude 'instalador/pendrive' --exclude 'instalador/.cache' --exclude '__pycache__' \
   --exclude 'color_admin_v5.5.2' --exclude '/copias' --exclude '*.esgc' --exclude '*.esgc.json' --exclude '.DS_Store' \
   "$RAIZ/" "$HOST:$DIR/"
@@ -63,6 +63,16 @@ fi
 # a chave das cópias de segurança diárias (gerada uma vez, só no servidor)
 remoto "grep -q '^COPIAS_CHAVE=' deploy/teste.env || echo \"COPIAS_CHAVE=\$(openssl rand -hex 32)\" >> deploy/teste.env"
 
+# o Sistema da Revista (uma só vez): as chaves (só no servidor), a palavra-passe do administrador (também em
+# CONTAS-SERVIDOR-TESTE.md, neste computador) e a base de dados esgfaa_revista
+if ! remoto "grep -q '^REVISTA_ADMIN_SENHA=' deploy/teste.env"; then
+  echo "→ Sistema da Revista: chaves e administrador"
+  SENHA_REVISTA="Revista-$(openssl rand -hex 6)-$(date +%Y)"
+  remoto "umask 077; { echo \"REVISTA_JWT_SECRET=\$(openssl rand -hex 32)\"; echo \"REVISTA_DADOS_CHAVE=\$(openssl rand -hex 32)\"; echo REVISTA_ADMIN_EMAIL=admin@revista.esg.ao; echo REVISTA_ADMIN_SENHA=$SENHA_REVISTA; } >> deploy/teste.env"
+  printf '\n## Sistema da Revista (servidor de teste)\n\n- Endereço: https://%s/sistema-revista/\n- Administrador: admin@revista.esg.ao\n- Palavra-passe inicial: %s\n' "$DOMINIO" "$SENHA_REVISTA" >> "$RAIZ/CONTAS-SERVIDOR-TESTE.md"
+fi
+remoto "$C up -d --wait bd && ($C exec -T bd psql -U esgfaa -d esgfaa -tAc \"SELECT 1 FROM pg_database WHERE datname='esgfaa_revista'\" | grep -q 1 || $C exec -T bd psql -U esgfaa -d esgfaa -c 'CREATE DATABASE esgfaa_revista')"
+
 # o portal recebe o Pessoal da Escola (dados reais): os dados não podem ficar com a chave de desenvolvimento, que
 # está no código. Se o teste.env ainda a tiver, passa-se tudo para uma chave nova, gerada e guardada só no servidor
 # (antes: cópia da base em copias/ e do teste.env em deploy/teste-antes-da-chave.env)
@@ -88,22 +98,24 @@ fi
 # 3) troca-se (só os segundos de arrancar) e confirma-se que responde pela internet;
 # 4) se não responder em 3 minutos, volta sozinho às imagens anteriores (as bases ficam; a cópia está em copias/).
 echo "→ construir as imagens novas (o sistema continua a funcionar)"
-remoto "$C build api pessoal web"
+remoto "$C build api revista pessoal web"
 echo "→ cópia de segurança das bases de dados"
 CARIMBO=$(date +%Y%m%d-%H%M%S)
 remoto "set -e; mkdir -p copias; umask 077; BD=\$(grep '^BD_NOME=' deploy/teste.env | cut -d= -f2); BD=\${BD:-esgfaa}; \
   $C exec -T bd pg_dump -U esgfaa -d \$BD -Fc > copias/antes-da-actualizacao-$CARIMBO-portal.dump; \
   $C exec -T bd-pessoal pg_dump -U pessoal -d esgfaa_pessoal -Fc > copias/antes-da-actualizacao-$CARIMBO-pessoal.dump; \
+  $C exec -T bd pg_dump -U esgfaa -d esgfaa_revista -Fc > copias/antes-da-actualizacao-$CARIMBO-revista.dump; \
   test -s copias/antes-da-actualizacao-$CARIMBO-portal.dump && test -s copias/antes-da-actualizacao-$CARIMBO-pessoal.dump; \
+  ls -t copias/antes-da-actualizacao-*-revista.dump | tail -n +6 | xargs -r rm --; \
   ls -t copias/antes-da-actualizacao-*-portal.dump | tail -n +6 | xargs -r rm --; ls -t copias/antes-da-actualizacao-*-pessoal.dump | tail -n +6 | xargs -r rm --"
 echo "→ trocar"
 # as imagens que estão a correr (para voltar atrás, se for preciso)
-ANTES=$(remoto "for s in api pessoal web; do id=\$($C ps -q \$s); [ -n \"\$id\" ] && echo \"\$s=\$(docker inspect --format '{{.Image}}' \$id)\"; done" || true)
+ANTES=$(remoto "for s in api revista pessoal web; do id=\$($C ps -q \$s); [ -n \"\$id\" ] && echo \"\$s=\$(docker inspect --format '{{.Image}}' \$id)\"; done" || true)
 remoto "$C up -d --no-build && $C ps"
 echo "→ confirmar que responde (https://$DOMINIO e https://$DOMINIO_PESSOAL)"
 ok=0
 for i in $(seq 1 36); do
-  if remoto "curl -fsS -m 5 https://$DOMINIO/api/saude >/dev/null && curl -fsS -m 5 https://$DOMINIO_PESSOAL/api/saude >/dev/null"; then ok=1; break; fi
+  if remoto "curl -fsS -m 5 https://$DOMINIO/api/saude >/dev/null && curl -fsS -m 5 https://$DOMINIO_PESSOAL/api/saude >/dev/null && curl -fsS -m 5 https://$DOMINIO/sistema-revista/api/saude >/dev/null"; then ok=1; break; fi
   sleep 5
 done
 if [ "$ok" = 1 ]; then

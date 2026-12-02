@@ -32,6 +32,17 @@ Disallow: /
 	@paginas path / /index.html /portal/ /portal/index.html
 	header @paginas Cache-Control "no-cache"
 
+	# o Sistema da Revista (contentor «revista»): a API em /sistema-revista/api, as páginas em /sistema-revista/
+	handle /sistema-revista/api/* {
+		uri strip_prefix /sistema-revista
+		reverse_proxy revista:3001
+	}
+	redir /sistema-revista /sistema-revista/ 308
+	handle /sistema-revista/* {
+		root * /srv
+		try_files {path} /sistema-revista/index.html
+		file_server
+	}
 	handle /api/* {
 		reverse_proxy api:3001
 	}
