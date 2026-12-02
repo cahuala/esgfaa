@@ -18,6 +18,7 @@ import { ServicoPainel } from './aplicacao/painel.js'
 import { TempoReal } from './aplicacao/tempoReal.js'
 import { ServicoSincronizacao } from './aplicacao/sincronizacao.js'
 import { ServicoConsultaFichas } from './aplicacao/consultaFichas.js'
+import { ServicoCursosMatricula } from './aplicacao/cursosMatricula.js'
 import { ServicoReunioes } from './aplicacao/reunioes.js'
 import { ServicoDivisao } from './aplicacao/divisao.js'
 import { viaCiberseguranca } from './http/ciberseguranca.js'
@@ -89,6 +90,7 @@ export function criarContentor(config, { esquema = null, agora, enviar, enviarBi
     divisao: new ServicoDivisao({ bd, auditoria, ...relogio }),
     reunioes: new ServicoReunioes({ bd, auditoria, ficheiros, tempoReal, ...relogio }),
     consultaFichas: new ServicoConsultaFichas({ bd, auditoria, config, pessoas, enviar: rede, ...relogio }),
+    cursosMatricula: new ServicoCursosMatricula({ bd, auditoria, pessoas }),
   }
   despachos.pessoas = pessoas
   despachos.sessao = servicos.sessao

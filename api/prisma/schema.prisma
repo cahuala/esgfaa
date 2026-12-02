@@ -371,6 +371,8 @@ model Matricula {
   estudanteId Int      @map("estudante_id")
   turmaId     Int      @map("turma_id")
   estado      String   @default("ativa") // ativa | suspensa | concluida | anulada
+  // o número de matrícula (dado pela Administração Escolar ao matricular, pelo formato da Escola)
+  numero      String   @default("")
   criadaEm    DateTime @default(now()) @map("criada_em") @db.Timestamptz(3)
 
   estudante ContaPortal @relation(fields: [estudanteId], references: [id], onDelete: Cascade)

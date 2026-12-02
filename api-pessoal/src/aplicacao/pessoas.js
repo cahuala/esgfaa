@@ -543,6 +543,12 @@ export class ServicoPessoas {
     await this.#existe(pessoaId)
     if (!/^\d{4}\/\d{4}$/.test(anoLetivo) || Number(anoLetivo.slice(5)) !== Number(anoLetivo.slice(0, 4)) + 1) throw invalido('Ano lectivo inválido (ex.: 2026/2027).', 'anoLetivo')
     const chave = { pessoaId, anoLetivo, papel, curso: String(curso ?? '').trim() }
+    // o curso com vagas (Cursos e matrículas): cheio, não entra mais ninguém
+    if (papel === 'estudante' && chave.curso && !(await this.bd.anoAcademico.findUnique({ where: { pessoaId_anoLetivo_papel_curso: chave } }))) {
+      const c = await this.bd.cursoMatricula?.findUnique({ where: { anoLetivo_nome: { anoLetivo, nome: chave.curso } } }).catch(() => null)
+      const inscritos = c?.vagas ? await this.bd.anoAcademico.count({ where: { anoLetivo, papel: 'estudante', curso: chave.curso } }) : 0
+      if (c?.vagas && inscritos >= c.vagas) throw conflito(`A turma do curso «${chave.curso}» está cheia (${inscritos} de ${c.vagas} vagas). Aumente as vagas em Cursos e matrículas.`)
+    }
     const x = await this.bd.anoAcademico.upsert({ where: { pessoaId_anoLetivo_papel_curso: chave }, create: { ...chave, tipoDocente, concluido }, update: { tipoDocente, concluido } })
     // o curso do ano vai para a Gestão Escolar (que matricula o estudante na turma desse curso)
     const p = await this.bd.pessoa.findUnique({ where: { id: pessoaId } })

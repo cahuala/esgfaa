@@ -388,6 +388,15 @@ export function rotas({ servicos: s, config }) {
   // cada ano lectivo em separado: quantos estudantes e docentes, e de onde vieram
   r.get('/academicos/resumo', async (req, res) => res.json(await s.pessoas.resumoAcademico(u(req))))
   const ANO_LETIVO = z.string().regex(/^\d{4}\/\d{4}$/)
+  // os cursos em que o Pessoal matricula os estudantes (com as vagas: chegando a elas, a turma está cheia)
+  r.get('/cursos-matricula', validar({ query: z.object({ anoLetivo: ANO_LETIVO }) }), async (req, res) => res.json(await s.cursosMatricula.listar(u(req), req.dados.query.anoLetivo)))
+  r.get('/cursos-matricula/:id', validar({ params: E.pId }), async (req, res) => res.json(await s.cursosMatricula.curso(u(req), req.dados.params.id)))
+  const cursoM = z.object({ anoLetivo: ANO_LETIVO.optional(), nome: z.string().max(200).optional(), sigla: z.string().max(20).optional(), edicao: z.string().max(10).optional(), vagas: z.coerce.number().int().min(0).max(500).optional() })
+  r.post('/cursos-matricula', validar({ body: cursoM }), async (req, res) => res.status(201).json(await s.cursosMatricula.guardar(u(req), null, req.dados.body)))
+  r.put('/cursos-matricula/:id', validar({ params: E.pId, body: cursoM }), async (req, res) => res.json(await s.cursosMatricula.guardar(u(req), req.dados.params.id, req.dados.body)))
+  r.delete('/cursos-matricula/:id', validar({ params: E.pId }), async (req, res) => { await s.cursosMatricula.apagar(u(req), req.dados.params.id); res.status(204).end() })
+  r.post('/cursos-matricula/:id/estudantes', validar({ params: E.pId, body: z.object({ pessoaId: z.number().int().positive() }) }), async (req, res) => res.json(await s.cursosMatricula.inscrever(u(req), req.dados.params.id, req.dados.body.pessoaId)))
+  r.delete('/cursos-matricula/:id/estudantes/:sub', validar({ params: E.pIdSub }), async (req, res) => res.json(await s.cursosMatricula.retirar(u(req), req.dados.params.id, req.dados.params.sub)))
   r.post('/pessoas/:id/anos-academicos', validar({ params: E.pId, body: z.object({ anoLetivo: ANO_LETIVO, papel: z.enum(['docente', 'estudante']), curso: z.string().max(200).optional(), tipoDocente: z.enum(['efectivo', 'colaborador']).nullable().optional(), concluido: z.boolean().nullable().optional() }) }), async (req, res) => res.status(201).json(await s.pessoas.marcarAnoAcademico(u(req), req.dados.params.id, req.dados.body)))
   r.delete('/pessoas/:id/anos-academicos/:sub', validar({ params: E.pIdSub }), async (req, res) => { await s.pessoas.tirarAnoAcademico(u(req), req.dados.params.id, req.dados.params.sub); res.status(204).end() })
   // quem já tem ficha (BI, NIP ou n.º de agente) e o estudante que já fez um curso e entra noutro

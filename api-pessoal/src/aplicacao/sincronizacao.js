@@ -82,7 +82,7 @@ export class ServicoSincronizacao {
   }
 
   // posicoes: a posição de cada unidade na orgânica (a Gestão Escolar ordena as listas pelo posto e por ela)
-  #conteudo(p, contaId, fotoEnviada = '', posicoes = null) {
+  #conteudo(p, contaId, fotoEnviada = '', posicoes = null, cursos = null) {
     // o militar que é funcionário e também docente ou aluno tem conta no portal (aluno, se estiver num curso)
     // o docente novo à espera do despacho do Comandante ainda não conta
     // o docente à espera do despacho do Comandante também vai (assinalado em dados.docentePendente)
@@ -108,7 +108,7 @@ export class ServicoSincronizacao {
       },
       ...(foto !== undefined ? { foto } : {}),
       // os cursos de cada ano lectivo do estudante (as listas de cada ano): a Gestão Escolar matricula-o logo na turma
-      ...(vs.includes('estudante') && p.anosAcademicos?.some((a) => a.papel === 'estudante') ? { anos: p.anosAcademicos.filter((a) => a.papel === 'estudante' && a.curso).slice(0, 30).map((a) => ({ anoLetivo: a.anoLetivo, curso: a.curso.slice(0, 250), concluido: a.concluido ?? null })) } : {}),
+      ...(vs.includes('estudante') && p.anosAcademicos?.some((a) => a.papel === 'estudante') ? { anos: p.anosAcademicos.filter((a) => a.papel === 'estudante' && a.curso).slice(0, 30).map((a) => { const c = cursos?.get(`${a.anoLetivo}|${a.curso}`); return { anoLetivo: a.anoLetivo, curso: a.curso.slice(0, 250), concluido: a.concluido ?? null, ...(c ? { sigla: c.sigla, edicao: c.edicao } : {}) } }) } : {}),
       // os anos lectivos em que foi docente (as listas do corpo docente): a Gestão Escolar mostra-o em cada um desses anos
       ...(vs.includes('docente') && p.anosAcademicos?.some((a) => a.papel === 'docente') ? { anosDocente: [...new Set(p.anosAcademicos.filter((a) => a.papel === 'docente').map((a) => a.anoLetivo))].slice(0, 40) } : {}),
     }
@@ -387,7 +387,10 @@ export class ServicoSincronizacao {
     const fila = await this.bd.sincronizacao.findMany({ where: { OR: [{ estado: 'pendente' }, { estado: 'erro', tentativas: { lt: MAX_TENTATIVAS } }, { estado: 'erro', erro: { startsWith: SEM_LIGACAO } }] }, include: { pessoa: { include: { unidade: { select: { nome: true } }, cargo: { select: { nome: true } }, anosAcademicos: { select: { anoLetivo: true, papel: true, curso: true, concluido: true }, orderBy: { anoLetivo: 'desc' }, take: 60 } } } }, take: LOTE, orderBy: { pessoaId: 'asc' } })
     if (!fila.length) return { enviados: 0, erros: 0 }
     const posicoes = await posicoesUnidades(this.bd).catch(() => null)
-    const corpo = JSON.stringify({ pessoas: fila.map((s) => this.#conteudo(s.pessoa, s.contaPortalId, s.fotoEnviada, posicoes)) })
+    // a sigla e a edição dos cursos (Cursos e matrículas): a Gestão Escolar usa-as no número de matrícula
+    const anosF = [...new Set(fila.flatMap((x) => (x.pessoa.anosAcademicos ?? []).map((a) => a.anoLetivo)))]
+    const cursos = new Map((anosF.length ? await this.bd.cursoMatricula.findMany({ where: { anoLetivo: { in: anosF } } }).catch(() => []) : []).map((c) => [`${c.anoLetivo}|${c.nome}`, c]))
+    const corpo = JSON.stringify({ pessoas: fila.map((s) => this.#conteudo(s.pessoa, s.contaPortalId, s.fotoEnviada, posicoes, cursos)) })
     const data = String(Math.floor(this.agora().getTime() / 1000))
     let resultados
     try {

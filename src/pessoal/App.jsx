@@ -9,6 +9,7 @@ import DoisFatores from './componentes/DoisFatores'
 import MudarSenha from './paginas/MudarSenha'
 import PainelInicial from './paginas/PainelInicial'
 import Pessoas from './paginas/Pessoas'
+import CursosMatricula from './paginas/CursosMatricula'
 import Academicos from './paginas/Academicos'
 import Perfil from './paginas/Perfil'
 import FormularioFicha from './paginas/FormularioFicha'
@@ -138,6 +139,7 @@ export default function App() {
           <Route path="/" element={utilizador.permissoes.includes('ver') ? <PainelInicial /> : <Navigate to="/expediente" replace />} />
           <Route path="/pessoas" element={<Area id="fichas"><Pessoas /></Area>} />
           <Route path="/estudantes" element={<Area id="academicos"><Academicos key="estudante" tipo="estudante" /></Area>} />
+          <Route path="/cursos-matricula" element={<Area id="academicos"><CursosMatricula /></Area>} />
           <Route path="/docentes" element={<Area id="academicos"><Academicos key="docente" tipo="docente" /></Area>} />
           <Route path="/pessoas/nova" element={<Area id="fichas"><FormularioFicha /></Area>} />
           <Route path="/pessoas/:id" element={<Area id="fichas"><Perfil /></Area>} />

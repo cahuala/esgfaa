@@ -77,7 +77,7 @@ export class RepositorioAcademico {
   async matriculasDaTurma(turmaId) {
     // com o posto, o ramo e o NIP (para procurar na turma)
     const linhas = await this.prisma.matricula.findMany({ where: { turmaId }, include: { estudante: { select: { ...contaResumo.select, dados: true, fotoCaminho: true } } }, orderBy: { estudante: { nome: 'asc' } } })
-    return ordenarPorHierarquia(linhas, (m) => m.estudante).map((m) => ({ id: m.id, estado: m.estado, criadaEm: iso(m.criadaEm), estudante: { id: m.estudante.id, nome: m.estudante.nome, numero: m.estudante.numero, email: m.estudante.email, dados: m.estudante.dados ?? {}, temFoto: Boolean(m.estudante.fotoCaminho) } }))
+    return ordenarPorHierarquia(linhas, (m) => m.estudante).map((m) => ({ id: m.id, estado: m.estado, numero: m.numero ?? '', criadaEm: iso(m.criadaEm), estudante: { id: m.estudante.id, nome: m.estudante.nome, numero: m.estudante.numero, email: m.estudante.email, dados: m.estudante.dados ?? {}, temFoto: Boolean(m.estudante.fotoCaminho) } }))
   }
 
   async matriculasDoEstudante(estudanteId) {
@@ -85,8 +85,17 @@ export class RepositorioAcademico {
     return linhas.map((m) => ({ id: m.id, estado: m.estado, criadaEm: iso(m.criadaEm), turma: { id: m.turma.id, nome: m.turma.nome, curso: m.turma.curso, anoLetivo: m.turma.anoLetivo } }))
   }
 
-  matricular(estudanteId, turmaId) {
-    return this.prisma.matricula.create({ data: { estudanteId, turmaId } }).catch(duplicado('O estudante já está matriculado nesta turma.'))
+  matricular(estudanteId, turmaId, numero = '') {
+    return this.prisma.matricula.create({ data: { estudanteId, turmaId, numero } }).catch(duplicado('O estudante já está matriculado nesta turma.'))
+  }
+
+  // os números de matrícula já dados numa turma (para o seguinte não repetir)
+  async numerosDaTurma(turmaId) {
+    return (await this.prisma.matricula.findMany({ where: { turmaId, numero: { not: '' } }, select: { numero: true } })).map((x) => x.numero)
+  }
+
+  definirNumero(matriculaId, numero) {
+    return this.prisma.matricula.update({ where: { id: matriculaId }, data: { numero } })
   }
 
   matricula(id) {

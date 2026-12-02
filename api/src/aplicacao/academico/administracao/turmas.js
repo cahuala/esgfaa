@@ -15,6 +15,7 @@ import { ordenarPorHierarquia } from '../../../dominio/academico/pessoas/hierarq
 import { senhaInicial } from '../../../dominio/academico/pessoas/contas.js'
 import { ESTADOS_MATRICULA } from '../../../dominio/academico/matriculas/estados.js'
 import { DEPARTAMENTOS_ENSINO, mesmoDepartamento } from '../../../dominio/academico/departamentos.js'
+import { FORMATO_PADRAO, PECAS, edicaoDoNome, gerarNumero, siglaDoNome, validarFormato } from '../../../dominio/academico/matriculas/numero.js'
 
 const ANO_LETIVO = /^\d{4}\/\d{4}$/
 
@@ -25,6 +26,8 @@ const ANO_LETIVO = /^\d{4}\/\d{4}$/
   Comandante aprova (em «Por aprovar»); se recusar, fica a recusa com o motivo.
 */
 export const CHAVE_DIRECTORES = 'directores-de-curso'
+
+const CHAVE_FORMATO_MATRICULA = 'formato-matricula'
 
 export class ServicoTurmas {
   constructor(dependencias) {
@@ -316,13 +319,77 @@ export class ServicoTurmas {
     return ficha
   }
 
+  /*
+    O número de matrícula: o formato da Escola (configuração) com a sigla e a edição do curso (do site; das listas do
+    Pessoal; ou tiradas do nome da turma) e o número de ordem seguinte nessa turma.
+  */
+  async formatoMatricula(ctx) {
+    ctx.actor.exigir('academico.ver')
+    const g = (await this.paginas.ler(CHAVE_FORMATO_MATRICULA)) ?? {}
+    return { formato: g.formato || FORMATO_PADRAO, padrao: FORMATO_PADRAO, pecas: PECAS }
+  }
+
+  async guardarFormatoMatricula(ctx, formato) {
+    ctx.actor.exigir('academico.gerir')
+    const motivo = validarFormato(formato)
+    if (motivo) throw new ErroValidacao(motivo, { campo: 'formato' })
+    await this.paginas.guardar(CHAVE_FORMATO_MATRICULA, { formato: String(formato).trim() }, ctx.actor.id)
+    await this.auditoria.registar(ctx, { acao: 'formato_matricula', colecao: 'matriculas', alvoTitulo: String(formato).trim() })
+    return this.formatoMatricula(ctx)
+  }
+
+  async #pecasDaTurma(t) {
+    const curso = (await this.conteudos?.listar('cursos').catch(() => []) ?? []).find((c) => c.id === t.curso)
+    const dados = curso?.dados ?? curso ?? {}
+    const docs = (await this.paginas.ler('documentos-academicos').catch(() => null)) ?? {}
+    // a sigla e a edição que o Pessoal deu ao curso (Cursos e matrículas), vindas com os estudantes
+    const doPessoal = (await this.academico.matriculasDaTurma(t.id).catch(() => [])).flatMap((m) => m.estudante?.dados?.anosPessoal ?? []).find((a) => a.anoLetivo === t.anoLetivo && (a.sigla || a.edicao))
+    const sigla = dados.sigla || doPessoal?.sigla || siglaDoNome(t.nome)
+    const edicao = String(docs.turmas?.[t.id]?.edicao ?? '').replace(/[^\d]/g, '') || doPessoal?.edicao || edicaoDoNome(t.nome)
+    return { anoLetivo: t.anoLetivo, sigla, edicao }
+  }
+
+  async #proximoNumero(t, formato = null) {
+    const f = formato ?? (await this.paginas.ler(CHAVE_FORMATO_MATRICULA))?.formato ?? FORMATO_PADRAO
+    const pecas = await this.#pecasDaTurma(t)
+    const usados = new Set(await this.academico.numerosDaTurma(t.id))
+    let seq = usados.size + 1
+    while (usados.has(gerarNumero(f, { ...pecas, seq }))) seq += 1
+    return gerarNumero(f, { ...pecas, seq })
+  }
+
+  // dá (de novo) os números de toda a turma pela ordem hierárquica (posto e nome): 001 ao mais antigo
+  async numerarTurma(ctx, turmaId) {
+    ctx.actor.exigir('academico.gerir')
+    const t = await this.academico.turma(turmaId)
+    if (!t) throw new NaoEncontrado('Turma não encontrada.')
+    const f = (await this.paginas.ler(CHAVE_FORMATO_MATRICULA))?.formato ?? FORMATO_PADRAO
+    const pecas = await this.#pecasDaTurma(t)
+    const ms = (await this.academico.matriculasDaTurma(t.id)).filter((m) => m.estado !== 'anulada')
+    for (const [i, m] of ms.entries()) await this.academico.definirNumero(m.id, gerarNumero(f, { ...pecas, seq: i + 1 }))
+    await this.auditoria.registar(ctx, { acao: 'numerar_matriculas', colecao: 'matriculas', alvoId: t.id, alvoTitulo: `${t.nome}: ${ms.length} número(s)` })
+    return { numerados: ms.length, exemplo: ms.length ? gerarNumero(f, { ...pecas, seq: 1 }) : gerarNumero(f, { ...pecas, seq: 1 }) }
+  }
+
+  // corrigir à mão o número de uma matrícula
+  async mudarNumero(ctx, matriculaId, numero) {
+    ctx.actor.exigir('academico.gerir')
+    const m = await this.academico.matricula(matriculaId)
+    if (!m) throw new NaoEncontrado('Matrícula não encontrada.')
+    const n = String(numero ?? '').trim().slice(0, 40)
+    if (n && (await this.academico.numerosDaTurma(m.turmaId)).includes(n) && n !== m.numero) throw new Conflito(`O número ${n} já está dado nesta turma.`)
+    await this.academico.definirNumero(m.id, n)
+    await this.auditoria.registar(ctx, { acao: 'numero_matricula', colecao: 'matriculas', alvoId: m.id, alvoTitulo: n || '(sem número)' })
+    return { id: m.id, numero: n }
+  }
+
   async matricular(ctx, turmaId, { estudanteId }) {
     ctx.actor.exigir('academico.gerir')
     const t = await this.academico.turma(turmaId)
     if (!t) throw new NaoEncontrado('Turma não encontrada.')
     const e = await this.contas.porId(estudanteId)
     if (!e || e.tipo !== 'estudante') throw new ErroValidacao('Escolha um estudante.', { campo: 'estudanteId' })
-    const m = await this.academico.matricular(e.id, t.id)
+    const m = await this.academico.matricular(e.id, t.id, await this.#proximoNumero(t))
     await this.auditoria.registar(ctx, { acao: 'matricular', colecao: 'matriculas', alvoId: m.id, alvoTitulo: `${e.nome} → ${t.nome}` })
     const ficha = await this.#acesso(ctx, e)
     return { ...m, fichas: ficha ? [ficha] : [] }
@@ -341,7 +408,7 @@ export class ServicoTurmas {
       const e = await this.contas.porId(id)
       if (!e || e.tipo !== 'estudante') throw new ErroValidacao('A lista tem quem não é estudante registado.', { campo: 'estudanteIds' })
       try {
-        await this.academico.matricular(e.id, t.id)
+        await this.academico.matricular(e.id, t.id, await this.#proximoNumero(t))
         matriculados += 1
         const ficha = await this.#acesso(ctx, e)
         if (ficha) fichas.push(ficha)

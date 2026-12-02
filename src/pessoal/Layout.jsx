@@ -140,6 +140,7 @@ export default function Layout({ children }) {
               <Item para="/dados-por-completar" area="fichas" icone="fa-clipboard-list" texto="Dados por completar" />
               <Item para="/pessoas?vinculo=agregado" area="fichas" icone="fa-user-clock" texto="Agregados" />
               <Item para="/estudantes" area="academicos" icone="fa-user-graduate" texto="Estudantes" />
+              <Item para="/cursos-matricula" area="academicos" icone="fa-layer-group" texto="Cursos e matrículas" />
               <Item para="/docentes" area="academicos" icone="fa-chalkboard-teacher" texto="Docentes" />
               {alteraEm('fichas') && <Item para="/pessoas/nova" area="fichas" icone="fa-user-plus" texto="Nova ficha" />}
               {<Item para="/importar" area="importar" icone="fa-file-import" texto="Importar Excel e fotos" />}

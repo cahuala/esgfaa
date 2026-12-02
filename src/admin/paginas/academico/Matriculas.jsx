@@ -28,6 +28,7 @@ function turmaDoCurso(turmas, curso) {
 }
 
 function Matriculas() {
+  const [formato, setFormato] = useState(false)
   const { pode } = useSessao()
   const gerir = pode('academico.gerir')
   const { ano } = useAnoTrabalho()
@@ -98,14 +99,16 @@ function Matriculas() {
     if (fichas.length) await imprimirFichas(fichas)
     carregar()
   }
-  const exportar = () => descarregarCsv(`matriculas-${ano}`, [[tx('Matrículas do ano lectivo {0}', { 0: ano })], [], ['N.º', 'NIP', 'Posto', 'Nome', 'Turma', 'Estado'], ...vistas.map((m, i) => [i + 1, m.estudante.dados?.nip ?? '', m.estudante.dados?.posto ?? '', m.estudante.nome, m.turma.nome, ESTADOS[m.estado] ?? m.estado])], { assinaturas: ['O Chefe da Repartição de Administração Escolar'] })
+  const exportar = () => descarregarCsv(`matriculas-${ano}`, [[tx('Matrículas do ano lectivo {0}', { 0: ano })], [], ['N.º', 'N.º de matrícula', 'NIP', 'Posto', 'Nome', 'Turma', 'Estado'], ...vistas.map((m, i) => [i + 1, m.numero ?? '', m.estudante.dados?.nip ?? '', m.estudante.dados?.posto ?? '', m.estudante.nome, m.turma.nome, ESTADOS[m.estado] ?? m.estado])], { assinaturas: ['O Chefe da Repartição de Administração Escolar'] })
   const contar = (estado) => linhas.filter((m) => m.estado === estado).length
 
   return (
     <>
       <CabecalhoPagina titulo={tx('Matrículas')} subtitulo={tx('ano lectivo {0} — {1} activa(s), {2} concluída(s) (o ano muda-se no menu)', { 0: ano, 1: contar('ativa'), 2: contar('concluida') })} migalhas={[{ rotulo: tx('Administração Escolar') }, { rotulo: tx('Matrículas') }]}>
+        {gerir && <button type="button" className="btn btn-white" onClick={() => setFormato(true)}><i className="fa fa-hashtag me-1" />{tx('Formato do n.º de matrícula')}</button>}
         <button type="button" className="btn btn-white" onClick={exportar}><i className="fa fa-file-excel me-1 text-success" />{tx('Exportar Excel')}</button>
       </CabecalhoPagina>
+      {formato && <FormatoMatricula fechar={() => setFormato(false)} feito={(f) => { setFormato(false); setAviso({ texto: tx('Formato guardado: {0}. Os novos números seguem-no; para renumerar uma turma, use «Numerar pela ordem hierárquica» na turma.', { 0: f }) }) }} />}
       {gerir && sugeridos.length > 0 && (
         <Painel titulo={tx('Por matricular: vieram do Sistema de Pessoal com um curso de {0} ({1})', { 0: ano, 1: sugeridos.length })} corpo={false} acoes={<>
           <button type="button" className="btn btn-xs btn-white me-1" onClick={() => setMarcados(Object.fromEntries(sugeridos.filter((x) => x.turma).map((x) => [x.e.id, x.turma.id])))}>{tx('Marcar todos')}</button>
@@ -146,12 +149,13 @@ function Matriculas() {
             </div>
             <div className="table-responsive">
               <table className="table table-sm table-striped align-middle mb-0">
-                <thead><tr><th>{tx('Estudante')}</th><th>{tx('Turma')}</th><th>{tx('Estado')}</th><th /></tr></thead>
+                <thead><tr><th>{tx('Estudante')}</th><th>{tx('N.º de matrícula')}</th><th>{tx('Turma')}</th><th>{tx('Estado')}</th><th /></tr></thead>
                 <tbody>
-                  {vistas.length === 0 && <tr><td colSpan={4} className="text-center text-muted py-4">{linhas.length ? tx('Ninguém com estes filtros.') : tx('Ainda não há matrículas neste ano lectivo.')}</td></tr>}
+                  {vistas.length === 0 && <tr><td colSpan={5} className="text-center text-muted py-4">{linhas.length ? tx('Ninguém com estes filtros.') : tx('Ainda não há matrículas neste ano lectivo.')}</td></tr>}
                   {vistas.map((m) => (
                     <tr key={m.id}>
                       <td><div className="d-flex align-items-center gap-2"><FotoConta id={m.estudante.id} nome={m.estudante.nome} temFoto={m.estudante.temFoto} tamanho={30} /><div><b>{[m.estudante.dados?.posto, m.estudante.nome].filter(Boolean).join(' ')}</b><div className="small text-muted">{[m.estudante.dados?.nip && `NIP ${m.estudante.dados.nip}`, m.estudante.numero].filter(Boolean).join(' · ')}</div></div></div></td>
+                      <td className="font-monospace small">{m.numero || <span className="text-muted">—</span>}</td>
                       <td>{m.turma.nome}</td>
                       <td>{gerir
                         ? <select className="form-select form-select-sm w-auto" value={m.estado} onChange={(e) => mudarEstado(m, e.target.value)} aria-label={tx('Estado da matrícula de {0}', { 0: m.estudante.nome })}>{Object.entries(ESTADOS).map(([k, v]) => <option key={k} value={k}>{tx(v)}</option>)}</select>
@@ -197,3 +201,31 @@ function Matriculas() {
 }
 
 export default Matriculas
+
+// o formato do número de matrícula da Escola (com a pré-visualização)
+function FormatoMatricula({ fechar, feito }) {
+  const [f, setF] = useState(null)
+  const [erro, setErro] = useState('')
+  useEffect(() => { api('/academico/formato-matricula').then(setF).catch((e) => setErro(e.message)) }, [])
+  const exemplo = (v) => String(v ?? '').replaceAll('{ANOS}', '2026-2027').replaceAll('{ANO}', '2026').replaceAll('{SIGLA}', 'CSCD').replaceAll('{EDICAO}', '32').replaceAll('{SEQ4}', '0007').replaceAll('{SEQ}', '007')
+  const guardar = () => api('/academico/formato-matricula', { metodo: 'PUT', corpo: { formato: f.formato } }).then((r) => feito(r.formato)).catch((e) => setErro(e.message))
+  return (
+    <Janela titulo={tx('Formato do número de matrícula')} onFechar={fechar} rodape={<><button type="button" className="btn btn-white" onClick={fechar}>{tx('Cancelar')}</button><button type="button" className="btn btn-theme" onClick={guardar} disabled={!f}>{tx('Guardar')}</button></>}>
+      {erro && <div className="alert alert-danger py-2">{erro}</div>}
+      {!f ? <Carregando compacta /> : <>
+        <label className="form-label fw-bold" htmlFor="fm-f">{tx('Formato')}</label>
+        <input id="fm-f" className="form-control font-monospace mb-2" value={f.formato} onChange={(e) => setF({ ...f, formato: e.target.value })} />
+        <div className="mb-3">{tx('Exemplo')}: <b className="font-monospace">{exemplo(f.formato)}</b> <button type="button" className="btn btn-link btn-sm" onClick={() => setF({ ...f, formato: f.padrao })}>{tx('Repor o padrão')}</button></div>
+        <table className="table table-sm small mb-0">
+          <tbody>
+            <tr><td className="font-monospace">{'{ANO}'}</td><td>{tx('o 1.º ano do ano lectivo (2026)')}</td></tr>
+            <tr><td className="font-monospace">{'{ANOS}'}</td><td>{tx('o ano lectivo (2026-2027)')}</td></tr>
+            <tr><td className="font-monospace">{'{SIGLA}'}</td><td>{tx('a sigla do curso (CSCD)')}</td></tr>
+            <tr><td className="font-monospace">{'{EDICAO}'}</td><td>{tx('a edição do curso (32)')}</td></tr>
+            <tr><td className="font-monospace">{'{SEQ}'} / {'{SEQ4}'}</td><td>{tx('o número de ordem na turma (007 / 0007) — obrigatório')}</td></tr>
+          </tbody>
+        </table>
+      </>}
+    </Janela>
+  )
+}

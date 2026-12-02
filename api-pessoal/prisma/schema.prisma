@@ -860,3 +860,19 @@ model ReuniaoDocumento {
 
   @@map("reunioes_documentos")
 }
+
+// os cursos de cada ano lectivo em que o Pessoal matricula os estudantes: o nome (o mesmo dos anos académicos das
+// fichas), a sigla, a edição e as vagas — chegando às vagas, a turma está cheia (só se acrescenta com mais vagas)
+model CursoMatricula {
+  id        Int      @id @default(autoincrement())
+  anoLetivo String   @map("ano_letivo")
+  nome      String
+  sigla     String   @default("")
+  edicao    String   @default("")
+  vagas     Int      @default(0) // 0 = sem limite
+  criadoEm  DateTime @default(now()) @map("criado_em") @db.Timestamptz(3)
+  criadoPor String   @default("") @map("criado_por")
+
+  @@unique([anoLetivo, nome])
+  @@map("cursos_matricula")
+}

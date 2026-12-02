@@ -133,6 +133,7 @@ function Turma() {
         <Painel titulo={tx('{0} da turma', { 0: tx(curso.pessoas) })} corpo={false} acoes={gerir && <>
           <button type="button" className="btn btn-xs btn-theme" onClick={() => setMatricular(!matricular)}><i className={`fa ${matricular ? 'fa-times' : 'fa-user-plus'} me-1`} />{matricular ? tx('Fechar') : tx('Matricular estudantes')}</button>
           <button type="button" className="btn btn-xs btn-white" onClick={() => setImportar(true)}><i className="fa fa-file-excel me-1 text-success" />{tx('Do Excel/CSV')}</button>
+          {t.matriculas.length > 0 && <button type="button" className="btn btn-xs btn-white" title={tx('Dá os números de matrícula de toda a turma pela ordem hierárquica (posto e nome), pelo formato da Escola')} onClick={() => window.confirm(tx('Numerar as matrículas desta turma pela ordem hierárquica? Os números actuais são substituídos.')) && api(`/academico/turmas/${t.id}/numerar-matriculas`, { metodo: 'POST' }).then((r) => { carregar(); setAviso({ texto: tx('{0} número(s) de matrícula dados (o 1.º: {1}).', { 0: r.numerados, 1: r.exemplo }) }) }).catch((e) => setAviso({ tipo: 'erro', texto: e.message }))}><i className="fa fa-sort-numeric-down me-1" />{tx('Numerar pela ordem hierárquica')}</button>}
           {!t.anoFinal && variosAnos && <button type="button" className="btn btn-xs btn-white" onClick={() => setPassagem(true)}><i className="fa fa-level-up-alt me-1 text-success" />{tx('Passagem de ano')}</button>}
           <button type="button" className="btn btn-xs btn-white" onClick={async () => {
             if (!(await confirmar(tx('Quem ainda nunca entrou no portal recebe uma palavra-passe inicial nova e sai uma ficha de acesso por estudante, para entregar em mão. As palavras-passe anteriores dessas contas deixam de servir.'), { titulo: tx('Fichas de acesso da turma'), botao: tx('Gerar as fichas') }))) return
@@ -159,7 +160,8 @@ function Turma() {
                 { titulo: tx('Posto'), valor: (m) => m.estudante.dados?.posto },
                 { titulo: 'NIP', valor: (m) => m.estudante.dados?.nip },
                 { titulo: tx('Ramo'), valor: (m) => m.estudante.dados?.ramo },
-                { titulo: tx('N.º'), valor: (m) => m.estudante.numero },
+                { titulo: tx('N.º de matrícula'), valor: (m) => m.numero ?? '' },
+                { titulo: tx('N.º da conta'), valor: (m) => m.estudante.numero },
                 { titulo: tx('E-mail'), valor: (m) => m.estudante.email },
                 { titulo: tx('Matrícula'), valor: (m) => ESTADOS[m.estado]?.[1] ?? m.estado },
                 ...(t.anoFinal ? [{ titulo: tx('Curso'), valor: (m) => { const c = conclusao.get(m.estudante.id); return !c ? '' : c.concluido ? `${tx('Concluiu')} · ${Number(c.mediaFinal).toLocaleString('pt-PT')}` : tx('Por concluir') } }] : []),
@@ -168,7 +170,7 @@ function Turma() {
           </div>
           <div className="table-responsive">
             <table className="table align-middle mb-0 tm-tabela">
-              <thead><tr><th>{tx('Militar')}</th><th>{tx('N.º')}</th><th>{tx('Matrícula')}</th>{t.anoFinal && <th>{tx('Curso')}</th>}<th className="text-end">{tx('Acções')}</th></tr></thead>
+              <thead><tr><th>{tx('Militar')}</th><th>{tx('N.º de matrícula')}</th><th>{tx('Matrícula')}</th>{t.anoFinal && <th>{tx('Curso')}</th>}<th className="text-end">{tx('Acções')}</th></tr></thead>
               <tbody>
                 {t.matriculas.length === 0 && <tr><td colSpan={5} className="text-center text-muted py-5"><i className="fa fa-user-graduate fa-2x d-block mb-2 opacity-25" />{tx('Ainda não há estudantes nesta turma.')}{gerir && <> {tx('Use «Matricular estudantes».')}</>}</td></tr>}
                 {t.matriculas.length > 0 && !encontradas.length && <tr><td colSpan={5} className="text-center text-muted py-4">{tx('Ninguém encontrado para «{0}».', { 0: procura })}</td></tr>}
@@ -183,7 +185,7 @@ function Turma() {
                           <div><div className="fw-bold">{m.estudante.nome}</div><div className="small text-muted">{[d.posto, d.nip && `NIP ${d.nip}`, d.ramo].filter(Boolean).join(' · ') || m.estudante.email}</div></div>
                         </div>
                       </td>
-                      <td className="font-monospace small">{m.estudante.numero}</td>
+                      <td className="font-monospace small">{m.numero || <span className="text-muted">—</span>}<div className="text-muted" style={{ fontSize: 10 }}>{tx('conta')} {m.estudante.numero}</div></td>
                       <td>
                         {gerir ? (
                           <select className="form-select form-select-sm w-auto" value={m.estado} aria-label={tx('Estado da matrícula de {0}', { 0: m.estudante.nome })} onChange={(e) => api(`/academico/matriculas/${m.id}`, { metodo: 'PUT', corpo: { estado: e.target.value } }).then(carregar).catch(falhou)}>

@@ -59,6 +59,11 @@ export function rotasSecretaria({ servicos, config, privados }) {
   r.post('/contas/:id/repor-senha', validar({ params: pId }), async (req, res) => res.json(await p.registo.reporSenha(ctx(req), req.dados.params.id)))
 
   r.get('/turmas', async (req, res) => res.json(await a.turmas.listarTurmas(ctx(req))))
+  // o número de matrícula: o formato da Escola, numerar a turma pela ordem hierárquica e corrigir um número
+  r.get('/formato-matricula', async (req, res) => res.json(await a.turmas.formatoMatricula(ctx(req))))
+  r.put('/formato-matricula', validar({ body: z.object({ formato: z.string().max(60) }) }), async (req, res) => res.json(await a.turmas.guardarFormatoMatricula(ctx(req), req.dados.body.formato)))
+  r.post('/turmas/:id/numerar-matriculas', validar({ params: pId }), async (req, res) => res.json(await a.turmas.numerarTurma(ctx(req), req.dados.params.id)))
+  r.put('/matriculas/:id/numero', validar({ params: pId, body: z.object({ numero: z.string().max(40) }) }), async (req, res) => res.json(await a.turmas.mudarNumero(ctx(req), req.dados.params.id, req.dados.body.numero)))
   r.post('/turmas', validar({ body: E.turma }), async (req, res) => res.status(201).json(await a.turmas.criarTurma(ctx(req), req.dados.body)))
   r.get('/turmas/:id', validar({ params: pId, query: z.object({ pessoal: z.enum(['0', '1']).optional() }) }), async (req, res) => res.json(await a.turmas.turma(ctx(req), req.dados.params.id, { comPessoal: req.dados.query.pessoal === '1' })))
   // horário mensal da turma: os dias úteis × os tempos, com a cadeira (e a sessão) ou um texto em cada célula

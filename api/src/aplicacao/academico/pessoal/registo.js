@@ -239,7 +239,7 @@ export class ServicoRegistoPessoal {
   // «Matrículas» — quem matricula é a Repartição de Administração Escolar
   #anosDoPessoal(anos) {
     if (!Array.isArray(anos) || !anos.length) return {}
-    return { anosPessoal: anos.slice(0, 30).map((a) => ({ anoLetivo: String(a.anoLetivo ?? '').slice(0, 9), curso: limparTexto(a.curso ?? '').slice(0, 200), ...(a.concluido ? { concluido: true } : {}) })).filter((a) => a.anoLetivo) }
+    return { anosPessoal: anos.slice(0, 30).map((a) => ({ anoLetivo: String(a.anoLetivo ?? '').slice(0, 9), curso: limparTexto(a.curso ?? '').slice(0, 200), ...(a.concluido ? { concluido: true } : {}), ...(a.sigla ? { sigla: limparTexto(a.sigla).slice(0, 20) } : {}), ...(a.edicao ? { edicao: limparTexto(a.edicao).slice(0, 10) } : {}) })).filter((a) => a.anoLetivo) }
   }
 
   async sincronizarDoPessoal(ctx, pessoas) {
