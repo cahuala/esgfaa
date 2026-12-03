@@ -1,4 +1,4 @@
-import { BarrasClicaveis, CartaoEstado } from '../../componentes/PainelCartoes'
+import { BarrasClicaveis, CartaoNumero } from '../../componentes/PainelCartoes'
 import { Painel } from '../../componentes/Ui'
 import { t as tx } from '../../../i18n/linguas'
 
@@ -7,6 +7,8 @@ import { t as tx } from '../../../i18n/linguas'
   filtrado, os empréstimos, as ofertas, os leitores, os relatórios). As barras (por tipo, idioma e forma de
   aquisição) abrem o catálogo com esse filtro. Com um filtro escolhido, as barras recolhem-se (fica a lista).
 */
+const CORES = ['bg-teal', 'bg-blue', 'bg-indigo', 'bg-purple', 'bg-orange', 'bg-pink', 'bg-dark', 'bg-green', 'bg-cyan']
+
 export default function PainelBiblioteca({ r, comFiltro }) {
   const cartoes = [
     ['fa-book', tx('Obras'), r.obras, '/biblioteca', tx('Todas as obras do catálogo')],
@@ -31,7 +33,8 @@ export default function PainelBiblioteca({ r, comFiltro }) {
   return (
     <>
       <div className="row">
-        {cartoes.map(([icone, titulo, valor, para, dica, alerta]) => <CartaoEstado key={titulo} icone={icone} titulo={titulo} valor={valor} para={para} dica={dica} alerta={Boolean(alerta)} />)}
+        {/* os cartões como os do Sistema de Pessoal (Color Admin «widget-stats»): cada um com a sua cor; em alerta, vermelho */}
+        {cartoes.map(([icone, titulo, valor, para, dica, alerta], i) => <CartaoNumero key={titulo} cor={alerta ? 'bg-red' : CORES[i % CORES.length]} icone={icone} titulo={titulo} valor={valor ?? 0} extra={dica} para={para} />)}
       </div>
       {!comFiltro && (
         <div className="row">

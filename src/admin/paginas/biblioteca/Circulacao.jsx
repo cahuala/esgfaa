@@ -7,7 +7,7 @@ import { confirmar } from '../../../portal/dialogos'
 import { descarregarCsv } from '../academico/documentos/csv'
 import Capa from '../../../portal/biblioteca/Capa'
 import { nomeTipo } from './comum'
-import ProcurarLeitor from './ProcurarLeitor'
+import ProcurarLeitor, { FotoLeitor } from './ProcurarLeitor'
 import { t as tx, localAtual } from '../../../i18n/linguas'
 
 const dia = (iso) => (iso ? new Date(iso).toLocaleDateString(localAtual()) : '—')
@@ -211,11 +211,11 @@ function Emprestar({ fechar, feito, falhou }) {
       {passo === 0 && (
         <>
           <label className="form-label" htmlFor="emp-leitor">{tx('Quem leva os livros')}</label>
-          <ProcurarLeitor id="emp-leitor" leitor={leitor} escolher={(l) => { setLeitor(l); setLivros([]) }} falhou={falhou} semVisitantes />
-          <div className="small text-muted mt-1">{tx('Estudantes e docentes (portal), pessoal da Escola e leitores externos. Os visitantes só lêem nas salas de leitura.')}</div>
+          <ProcurarLeitor id="emp-leitor" leitor={leitor} escolher={(l) => { setLeitor(l); setLivros([]) }} falhou={falhou} semVisitantes naJanela />
+          <div className="small text-muted mt-1">{tx('Estudantes e docentes, todo o efectivo da Escola (militares e civis, do Sistema de Pessoal) e leitores externos. Os visitantes só lêem nas salas de leitura.')}</div>
           {leitor && (
             <div className={`alert mt-3 mb-0 ${leitor.atrasados ? 'alert-danger' : livresDoLeitor ? 'alert-success' : 'alert-warning'}`}>
-              <b>{leitor.nome}</b> · {leitor.numero} · {nomeTipo(leitor.tipo)}
+              <div className="d-flex align-items-center gap-2"><FotoLeitor l={leitor} tamanho={48} /><span><b>{leitor.nome}</b> · {leitor.numero} · {nomeTipo(leitor.tipo)}</span></div>
               <div className="small">{leitor.atrasados ? tx('Tem {0} livro(s) em atraso: só leva mais depois de os devolver.', { 0: leitor.atrasados }) : livresDoLeitor ? tx('Tem {0} de {1} livro(s): pode levar mais {2}.', { 0: leitor.emprestados ?? 0, 1: leitor.maximo ?? 0, 2: livresDoLeitor }) : tx('Já tem o máximo de livros ({0}).', { 0: leitor.maximo ?? 0 })}</div>
             </div>
           )}
@@ -248,7 +248,7 @@ function Emprestar({ fechar, feito, falhou }) {
       )}
       {passo === 2 && (
         <>
-          <p className="mb-2">{tx('Emprestar a')} <b>{leitor.nome}</b> ({leitor.numero}):</p>
+          <div className="d-flex align-items-center gap-2 mb-2"><FotoLeitor l={leitor} tamanho={48} /><span>{tx('Emprestar a')} <b>{leitor.nome}</b> ({leitor.numero}):</span></div>
           <ul className="list-group mb-2">{livros.map((l) => <li key={l.codigo} className="list-group-item"><b translate="no">{l.titulo}</b> <span className="small text-muted font-monospace">{l.codigo}</span></li>)}</ul>
           <div className="small text-muted">{tx('O prazo é o das regras da biblioteca para este tipo de leitor; o leitor vê-o no portal e é avisado antes de acabar.')}</div>
         </>

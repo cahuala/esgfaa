@@ -37,6 +37,16 @@ export function rotasBiblioteca({ servicos, config, privados }) {
   r.post('/reservas/:id/preparar', validar({ params: pId }), async (req, res) => res.json(await circulacao.prepararReserva(ctx(req), req.dados.params.id)))
   r.post('/reservas/:id/cancelar', validar({ params: pId }), async (req, res) => res.json(await circulacao.cancelarReserva(ctx(req), req.dados.params.id)))
   r.get('/leitores', validar({ query: E.procurarLeitor }), async (req, res) => res.json(await circulacao.leitores(ctx(req), req.dados.query)))
+  // a fotografia do leitor ao balcão: a da conta do portal (estudantes e docentes) ou a do Sistema de Pessoal (efectivo)
+  r.get('/leitores/:id/foto', validar({ params: pId, query: z.object({ externo: z.enum(['0', '1']).optional() }) }), async (req, res) => {
+    if (req.dados.query.externo === '1') {
+      const f = await circulacao.fotoDoPessoal(ctx(req), req.dados.params.id)
+      if (!f) return res.status(404).json({ erro: 'Sem fotografia.', codigo: 'nao_encontrado' })
+      return res.set('Cache-Control', 'private, no-store').type(f.tipo).send(f.dados)
+    }
+    ctx(req).actor.exigir('biblioteca.ver')
+    enviarFicheiro(req, res, await servicos.pessoal.registo.fotoDaConta(ctx(req), req.dados.params.id, { propria: true }), { soLeitura: true })
+  })
   r.get('/leitores/:id', validar({ params: pId, query: z.object({ externo: z.enum(['0', '1']).optional() }) }), async (req, res) => res.json(await circulacao.leitor(ctx(req), req.dados.params.id, { externo: req.dados.query.externo === '1' })))
 
   // catálogo: importar do Excel e os dados de um livro pelo ISBN
