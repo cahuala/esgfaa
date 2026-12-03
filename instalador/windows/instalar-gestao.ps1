@@ -838,6 +838,17 @@ if ($Sistema -eq 'escolar' -and (Test-Path $Carregar)) {
   catch { Write-Host "    (aviso: a carga dos dados não terminou — $($_.Exception.Message). O sistema está a funcionar; veja $RelCarga e repita o .bat)" -ForegroundColor Yellow }
   finally { Pop-Location }
 }
+# a Biblioteca: o acervo da Escola que vem no pendrive (os livros na estante, com os exemplares, e os livros digitais,
+# com o PDF) entra já; repetir não duplica nada e o que já está no catálogo fica como está
+$CarregarBib = Join-Path $Pen 'CARREGAR-BIBLIOTECA'
+if ($Sistema -eq 'biblioteca' -and (Test-Path $CarregarBib)) {
+  Passo 'carregar' 'A carregar o acervo da biblioteca (livros na estante e livros digitais)'
+  $RelBib = Join-Path $Reg "CARGA-BIBLIOTECA-$Carimbo.txt"
+  Push-Location "$Destino\sistema\api"
+  try { Correr $Node @("--env-file=$EnvFicheiro", 'scripts\carregar-biblioteca.js', $CarregarBib, $RelBib); Ok "acervo carregado (o relatório: $RelBib)" }
+  catch { Write-Host "    (aviso: a carga do acervo não terminou — $($_.Exception.Message). A Biblioteca está a funcionar; veja $RelBib e repita o .bat)" -ForegroundColor Yellow }
+  finally { Pop-Location }
+}
 if ($Tls -eq 'interno') {
   $raiz = "$Dados\caddy\pki\authorities\local\root.crt"
   for ($i = 0; $i -lt 30 -and -not (Test-Path $raiz); $i++) { Start-Sleep 1 }

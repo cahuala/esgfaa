@@ -8,7 +8,9 @@ OS SISTEMAS (cada um com a sua instalação e a sua base de dados; conversam ent
   - Sistema de Gestão do Site (INSTALAR-GESTAO-DO-SITE-WINDOWS.bat): notícias, páginas, cursos, eventos; recebe os
     comentários e as mensagens dos visitantes.
   - Sistema de Biblioteca (INSTALAR-BIBLIOTECA-WINDOWS.bat): catálogo, exemplares, empréstimos e reservas; os livros
-    (e as versões digitais) ficam disponíveis nas contas dos estudantes e docentes no Portal.
+    (e as versões digitais) ficam disponíveis nas contas dos estudantes e docentes no Portal. Se o pendrive tiver a
+    pasta CARREGAR-BIBLIOTECA, a instalação (e cada actualização) carrega o acervo da Escola: os livros na estante,
+    com os exemplares, e os livros digitais, com o PDF. Não repete nada; o relatório fica em registos\CARGA-BIBLIOTECA-*.txt.
   - Sistema de Cibersegurança (INSTALAR-CIBERSEGURANCA-WINDOWS.bat): vigia todos os sistemas de minuto a minuto —
     se respondem, o servidor, a segurança, a comunicação entre eles e as actualizações do site e do Portal. Só observa
     (não troca dados); usa a mesma REPLICACAO_CHAVE para assinar as consultas. Porta 3005, pasta C:\ESG-Ciberseguranca.
