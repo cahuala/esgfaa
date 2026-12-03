@@ -120,7 +120,7 @@ export function criarApp(contentor, { registarErro } = {}) {
     if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode < 400) cache.limpar() })
     next()
   }
-  app.use('/api/publico', apagarSeMudou, rotasPublicas({ servicos, config, cache }))
+  app.use('/api/publico', apagarSeMudou, rotasPublicas({ servicos, config, cache, privados }))
   // o Sistema da Revista: a página pública (enviar um texto, ver o estado) e o painel da equipa (na internet)
   if (tem('revista')) app.use('/api/revista', semCache, rotasRevistaPublicas({ servicos, config, privados }))
   if (tem('escolar', 'site', 'biblioteca', 'ciberseguranca', 'revista', 'comandante')) app.use('/api/admin', soRedeInterna(config.painelRedes), semCache, apagarSeMudou, rotasAdmin({ servicos, config, armazenamento, privados }))

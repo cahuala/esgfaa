@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from '../../api'
+import { api, obterFicheiro } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import { descarregarCsv } from '../academico/documentos/csv'
@@ -10,7 +10,8 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 
 /*
   Visitas marcadas no site: em cada pedido, o bibliotecário vê os livros que o visitante quer consultar e o que a
-  biblioteca tem (o sistema procura-os no catálogo), confirma, escreve o parecer e encaminha ao Comandante, que
+  biblioteca tem (o sistema procura-os no catálogo) e, se for estudante, a credencial que enviou; confirma, escreve o
+  parecer e encaminha ao Comandante (com a credencial), que
   defere ou indefere em «Por aprovar»; a resposta vai ao visitante. No dia, «chegou» (entra na sala) ou «faltou».
 */
 export default function Agendamentos() {
@@ -26,6 +27,7 @@ export default function Agendamentos() {
   const [encaminhar, setEncaminhar] = useState(null) // { a, livros: [{ titulo, temos, nota }], parecer }
   const [chegou, setChegou] = useState(null) // { a, salaId }
   const falhou = useCallback((e) => setAviso({ tipo: 'erro', texto: e.message }), [])
+  const verCredencial = (a) => obterFicheiro(`/biblioteca/agendamentos/${a.id}/credencial?ver=1`, `credencial-${a.codigo}`, { abrir: true }).catch(falhou)
   const carregar = useCallback(() => api(`/biblioteca/agendamentos?de=${de}&ate=${ate}&estado=${estado}`).then((r) => { setErro(''); setD(r) }).catch((e) => setErro(e.message)), [de, ate, estado])
   useEffect(() => { carregar() }, [carregar])
   useEffect(() => { api('/biblioteca/salas').then((r) => setSalas(r.salas.filter((s) => s.ativa))).catch(() => {}) }, [])
@@ -63,13 +65,15 @@ export default function Agendamentos() {
                 <div key={a.id} className="list-group-item d-flex flex-wrap align-items-center gap-2">
                   <b className="font-monospace" style={{ width: 52 }}>{a.hora}</b>
                   <div className="flex-grow-1 min-w-0">
-                    <b>{a.nome}</b> <span className="small text-muted">· {a.documento}{a.instituicao && ` · ${a.instituicao}`} · {a.contacto}{a.email && ` · ${a.email}`}</span>
+                    <b>{a.nome}</b>{a.tipoTexto && <span className="badge bg-light text-dark border ms-1">{tx(a.tipoTexto)}</span>} <span className="small text-muted">· {a.documento}{a.instituicao && ` · ${a.instituicao}`} · {a.contacto}{a.email && ` · ${a.email}`}</span>
                     <div className="small">{tx('{0} pessoa(s)', { 0: a.pessoas })} · {a.motivo}</div>
                     {(a.verificacao ?? []).length > 0 && (
                       <ul className="small mb-0 mt-1 ps-3">
                         {a.verificacao.map((v, i) => <li key={i}><b translate="no">{v.titulo}</b>{a.estado === 'pendente' ? <span className={v.disponiveis ? 'text-success' : 'text-danger'}> — {v.encontrado ? tx('{0} de {1} disponível(eis)', { 0: v.disponiveis, 1: v.exemplares }) : tx('não está no catálogo')}</span> : <span className={v.temos ? 'text-success' : 'text-danger'}> — {v.temos ? tx('temos') : tx('não temos')}{v.nota && ` (${v.nota})`}</span>}</li>)}
                       </ul>
                     )}
+                    {a.temCredencial && <button type="button" className="btn btn-xs btn-white mt-1" onClick={() => verCredencial(a)}><i className="fa fa-id-card me-1 text-danger" />{tx('Ver a credencial')}</button>}
+                    {a.tipo === 'estudante' && !a.temCredencial && <div className="small text-danger mt-1"><i className="fa fa-exclamation-triangle me-1" />{tx('Estudante sem credencial')}</div>}
                     {a.parecer && <div className="small text-muted">{tx('Parecer')}: {a.parecer}</div>}
                     {a.resposta && <div className="small text-muted">{tx('Resposta do Comandante')}: {a.resposta}</div>}
                   </div>
@@ -90,6 +94,7 @@ export default function Agendamentos() {
           rodape={<><button type="button" className="btn btn-white" onClick={() => setEncaminhar(null)}>{tx('Cancelar')}</button><button type="button" className="btn btn-theme" onClick={guardar}><i className="fa fa-share me-1" />{tx('Encaminhar ao Comandante')}</button></>}>
           <p className="mb-2"><b>{encaminhar.a.nome}</b> · {encaminhar.a.documento}{encaminhar.a.instituicao && ` · ${encaminhar.a.instituicao}`} · {encaminhar.a.data} {tx('às')} {encaminhar.a.hora} · {tx('{0} pessoa(s)', { 0: encaminhar.a.pessoas })}</p>
           <p className="small text-muted">{tx('Motivo')}: {encaminhar.a.motivo}</p>
+          {encaminhar.a.temCredencial && <div className="alert alert-light border d-flex align-items-center gap-2"><i className="fa fa-id-card fa-lg text-danger" /><span className="flex-grow-1">{tx('O estudante enviou a credencial da instituição. Vai com o pedido ao Comandante.')}</span><button type="button" className="btn btn-sm btn-white" onClick={() => verCredencial(encaminhar.a)}>{tx('Ver a credencial')}</button></div>}
           {encaminhar.livros.length === 0 ? <p className="text-muted">{tx('O visitante não indicou livros.')}</p> : (
             <table className="table table-sm align-middle">
               <thead><tr><th>{tx('Livro pedido')}</th><th className="text-center">{tx('Temos')}</th><th>{tx('Nota')}</th></tr></thead>

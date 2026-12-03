@@ -124,6 +124,10 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
     r.get('/comandante/geral', async (req, res) => res.json(await cmd.geral(ctx(req))))
     const pSis = z.object({ sistema: z.string().max(20) })
     r.get('/comandante/:sistema/estudantes', validar({ params: pSis, query: z.object({ anoLetivo: z.string().regex(/^\d{4}\/\d{4}$/).optional(), turmaId: z.coerce.number().int().positive().optional() }) }), async (req, res) => res.json(await cmd.estudantes(ctx(req), req.dados.params.sistema, req.dados.query)))
+    r.get('/comandante/:sistema/anexo', validar({ params: pSis, query: z.object({ colecao: z.string().max(40), id: z.string().max(20) }) }), async (req, res) => {
+      const f = await cmd.anexo(ctx(req), req.dados.params.sistema, req.dados.query)
+      res.set({ 'Content-Type': /^(application\/pdf|image\/(jpeg|png|webp))$/.test(f.tipo) ? f.tipo : 'application/octet-stream', 'Content-Disposition': `inline; filename="${String(f.nome).replace(/[^\w.-]/g, '_')}"`, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }).send(f.dados)
+    })
     r.get('/comandante/:sistema/utilizadores', validar({ params: pSis }), async (req, res) => res.json(await cmd.utilizadores(ctx(req), req.dados.params.sistema)))
     r.post('/comandante/:sistema/utilizadores', validar({ params: pSis, body: z.object({ id: z.number().int().positive(), accao: z.enum(['bloquear', 'desbloquear', 'papel']), papel: z.string().max(60).optional() }) }), async (req, res) => res.json(await cmd.accaoUtilizador(ctx(req), req.dados.params.sistema, req.dados.body)))
     r.get('/comandante/:sistema/actividade', validar({ params: pSis }), async (req, res) => res.json(await cmd.actividade(ctx(req), req.dados.params.sistema)))

@@ -173,7 +173,8 @@ function Ficha({ o, nomes, escolhido, alternar, fechar }) {
 // ---------- marcar visita (quatro passos) ----------
 
 const PASSOS = [t('Livros'), t('Dia e hora'), t('Os seus dados'), t('Confirmar')]
-const VAZIO = { nome: '', documento: '', instituicao: '', email: '', contacto: '', pessoas: 1, motivo: '', website: '' }
+const VAZIO = { tipo: '', nome: '', documento: '', instituicao: '', email: '', contacto: '', pessoas: 1, motivo: '', website: '' }
+const TIPOS = [['estudante', t('Estudante')], ['docente', t('Docente ou formador')], ['investigador', t('Investigador')], ['outro', t('Outro')]]
 
 function MarcarVisita({ escolhidos, setEscolhidos, irCatalogo, verPedido }) {
   const [passo, setPasso] = useState(0)
@@ -187,8 +188,24 @@ function MarcarVisita({ escolhidos, setEscolhidos, irCatalogo, verPedido }) {
   const [erro, setErro] = useState('')
   const [aEnviar, setAEnviar] = useState(false)
   const [feito, setFeito] = useState(null)
+  const [credencial, setCredencial] = useState(null)
+  const [achado, setAchado] = useState(null) // a última visita com este BI (o telefone e o e-mail escondidos)
   const mudar = (e) => setForm({ ...form, [e.target.name]: e.target.value })
-  const dadosOk = form.nome.trim().length >= 3 && form.documento.trim().length >= 5 && form.contacto.trim().length >= 9 && form.motivo.trim().length >= 3
+  // com o BI escrito, procura a última visita e preenche o nome, a instituição e quem é (se ainda estão vazios)
+  useEffect(() => {
+    const doc = form.documento.trim()
+    if (doc.length < 6) return undefined
+    const tm = setTimeout(() => {
+      api(`/visitante?documento=${encodeURIComponent(doc)}`).then((v) => {
+        setAchado(v.encontrado ? { ...v, doc } : null)
+        if (v.encontrado) setForm((f) => ({ ...f, nome: f.nome || v.nome, instituicao: f.instituicao || v.instituicao, tipo: f.tipo || v.tipo }))
+      }).catch(() => setAchado(null))
+    }, 500)
+    return () => clearTimeout(tm)
+  }, [form.documento])
+  const conhecido = achado && achado.doc === form.documento.trim() ? achado : null
+  const credencialOk = form.tipo !== 'estudante' || Boolean(credencial)
+  const dadosOk = Boolean(form.tipo) && credencialOk && form.nome.trim().length >= 3 && form.documento.trim().length >= 5 && form.contacto.trim().length >= 9 && form.motivo.trim().length >= 3
   const pode = [true, Boolean(data && hora), dadosOk, true]
 
   async function enviar() {
@@ -196,7 +213,15 @@ function MarcarVisita({ escolhidos, setEscolhidos, irCatalogo, verPedido }) {
     setAEnviar(true)
     try {
       const livros = [...escolhidos.map((o) => ({ obraId: o.id })), ...outros.map((titulo) => ({ titulo }))]
-      setFeito(await api('/agendamentos', { method: 'POST', body: JSON.stringify({ ...form, pessoas: Number(form.pessoas), data, hora, livros, prova }) }))
+      const corpo = { ...form, pessoas: Number(form.pessoas), data, hora, livros, prova }
+      let body
+      if (credencial) {
+        // com a credencial, vai em formulário: os livros e a prova seguem em texto JSON
+        body = new FormData()
+        for (const [k, v] of Object.entries(corpo)) body.append(k, typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v ?? ''))
+        body.append('ficheiro', credencial)
+      } else body = JSON.stringify(corpo)
+      setFeito(await api('/agendamentos', { method: 'POST', body }))
       setEscolhidos([])
     } catch (falha) {
       setErro(falha.estado ? t(falha.message) : t('Não foi possível enviar agora. Tente de novo.'))
@@ -245,14 +270,20 @@ function MarcarVisita({ escolhidos, setEscolhidos, irCatalogo, verPedido }) {
         {passo === 2 && (
           <>
             <h3>{t('Os seus dados')}</h3>
-            <p className={s.ajuda}>{t('Servem só para esta visita (Lei n.º 22/11). Traga o documento no dia.')}</p>
+            <p className={s.ajuda}>{t('Servem só para esta visita (Lei n.º 22/11). Traga o documento no dia. Se já nos visitou, escreva o BI: preenchemos o resto.')}</p>
             <div className={formulario.campos}>
+              <label className={formulario.campo}><span>{t('BI ou passaporte')}</span><input name="documento" value={form.documento} onChange={mudar} autoComplete="off" /></label>
+              <label className={formulario.campo}><span>{t('Quem é')}</span><select name="tipo" value={form.tipo} onChange={mudar}><option value="">{t('— escolha —')}</option>{TIPOS.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
+              {conhecido && <p className={`${s.ajuda} ${s.conhecido}`} role="status">{t('Já nos visitou: preenchemos o nome e a instituição.')}{conhecido.contacto && ` ${t('Telefone da última visita: {0}', { 0: conhecido.contacto })}`}{conhecido.email && ` · ${conhecido.email}`}</p>}
               <label className={formulario.campo}><span>{t('Nome completo')}</span><input name="nome" value={form.nome} onChange={mudar} autoComplete="name" /></label>
-              <label className={formulario.campo}><span>{t('BI ou passaporte')}</span><input name="documento" value={form.documento} onChange={mudar} /></label>
               <label className={formulario.campo}><span>{t('Telefone')}</span><input type="tel" name="contacto" value={form.contacto} onChange={mudar} autoComplete="tel" /></label>
               <label className={formulario.campo}><span>{t('E-mail')} <em>({t('opcional')})</em></span><input type="email" name="email" value={form.email} onChange={mudar} autoComplete="email" /></label>
-              <label className={formulario.campo}><span>{t('Instituição')} <em>({t('opcional')})</em></span><input name="instituicao" value={form.instituicao} onChange={mudar} /></label>
+              <label className={formulario.campo}><span>{t('Instituição')} {form.tipo === 'estudante' ? '' : <em>({t('opcional')})</em>}</span><input name="instituicao" value={form.instituicao} onChange={mudar} /></label>
+              {form.tipo === 'estudante' && (
+                <label className={formulario.campo}><span>{t('Credencial da instituição')} <em>({t('PDF ou fotografia, até 8 MB')})</em></span><input type="file" accept=".pdf,image/jpeg,image/png,image/webp" onChange={(e) => setCredencial(e.target.files?.[0] ?? null)} /></label>
+              )}
             </div>
+            {form.tipo === 'estudante' && <p className={s.ajuda}>{t('Os estudantes enviam a credencial (ou guia) da sua instituição: a biblioteca envia-a ao Comandante com o pedido.')}{credencial && <> · <b>{credencial.name}</b></>}</p>}
             <label className={`${formulario.campo} ${formulario.campoMensagem}`}><span>{t('Motivo da visita')}</span><textarea name="motivo" rows={3} value={form.motivo} onChange={mudar} placeholder={t('Ex.: pesquisa para a tese sobre segurança marítima')} /></label>
             <input type="text" name="website" value={form.website} onChange={mudar} tabIndex={-1} autoComplete="off" aria-hidden="true" className={formulario.escondido} />
           </>
@@ -263,7 +294,8 @@ function MarcarVisita({ escolhidos, setEscolhidos, irCatalogo, verPedido }) {
             <dl className={s.resumoVisita}>
               <dt>{t('Quando')}</dt><dd>{dataLonga(data)} · {hora}</dd>
               <dt>{t('Pessoas')}</dt><dd>{form.pessoas}</dd>
-              <dt>{t('Quem')}</dt><dd>{form.nome} · {form.documento}{form.instituicao && ` · ${form.instituicao}`}</dd>
+              <dt>{t('Quem')}</dt><dd>{form.nome} · {form.documento}{form.instituicao && ` · ${form.instituicao}`} · {TIPOS.find(([k]) => k === form.tipo)?.[1]}</dd>
+              {credencial && <><dt>{t('Credencial')}</dt><dd>{credencial.name}</dd></>}
               <dt>{t('Contacto')}</dt><dd>{form.contacto}{form.email && ` · ${form.email}`}</dd>
               <dt>{t('Livros')}</dt><dd>{[...escolhidos.map((o) => o.titulo), ...outros].join('; ') || t('nenhum (visita à sala de leitura)')}</dd>
               <dt>{t('Motivo')}</dt><dd>{form.motivo}</dd>

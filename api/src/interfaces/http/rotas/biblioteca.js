@@ -88,6 +88,7 @@ export function rotasBiblioteca({ servicos, config, privados }) {
   const ag = servicos.biblioteca.agendamentos
   r.get('/agendamentos', validar({ query: z.object({ de: z.string().max(10).optional(), ate: z.string().max(10).optional(), estado: z.string().max(20).default('') }) }), async (req, res) => res.json(await ag.listar(ctx(req), req.dados.query)))
   r.post('/agendamentos/:id/encaminhar', validar({ params: pId, body: z.object({ parecer: z.string().max(900).optional(), livros: z.array(z.object({ titulo: z.string().max(250), temos: z.boolean(), nota: z.string().max(250).optional() })).max(10).optional() }) }), async (req, res) => res.json(await ag.encaminhar(ctx(req), req.dados.params.id, req.dados.body)))
+  r.get('/agendamentos/:id/credencial', validar({ params: pId }), async (req, res) => enviarFicheiro(req, res, await ag.credencial(ctx(req), req.dados.params.id)))
   r.post('/agendamentos/:id/faltou', validar({ params: pId }), async (req, res) => res.json(await ag.faltou(ctx(req), req.dados.params.id)))
   r.post('/agendamentos/:id/chegou', validar({ params: pId, body: z.object({ salaId: E.idNumerico }) }), async (req, res) => res.status(201).json(await ag.chegou(ctx(req), req.dados.params.id, req.dados.body)))
 

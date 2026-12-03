@@ -151,6 +151,12 @@ export class ServicoComandante {
     return (await this.#noSistema(ctx, sistema, 'estudantes', filtro)).r
   }
 
+  // um anexo de um assunto (a credencial do estudante de uma visita), para o Comandante ver
+  async anexo(ctx, sistema, { colecao, id }) {
+    const { r } = await this.#noSistema(ctx, sistema, 'anexo', { colecao, id: String(id) })
+    return { nome: r.nome, tipo: r.tipo, dados: Buffer.from(r.dados ?? '', 'base64') }
+  }
+
   // entrar no painel do sistema já como Comandante: o endereço com o código de uso único (1 minuto)
   async entrar(ctx, sistema) {
     const { ligacao, r } = await this.#noSistema(ctx, sistema, 'entrar')

@@ -14,7 +14,8 @@ export async function pedido(caminho, opcoes = {}) {
   if (!API_URL) throw new Error('API não configurada')
   const resposta = await fetch(`${API_URL}${caminho}`, {
     ...opcoes,
-    headers: { 'Content-Type': 'application/json', ...opcoes.headers },
+    // com ficheiros (FormData) o navegador põe o tipo e a fronteira
+    headers: { ...(typeof FormData !== 'undefined' && opcoes.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), ...opcoes.headers },
   })
   if (resposta.status === 204) return null
   const dados = await resposta.json().catch(() => ({}))

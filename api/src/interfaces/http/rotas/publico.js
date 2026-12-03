@@ -6,12 +6,13 @@ import { validar } from '../middlewares/validar.js'
 import { absolutizar, baseUrl } from '../apresentacao.js'
 import * as E from '../esquemas.js'
 import { provaRobo } from '../middlewares/provaRobo.js'
+import { receberFicheiro } from '../middlewares/ficheirosPrivados.js'
 
 const pItem = z.object({ colecao: z.string().max(40), id: E.id })
 const pBanner = z.object({ id: E.id })
 
 // Rotas do site público: /api/publico/…
-export function rotasPublicas({ servicos, config, cache }) {
+export function rotasPublicas({ servicos, config, cache, privados = null }) {
   const r = Router()
   const L = config.limites
   r.use(limitar(L.publico))
@@ -99,11 +100,19 @@ export function rotasPublicas({ servicos, config, cache }) {
   r.get('/biblioteca/catalogo/:id', validar({ params: z.object({ id: E.idNumerico }) }), async (req, res) => res.json(await servicos.biblioteca.catalogo.obraPublica(req.dados.params.id)))
   r.get('/biblioteca/mes', validar({ query: z.object({ mes: z.string().max(7) }) }), async (req, res) => res.json(await ag.mes(req.dados.query.mes)))
   r.get('/biblioteca/disponibilidade', validar({ query: z.object({ data: z.string().max(10) }) }), async (req, res) => res.json(await ag.disponibilidade(req.dados.query.data)))
-  r.post('/biblioteca/agendamentos', limitar(L.agendamento, { mensagem: 'Já fez vários pedidos. Aguarde um pouco ou contacte a biblioteca.' }), robo.exigir,
-    validar({ body: z.object({ nome: z.string().max(200), documento: z.string().max(60), instituicao: z.string().max(200).optional(), email: z.string().max(200).optional(), contacto: z.string().max(40), data: z.string().max(10), hora: z.string().max(5), pessoas: z.coerce.number().int(), motivo: z.string().max(600), livros: z.array(z.object({ obraId: z.coerce.number().int().positive().optional(), titulo: z.string().max(250).optional() })).max(10).optional(), website: z.string().max(200).optional(), prova: z.any().optional() }) }),
+  // o pedido vem em JSON ou, com a credencial do estudante, em formulário (os livros e a prova vêm então em texto JSON)
+  const credencial = privados ? receberFicheiro({ privados, config }) : (req, res, next) => next()
+  const jsonDosCampos = (req, res, next) => {
+    for (const k of ['livros', 'prova']) if (typeof req.body?.[k] === 'string') { try { req.body[k] = JSON.parse(req.body[k]) } catch { delete req.body[k] } }
+    next()
+  }
+  // quem já visitou: com o BI, o nome e a instituição da última visita (o telefone e o e-mail escondidos)
+  r.get('/biblioteca/visitante', limitar(L.contacto), validar({ query: z.object({ documento: z.string().max(40) }) }), async (req, res) => res.set('Cache-Control', 'no-store').json(await ag.visitante(req.dados.query.documento)))
+  r.post('/biblioteca/agendamentos', limitar(L.agendamento, { mensagem: 'Já fez vários pedidos. Aguarde um pouco ou contacte a biblioteca.' }), credencial, jsonDosCampos, robo.exigir,
+    validar({ body: z.object({ tipo: z.string().max(20).optional(), nome: z.string().max(200), documento: z.string().max(60), instituicao: z.string().max(200).optional(), email: z.string().max(200).optional(), contacto: z.string().max(40), data: z.string().max(10), hora: z.string().max(5), pessoas: z.coerce.number().int(), motivo: z.string().max(600), livros: z.array(z.object({ obraId: z.coerce.number().int().positive().optional(), titulo: z.string().max(250).optional() })).max(10).optional(), website: z.string().max(200).optional(), prova: z.any().optional() }) }),
     async (req, res) => {
-      if (req.dados.body.website) return res.status(201).json({ ok: true }) // campo escondido: só robôs o preenchem
-      res.status(201).json(await ag.agendar(req.dados.body))
+      if (req.dados.body.website) { if (req.ficheiro) privados?.apagar(req.ficheiro.caminho); return res.status(201).json({ ok: true }) } // campo escondido: só robôs o preenchem
+      res.status(201).json(await ag.agendar(req.dados.body, req.ficheiro ?? null))
     })
   const pCodigo = z.object({ codigo: z.string().max(12) })
   r.get('/biblioteca/agendamentos/:codigo', limitar(L.contacto), validar({ params: pCodigo }), async (req, res) => res.json(await ag.consultar(req.dados.params.codigo)))

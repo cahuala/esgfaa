@@ -402,7 +402,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   if (servicos.administracaoEscolar?.turmas) servicos.administracaoEscolar.turmas.criarContaDoPessoal = (ctx, ref, papel) => servicos.utilizadores.criarDoPessoal(ctx, { ref, papel }, { directorDeCurso: true })
   servicos.procuraGeral = new ServicoProcuraGeral({ turmas: servicos.administracaoEscolar.turmas, biblioteca: r.biblioteca, leituraBiblioteca: r.bibliotecaLeitura, conteudos: r.conteudos, utilizadores: r.utilizadores })
   // visitas à biblioteca marcadas no site
-  servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico })
+  servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico, academico: r.academico, privados })
   servicos.biblioteca.doacoes = new ServicoDoacoesBiblioteca({ prisma, biblioteca: r.biblioteca, catalogo: servicos.biblioteca.catalogo, auditoria, relogio, fichasPessoal })
   servicos.avisosComandante = new ServicoAvisosComandante({ utilizadores: r.utilizadores, papeis: r.papeis, correio, registar: (x) => console.error(JSON.stringify(x)) })
   servicos.avisosComandante.ligar(auditoria)

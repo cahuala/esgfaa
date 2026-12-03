@@ -10,13 +10,22 @@ import { DIAS, HORARIO_PADRAO } from '../../dominio/biblioteca/horario.js'
     consultar e cancelar) e, se deixou o e-mail, a confirmação do pedido;
   - cada hora recebe até ao número de lugares das salas de leitura (as pessoas dos pedidos não recusados nem
     cancelados);
-  - o visitante diz que livros quer consultar (do catálogo do site ou escritos);
+  - o visitante diz que livros quer consultar (do catálogo do site ou escritos) e quem é (estudante, docente,
+    investigador, outro); o estudante envia a credencial (PDF ou fotografia), que vai com o pedido ao Comandante;
+  - quem já visitou escreve o BI e o site preenche o nome e a instituição da última visita (o telefone e o e-mail só
+    aparecem escondidos, para não se mostrarem os dados de ninguém a quem só sabe o número do BI);
   - o bibliotecário verifica se a biblioteca os tem (o sistema procura-os no catálogo) e encaminha ao Comandante,
     com o seu parecer; o Comandante defere ou indefere em «Por aprovar» (indeferir leva o motivo);
   - a resposta vai ao visitante (por e-mail, se o deixou, e no site com o código); no dia, «chegou» regista a
     entrada na sala de leitura (só das visitas deferidas), ou «faltou».
 */
 const ESTADOS = { pendente: 'Recebido (a biblioteca está a verificar)', encaminhado: 'Em apreciação pelo Comandante', confirmado: 'Deferida', recusado: 'Indeferida', realizado: 'Realizada', faltou: 'Faltou', cancelado: 'Cancelada pelo visitante' }
+export const TIPOS_VISITANTE = { estudante: 'Estudante', docente: 'Docente ou formador', investigador: 'Investigador', outro: 'Outro' }
+const TIPOS_CREDENCIAL = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp']
+const MAX_CREDENCIAL = 8 * 1024 * 1024
+// «923456789» → «92•••••89»; «ana.silva@x.ao» → «an•••@x.ao»
+const esconder = (v) => (v.length > 4 ? `${v.slice(0, 2)}${'•'.repeat(Math.max(3, v.length - 4))}${v.slice(-2)}` : '')
+const esconderEmail = (v) => { const [u, d] = v.split('@'); return d ? `${u.slice(0, 2)}•••@${d}` : '' }
 const DIAS_ANTES = 60
 const MAX_PESSOAS = 30
 const erro = (campo, mensagem) => new ErroValidacao(mensagem, { campo })
@@ -38,8 +47,39 @@ const estadoDe = (a) => (a.canceladoEm && !['realizado', 'faltou'].includes(a.es
 const conta = (a) => !['recusado', 'cancelado', 'faltou'].includes(estadoDe(a))
 
 export class ServicoAgendamentos {
-  constructor({ prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite = '' }) {
-    Object.assign(this, { prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite })
+  constructor({ prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite = '', academico = null, privados = null }) {
+    Object.assign(this, { prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite, academico, privados })
+  }
+
+  // a credencial do estudante (PDF ou fotografia, até 8 MB): fica na pasta privada, como os outros ficheiros
+  async #guardarCredencial(f) {
+    if (!f) return null
+    if (!TIPOS_CREDENCIAL.includes(f.tipo) || f.tamanho > MAX_CREDENCIAL || (this.privados && !this.privados.confirmarTipo(f.caminho, f.tipo))) {
+      throw erro('credencial', 'A credencial tem de ser um PDF ou uma fotografia (JPG, PNG), até 8 MB.')
+    }
+    if (!this.academico || !this.privados) throw erro('credencial', 'Este servidor não recebe ficheiros.')
+    const id = f.caminho.split(/[\\/]/).pop().split('.')[0]
+    await this.academico.criarFicheiro({ id, caminho: this.privados.relativo(f.caminho), nome: f.nome || 'credencial', tipo: f.tipo, tamanho: f.tamanho })
+    return id
+  }
+
+  // quem já visitou: o nome, a instituição e o tipo da última visita com este documento; o telefone e o e-mail escondidos
+  async visitante(documento) {
+    const doc = limparTexto(documento ?? '').toUpperCase()
+    if (doc.length < 5) return { encontrado: false }
+    const a = await this.prisma.agendamentoBiblioteca.findFirst({ where: { documento: doc }, orderBy: { id: 'desc' } })
+    if (!a) return { encontrado: false }
+    return { encontrado: true, nome: a.nome, instituicao: a.instituicao, tipo: a.tipo, contacto: esconder(a.contacto), email: a.email ? esconderEmail(a.email) : '' }
+  }
+
+  // o ficheiro da credencial (para o bibliotecário e para o Comandante)
+  async credencial(ctx, id) {
+    if (!ctx.actor.pode('biblioteca.ver') && !ctx.actor.pode('publicacoes.aprovar')) ctx.actor.exigir('biblioteca.ver')
+    const a = await this.prisma.agendamentoBiblioteca.findUnique({ where: { id: Number(id) } })
+    if (!a?.credencialId) throw new NaoEncontrado('Este pedido não tem credencial.')
+    const f = await this.prisma.ficheiro.findUnique({ where: { id: a.credencialId } })
+    if (!f) throw new NaoEncontrado('A credencial ainda não chegou a este sistema. Tente daqui a pouco.')
+    return { caminho: this.privados.absoluto(f.caminho), nome: f.nome, tipo: f.tipo }
   }
 
   // os livros pedidos: os do catálogo (só os que estão no site) pelo id, os outros pelo título escrito
@@ -136,8 +176,21 @@ export class ServicoAgendamentos {
   }
 
   // o pedido do visitante (no site): só para uma hora livre
-  async agendar(d) {
+  async agendar(d, credencial = null) {
+    try {
+      return await this.#agendar(d, credencial)
+    } catch (e) {
+      if (credencial?.caminho) this.privados?.apagar(credencial.caminho)
+      throw e
+    }
+  }
+
+  async #agendar(d, credencial) {
+    const tipo = String(d.tipo ?? '')
+    if (tipo && !TIPOS_VISITANTE[tipo]) throw erro('tipo', 'Escolha quem é: estudante, docente, investigador ou outro.')
+    if (tipo === 'estudante' && !credencial) throw erro('credencial', 'Os estudantes enviam a credencial da instituição (PDF ou fotografia).')
     const dados = {
+      tipo,
       nome: texto(d.nome, 'nome', 'Nome', { min: 3, max: 150 }), documento: texto(d.documento, 'documento', 'Documento (BI ou passaporte)', { min: 5, max: 40 }).toUpperCase(),
       instituicao: texto(d.instituicao, 'instituicao', 'Instituição', { max: 150 }), contacto: texto(d.contacto, 'contacto', 'Telefone', { min: 9, max: 30 }),
       email: texto(d.email, 'email', 'E-mail', { max: 150 }).toLowerCase(), motivo: texto(d.motivo, 'motivo', 'Motivo da visita', { min: 3, max: 500 }),
@@ -155,7 +208,8 @@ export class ServicoAgendamentos {
     // o mesmo documento não marca duas vezes o mesmo dia
     const repetido = await this.prisma.agendamentoBiblioteca.findFirst({ where: { data: dados.data, documento: dados.documento, canceladoEm: null, estado: { in: ['pendente', 'encaminhado', 'confirmado'] } } })
     if (repetido) throw new Conflito(`Já tem uma visita marcada para este dia (às ${repetido.hora}).`)
-    const a = await this.prisma.agendamentoBiblioteca.create({ data: { ...dados, pessoas, codigo: await this.#codigo() } })
+    const credencialId = await this.#guardarCredencial(credencial)
+    const a = await this.prisma.agendamentoBiblioteca.create({ data: { ...dados, pessoas, credencialId, codigo: await this.#codigo() } })
     await this.#email(a, 'pedido recebido', `Olá, ${a.nome}.\n\nRecebemos o seu pedido de visita. A biblioteca verifica os livros pedidos e o Comandante da Escola decide; guarde o código para consultar a resposta ou cancelar.`)
     this.tempoReal?.avisar('painel', { tipo: 'biblioteca' })
     return this.#publico(a)
@@ -195,9 +249,9 @@ export class ServicoAgendamentos {
     for (const a of l) {
       const e = estadoDe(a)
       if (estado && e !== estado) continue
-      linhas.push({ ...a, estado: e, estadoTexto: ESTADOS[e], verificacao: e === 'pendente' ? await this.#verificar(a.livros) : a.livrosVerificados })
+      linhas.push({ ...a, tipoTexto: TIPOS_VISITANTE[a.tipo] ?? '', temCredencial: Boolean(a.credencialId), estado: e, estadoTexto: ESTADOS[e], verificacao: e === 'pendente' ? await this.#verificar(a.livros) : a.livrosVerificados })
     }
-    return { de: inicio, ate: fim, hoje, agendamentos: linhas, estados: ESTADOS, porVerificar: await this.contarPorConfirmar() }
+    return { de: inicio, ate: fim, hoje, agendamentos: linhas, estados: ESTADOS, tipos: TIPOS_VISITANTE, porVerificar: await this.contarPorConfirmar() }
   }
 
   contarPorConfirmar() {
@@ -237,10 +291,12 @@ export class ServicoAgendamentos {
     const l = await this.prisma.agendamentoBiblioteca.findMany({ where: { estado: 'encaminhado', canceladoEm: null }, orderBy: { encaminhadoEm: 'asc' } })
     return l.map((a) => ({
       colecao: 'visitas_biblioteca', id: String(a.id), titulo: `${a.nome} — ${a.data} às ${a.hora}`, pedidoPor: a.encaminhadoPor, pedidoEm: a.encaminhadoEm?.toISOString?.() ?? a.encaminhadoEm,
-      resumo: [`${a.pessoas} pessoa(s)${a.instituicao ? ` · ${a.instituicao}` : ''} · ${a.documento}`, `Motivo: ${a.motivo}`,
+      resumo: [`${TIPOS_VISITANTE[a.tipo] ? `${TIPOS_VISITANTE[a.tipo]} · ` : ''}${a.pessoas} pessoa(s)${a.instituicao ? ` · ${a.instituicao}` : ''} · ${a.documento}`, `Motivo: ${a.motivo}`,
+        a.credencialId && 'Credencial do estudante: anexada (abrir em baixo).',
         ...(a.livrosVerificados ?? []).map((l) => `• ${l.titulo}: ${l.temos ? 'temos' : 'não temos'}${l.nota ? ` (${l.nota})` : ''}`),
         a.parecer && `Parecer da biblioteca: ${a.parecer}`].filter(Boolean).join('\n'),
       ligacao: '/biblioteca/visitas',
+      anexos: a.credencialId ? [{ nome: 'Credencial do estudante', caminho: `/biblioteca/agendamentos/${a.id}/credencial` }] : [],
     }))
   }
 

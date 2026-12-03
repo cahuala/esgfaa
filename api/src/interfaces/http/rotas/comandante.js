@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import fs from 'node:fs'
 import express from 'express'
 import { z } from 'zod'
 import { Actor } from '../../../dominio/identidade/actor.js'
@@ -76,6 +77,14 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
       }
       if (!['aprovar', 'recusar', 'refazer', 'rejeitar'].includes(decisao)) return res.status(400).json({ erro: 'Decisão desconhecida.', codigo: 'validacao' })
       res.json(await porAprovar.decidir(c, colecao, id, { decisao, motivo }))
+    } catch (e) { next(e) }
+  })
+  // um anexo do que espera por ele (a credencial do estudante numa visita à biblioteca), em base64
+  r.post('/anexo', ...receber(z.object({ colecao: z.literal('visitas_biblioteca'), id: z.string().regex(/^\d{1,12}$/) })), async (req, res, next) => {
+    try {
+      const c = await comandante()
+      const f = await servicos.biblioteca.agendamentos.credencial(c, req.dados.id)
+      res.json({ nome: f.nome, tipo: f.tipo, dados: fs.readFileSync(f.caminho).toString('base64') })
     } catch (e) { next(e) }
   })
   // ---------- o resto do que o Comandante faz em cada sistema ----------

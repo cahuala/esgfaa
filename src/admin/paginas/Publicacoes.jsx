@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../api'
+import { api, obterFicheiro } from '../api'
 import { COLECOES } from '../esquemas'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Painel } from '../componentes/Ui'
 import { PreVisualizacao } from '../editor/Laterais'
@@ -114,6 +114,7 @@ function Publicacoes() {
                   {conta
                     ? <p className="mb-2">{p.email} · {p.tipo === 'conta' ? tx('papel: {0}', { 0: papeis[p.papel] || p.papel }) : tx('de {0} para {1}', { 0: papeis[p.de] || p.de, 1: papeis[p.papel] || p.papel })}</p>
                     : <p className="text-muted mb-2" style={{ whiteSpace: 'pre-wrap' }}>{p.resumo}</p>}
+                  {(p.anexos ?? []).map((a) => <div key={a.caminho} className="small mb-1"><button type="button" className="btn btn-xs btn-white" onClick={() => obterFicheiro(`${a.caminho}?ver=1`, a.nome, { abrir: true }).catch(() => {})}><i className="fa fa-id-card me-1 text-danger" />{tx('Abrir: {0}', { 0: a.nome })}</button></div>)}
                   {p.destino && <div className="small mb-1"><b>{p.colecao === 'comentarios' ? tx('Em:') : tx('Para:')}</b> {p.destino}</div>}
                   {p.ligacao && <div className="small mb-1"><Link to={p.ligacao}><i className={`fa ${p.colecao === 'distribuicao_docente' ? 'fa-print' : p.colecao === 'biblioteca_obras' ? 'fa-book' : p.colecao === 'visitas_biblioteca' ? 'fa-calendar-check' : 'fa-table'} me-1`} />{p.colecao === 'distribuicao_docente' ? tx('Ver e imprimir a lista') : p.colecao === 'biblioteca_obras' ? tx('Ver a ficha da obra') : p.colecao === 'visitas_biblioteca' ? tx('Ver as visitas marcadas') : tx('Ver a pauta completa')}</Link></div>}
                   <div className="small text-muted">{p.colecao === 'comentarios'

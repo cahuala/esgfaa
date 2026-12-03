@@ -175,3 +175,6 @@
 :global(html[data-tema='dark']) .selo.livre { background: rgba(61, 190, 120, .16); color: #62d39a; }
 :global(html[data-tema='dark']) .selo.ocupado { background: rgba(217, 166, 46, .16); color: #e5b850; }
 :global(html[data-tema='dark']) .codigo { color: var(--marca); }
+/* a última visita encontrada pelo BI */
+.conhecido { grid-column: 1 / -1; margin: 0; padding: 8px 12px; border-radius: 8px; background: #e3f4ef; color: #1f6f5f; }
+:global(html[data-tema='dark']) .conhecido { background: rgba(61, 190, 120, .14); color: #62d39a; }

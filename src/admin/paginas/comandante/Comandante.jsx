@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api } from '../../api'
+import { api, obterFicheiro } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import EscolhaPesquisa from '../../componentes/EscolhaPesquisa'
@@ -199,6 +199,7 @@ function Decidir({ itens, sistemas, carregar, setAviso }) {
                 <b>{x.titulo}</b>
                 {x.resumo && <div className="small text-muted" style={{ whiteSpace: 'pre-line', maxHeight: 160, overflow: 'auto' }}>{x.resumo}</div>}
                 <div className="small text-muted">{[x.pedidoPor && tx('pedido por {0}', { 0: x.pedidoPor }), x.pedidoEm && dataHora(x.pedidoEm)].filter(Boolean).join(' · ')}</div>
+                {(x.anexos ?? []).map((a) => <button key={a.caminho} type="button" className="btn btn-xs btn-white mt-1 me-1" onClick={() => obterFicheiro(`/comandante/${x.sistema}/anexo?colecao=${encodeURIComponent(x.colecao)}&id=${encodeURIComponent(x.id)}`, a.nome, { abrir: true }).catch((e) => setAviso({ tipo: 'erro', texto: e.message }))}><i className="fa fa-id-card me-1 text-danger" />{tx('Abrir: {0}', { 0: a.nome })}</button>)}
               </div>
               <div className="d-flex flex-wrap gap-1">
                 {(x.decisoes ?? []).map((dec) => (

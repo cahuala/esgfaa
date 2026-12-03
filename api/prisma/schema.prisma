@@ -1581,6 +1581,9 @@ model AgendamentoBiblioteca {
   hora              String // HH:MM
   pessoas           Int       @default(1)
   motivo            String    @default("")
+  // quem é: estudante | docente | investigador | outro; o estudante envia a credencial (ficheiro privado)
+  tipo              String    @default("")
+  credencialId      String?   @map("credencial_id")
   // os livros que o visitante quer consultar: [{ obraId?, titulo }]
   livros            Json      @default("[]")
   // pendente → encaminhado (o bibliotecário verificou os livros e encaminhou ao Comandante) → confirmado (deferido) |

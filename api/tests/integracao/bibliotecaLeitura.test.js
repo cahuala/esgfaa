@@ -237,4 +237,30 @@ describe('biblioteca: visitas marcadas no site (sem conta)', () => {
     const id = (await bib.get('/api/admin/biblioteca/agendamentos?de=2026-11-02&ate=2026-11-02')).body.agendamentos.find((x) => x.codigo === b.codigo).id
     assert.equal((await bib.post(`/api/admin/biblioteca/agendamentos/${id}/encaminhar`).send({})).status, 409)
   })
+  it('o estudante envia a credencial; vai com o pedido ao Comandante; com o BI, a última visita (telefone escondido)', async () => {
+    const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n')
+    const campos = { tipo: 'estudante', nome: 'Estudante Visitante', documento: '009988LA041', contacto: '923111222', instituicao: 'Academia Militar', data: '2026-11-02', hora: '12:00', pessoas: '1', motivo: 'Trabalho de fim de curso' }
+    // sem credencial, o estudante não marca
+    assert.equal((await amb.http().post('/api/publico/biblioteca/agendamentos').send(campos)).status, 400)
+    let req = amb.http().post('/api/publico/biblioteca/agendamentos')
+    for (const [k, v] of Object.entries(campos)) req = req.field(k, v)
+    req = req.field('livros', JSON.stringify([{ titulo: 'Da Guerra' }])).attach('ficheiro', PDF, { filename: 'credencial.pdf', contentType: 'application/pdf' })
+    const r = await req
+    assert.equal(r.status, 201, JSON.stringify(r.body))
+    const l = (await bib.get('/api/admin/biblioteca/agendamentos?de=2026-11-02&ate=2026-11-02').expect(200)).body
+    const a = l.agendamentos.find((x) => x.codigo === r.body.codigo)
+    assert.equal(a.tipo, 'estudante')
+    assert.equal(a.temCredencial, true)
+    const f = await bib.get(`/api/admin/biblioteca/agendamentos/${a.id}/credencial`).expect(200)
+    assert.equal(f.headers['content-type'], 'application/pdf')
+    await bib.post(`/api/admin/biblioteca/agendamentos/${a.id}/encaminhar`).send({ parecer: 'Credencial válida.' }).expect(200)
+    const item = (await comandante.get('/api/admin/publicacoes').expect(200)).body.find((x) => x.colecao === 'visitas_biblioteca' && x.id === String(a.id))
+    assert.equal(item.anexos.length, 1)
+    await comandante.get(item.anexos[0].caminho.replace(/^/, '/api/admin')).expect(200)
+    // com o BI: o nome e a instituição da última visita; o telefone escondido
+    const v = (await amb.http().get('/api/publico/biblioteca/visitante?documento=009988la041').expect(200)).body
+    assert.deepEqual([v.encontrado, v.nome, v.instituicao, v.tipo], [true, 'Estudante Visitante', 'Academia Militar', 'estudante'])
+    assert.equal(v.contacto.includes('111'), false)
+    assert.equal((await amb.http().get('/api/publico/biblioteca/visitante?documento=000000XX000').expect(200)).body.encontrado, false)
+  })
 })
