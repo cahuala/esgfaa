@@ -8,10 +8,10 @@
      para os administradores e apaga-a, para o instalador começar do zero. Num sistema instalado não apaga nada.
   Não mexe no Sistema de Pessoal (C:\ESG-Pessoal) nem em nenhum serviço.
 #>
-param([ValidateSet('escolar', 'site', 'biblioteca', 'ciberseguranca')][string]$Sistema = 'escolar')
+param([ValidateSet('escolar', 'site', 'biblioteca', 'ciberseguranca', 'comandante')][string]$Sistema = 'escolar')
 $ErrorActionPreference = 'Continue'
 $Pen = Split-Path -Parent $PSScriptRoot
-$Destino = @{ escolar = 'C:\ESG-Gestao-Escolar'; site = 'C:\ESG-Gestao-Site'; biblioteca = 'C:\ESG-Biblioteca'; ciberseguranca = 'C:\ESG-Ciberseguranca' }[$Sistema]
+$Destino = @{ escolar = 'C:\ESG-Gestao-Escolar'; site = 'C:\ESG-Gestao-Site'; biblioteca = 'C:\ESG-Biblioteca'; ciberseguranca = 'C:\ESG-Ciberseguranca'; comandante = 'C:\ESG-Comandante' }[$Sistema]
 $Carimbo = Get-Date -Format 'yyyyMMdd-HHmmss'
 $Reg = Join-Path $Pen 'registos'
 New-Item -ItemType Directory -Force $Reg | Out-Null

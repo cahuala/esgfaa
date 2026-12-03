@@ -20,9 +20,11 @@ $P = @{ nome = 'Pessoal'; env = 'C:\ESG-Pessoal\config\pessoal.env'; pasta = 'C:
 $E = @{ nome = 'Gestão Escolar'; env = 'C:\ESG-Gestao-Escolar\config\escolar.env'; pasta = 'C:\ESG-Gestao-Escolar'; scripts = 'C:\ESG-Gestao-Escolar\sistema\api\scripts'; sistema = 'C:\ESG-Gestao-Escolar\sistema\api' }
 $B = @{ nome = 'Biblioteca'; env = 'C:\ESG-Biblioteca\config\biblioteca.env' }
 $C = @{ nome = 'Cibersegurança'; env = 'C:\ESG-Ciberseguranca\config\ciberseguranca.env' }
+$GSite = @{ nome = 'Gestão do Site'; env = 'C:\ESG-Gestao-Site\config\site.env' }
+$GComandante = @{ nome = 'Sistema do Comandante'; env = 'C:\ESG-Comandante\config\comandante.env' }
 
 Diz 'CONFIGURAÇÕES'
-foreach ($s in $P, $E, $B, $C) {
+foreach ($s in $P, $E, $GSite, $B, $C, $GComandante) {
   if (-not (Test-Path $s.env)) { Diz "  $($s.nome): não está instalado"; continue }
   $porta = LerVar $s.env 'PORT'
   Diz "  $($s.nome): porta $porta — $(Responde $porta) · chave partilhada $(Impressao (LerVar $s.env 'INTEGRACAO_CHAVE')) · Cibersegurança: $(if (LerVar $s.env 'CIBERSEGURANCA_URL') { 'envia por ela' } else { 'não' })$(if ((LerVar $s.env 'CIBERSEGURANCA_CHAVE') -and $s.nome -ne 'Cibersegurança') { ', EXIGE o selo dela' } else { '' })"

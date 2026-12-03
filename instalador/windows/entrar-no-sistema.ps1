@@ -1,5 +1,5 @@
 ﻿<#
-  Entrar nos sistemas da ESG instalados neste servidor (Gestão Escolar, Gestão do Site, Biblioteca, Cibersegurança):
+  Entrar nos sistemas da ESG instalados neste servidor (Gestão Escolar, Gestão do Site, Biblioteca, Cibersegurança, Sistema do Comandante):
   1. mostra o endereço certo do painel de cada um (com a porta: cada sistema tem a sua; sem ela abre-se outro sistema)
      e se o serviço está a correr;
   2. se se pedir, dá uma palavra-passe nova ao administrador de um deles (quando ninguém consegue entrar).
@@ -10,7 +10,8 @@ $Sistemas = @(
   @{ n = 1; nome = 'Sistema de Gestão Escolar'; pasta = 'C:\ESG-Gestao-Escolar'; env = 'escolar.env'; svc = 'ESG-Escolar' },
   @{ n = 2; nome = 'Sistema de Gestão do Site'; pasta = 'C:\ESG-Gestao-Site'; env = 'site.env'; svc = 'ESG-Site' },
   @{ n = 3; nome = 'Sistema de Biblioteca'; pasta = 'C:\ESG-Biblioteca'; env = 'biblioteca.env'; svc = 'ESG-Biblioteca' },
-  @{ n = 4; nome = 'Sistema de Cibersegurança'; pasta = 'C:\ESG-Ciberseguranca'; env = 'ciberseguranca.env'; svc = 'ESG-Ciberseguranca' }
+  @{ n = 4; nome = 'Sistema de Cibersegurança'; pasta = 'C:\ESG-Ciberseguranca'; env = 'ciberseguranca.env'; svc = 'ESG-Ciberseguranca' },
+  @{ n = 5; nome = 'Sistema do Comandante'; pasta = 'C:\ESG-Comandante'; env = 'comandante.env'; svc = 'ESG-Comandante' }
 )
 function LerVar($f, $k) { (Select-String -Path $f -Pattern "^$k=(.*)$" -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 }
 $ip = (Get-NetIPConfiguration -ErrorAction SilentlyContinue | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1).IPv4Address.IPAddress | Select-Object -First 1
