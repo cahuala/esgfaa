@@ -17,6 +17,8 @@ const data = (v) => (v ? new Date(v).toLocaleDateString('pt-PT', { day: 'numeric
 const dataCurta = (v) => (v ? new Date(v).toLocaleDateString('pt-PT') : '')
 
 function Folha({ titulo, tituloRu, voltar, children, rodape }) {
+  // as regras de impressão da folha só valem enquanto ela está no ecrã
+  useEffect(() => { document.body.classList.add('rvf-a-imprimir'); return () => document.body.classList.remove('rvf-a-imprimir') }, [])
   return (
     <div className="rvf-pagina">
       <div className="rvf-acoes">

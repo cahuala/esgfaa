@@ -4,7 +4,7 @@ import Brasao from '../../assets/Logo-ecra.webp'
 import Sede from '../../assets/Escola De Guerra-ecra.webp'
 import CapaRevista from '../../assets/revista-esg-n2-capa.jpg'
 import { API_URL } from '../../conteudo/api'
-import { t as tx } from '../../i18n/linguas'
+import { outraLingua, t as tx } from '../../i18n/linguas'
 import LinguasEntrada from '../../i18n/LinguasEntrada'
 import NaoSouRobo from '../../components/NaoSouRobo/NaoSouRobo'
 import { api } from '../api'
@@ -53,9 +53,9 @@ function Entrar() {
           <div className="news-image" style={{ backgroundImage: `url("${revista ? CapaRevista : Sede}")` }} />
           {revista ? (
             <div className="news-caption entrada-legenda">
-              <span className="entrada-sobretitulo">{tx('Edição Angola — Rússia')} · <span lang="ru">Издание Ангола — Россия</span></span>
+              <span className="entrada-sobretitulo">{tx('Edição Angola — Rússia')} · <span lang={outraLingua('', '').lang}>{outraLingua('Edição Angola — Rússia', 'Издание Ангола — Россия').texto}</span></span>
               <h4 className="caption-title">{tx('Revista da Escola Superior de Guerra')}</h4>
-              <p>{tx('Estratégia · Segurança · Defesa')}<br /><span lang="ru" className="entrada-ru">Стратегия · Безопасность · Оборона</span></p>
+              <p>{tx('Estratégia · Segurança · Defesa')}<br /><span lang={outraLingua('', '').lang} className="entrada-ru">{outraLingua('Estratégia · Segurança · Defesa', 'Стратегия · Безопасность · Оборона').texto}</span></p>
               <span className="entrada-bandeira" aria-hidden="true"><i /><i /><i /></span>
             </div>
           ) : (

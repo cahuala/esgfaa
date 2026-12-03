@@ -38,11 +38,13 @@
 .rvf-assinatura span { display: block; font: 400 8.5pt Georgia, serif; letter-spacing: 0; text-transform: none; color: #6d6a66; }
 .rvf-linha { border-top: .3mm solid #121212; margin-bottom: 2mm; }
 .rvf-rodape { margin-top: auto; padding-top: 6mm; border-top: .2mm solid #d7d2ca; font: 600 7.5pt Inter, Arial, sans-serif; letter-spacing: .08em; color: #8b867f; text-align: center; }
+/* só quando há uma folha no ecrã (a classe no <body>): o resto do painel — e a montagem do número, em 210 × 280 —
+   imprime-se com as suas próprias regras */
+@page folha-a4 { size: A4; margin: 0; }
 @media print {
-  @page { size: A4; margin: 0; }
-  body * { visibility: hidden; }
-  .rvf-folha, .rvf-folha * { visibility: visible; }
-  .rvf-folha { position: absolute; left: 0; top: 0; margin: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.rvf-a-imprimir * { visibility: hidden; }
+  body.rvf-a-imprimir .rvf-folha, body.rvf-a-imprimir .rvf-folha * { visibility: visible; }
+  body.rvf-a-imprimir .rvf-folha { page: folha-a4; position: absolute; left: 0; top: 0; margin: 0; box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .rvf-acoes { display: none; }
 }
 @media (max-width: 900px) { .rvf-folha { width: 100%; min-height: 0; padding: 18px; } }

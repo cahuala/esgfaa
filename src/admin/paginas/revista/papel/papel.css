@@ -95,9 +95,9 @@
 .rv-abertura h1 { font: 900 30pt/1.02 'Playfair Display', Georgia, serif; letter-spacing: -.02em; margin: 3mm 0 4mm; hyphens: manual; }
 .rv-abertura .rv-ent { font: italic 400 12pt/1.42 'Source Serif 4', Georgia, serif; color: #34312d; margin: 0 0 4mm; }
 .rv-abertura .rv-por { display: flex; align-items: center; gap: 3mm; padding: 2.6mm 0; border-top: .2mm solid var(--linha); border-bottom: .2mm solid var(--linha); margin-bottom: 5mm; }
-.rv-abertura .rv-ini { width: 10mm; height: 10mm; border-radius: 50%; background: var(--seccao, var(--verm)); color: #fff; display: grid; place-items: center; font: 700 7.5pt Inter, Arial, sans-serif; flex: 0 0 10mm; }
+.rv-abertura .rv-por .rv-ini { width: 10mm; height: 10mm; border-radius: 50%; background: var(--seccao, var(--verm)); color: #fff; display: grid; place-items: center; font: 700 7.5pt Inter, Arial, sans-serif; flex: 0 0 10mm; }
 .rv-abertura .rv-por b { font: 700 7.4pt Inter, Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
-.rv-abertura .rv-por span { display: block; font: italic 400 8.4pt 'Source Serif 4', Georgia, serif; color: var(--cinza); }
+.rv-abertura .rv-por div > span { display: block; font: italic 400 8.4pt 'Source Serif 4', Georgia, serif; color: var(--cinza); }
 .rv-abertura .rv-chaves { font: 500 7pt Inter, Arial, sans-serif; color: var(--cinza); margin: -2mm 0 4mm; }
 .rv-abertura .rv-chaves b { color: var(--seccao, var(--verm)); letter-spacing: .14em; text-transform: uppercase; font-size: 6.2pt; }
 

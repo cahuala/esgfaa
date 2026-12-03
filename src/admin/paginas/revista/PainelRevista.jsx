@@ -4,7 +4,7 @@ import { api } from '../../api'
 import { useSessao } from '../../sessaoContexto'
 import { Carregando, Erro, Painel } from '../../componentes/Ui'
 import { BarrasClicaveis, CartaoEstado, CartaoNumero } from '../../componentes/PainelCartoes'
-import { t as tx } from '../../../i18n/linguas'
+import { outraLingua, t as tx } from '../../../i18n/linguas'
 import { ESTADOS, LINGUAS, daEquipa, mesAno } from './comum'
 import './revista.css'
 
@@ -29,9 +29,9 @@ export default function PainelRevista() {
     <div className="rv-painel">
       <header className="rv-mancha">
         <div>
-          <span className="rv-mancha-sobre">{tx('Redacção')} · <span lang="ru">Редакция</span></span>
+          <span className="rv-mancha-sobre">{tx('Redacção')} · <span lang={outraLingua('', '').lang}>{outraLingua('Redacção', 'Редакция').texto}</span></span>
           <h1>{tx('Revista da Escola Superior de Guerra')}</h1>
-          <p>{tx('Edição Angola — Rússia')} · <span lang="ru">Издание Ангола — Россия</span> · {tx('Estratégia · Segurança · Defesa')}</p>
+          <p>{tx('Edição Angola — Rússia')} · <span lang={outraLingua('', '').lang}>{outraLingua('Edição Angola — Rússia', 'Издание Ангола — Россия').texto}</span> · {tx('Estratégia · Segurança · Defesa')}</p>
         </div>
         <div className="rv-mancha-ola">{tx('Bem-vindo, {0}', { 0: utilizador?.nome ?? '' })}</div>
       </header>

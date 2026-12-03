@@ -4,7 +4,7 @@ import { useSessao } from './sessaoContexto'
 import { COLECOES, PAGINAS } from './esquemas'
 import Brasao from '../assets/Logo-ecra.webp'
 import Sede from '../assets/Escola De Guerra-ecra.webp'
-import { t as tx } from '../i18n/linguas'
+import { outraLingua, t as tx } from '../i18n/linguas'
 import SeletorLinguaPainel from '../i18n/SeletorLinguaPainel'
 import { api, comSessao, fila } from './api'
 import EstadoLigacao from '../components/EstadoLigacao/EstadoLigacao'
@@ -200,7 +200,7 @@ function Layout({ children }) {
             <img src={Brasao} alt="" className="admin-brasao" />
             <span className="esg-cabecalho-titulo">
               <b>{tx(nomeDoSistema(sistema))}</b>
-              <small>{sistema === 'revista' ? <>{tx('Edição Angola — Rússia')} · <span lang="ru">Ангола — Россия</span></> : tx('Escola Superior de Guerra')}</small>
+              <small>{sistema === 'revista' ? <>{tx('Edição Angola — Rússia')} · <span lang={outraLingua('', '').lang}>{outraLingua('Angola — Rússia', 'Ангола — Россия').texto}</span></> : tx('Escola Superior de Guerra')}</small>
             </span>
           </Link>
           <button type="button" className="navbar-mobile-toggler" onClick={() => setMenuMovel(!menuMovel)} aria-label={tx('Abrir menu')}>

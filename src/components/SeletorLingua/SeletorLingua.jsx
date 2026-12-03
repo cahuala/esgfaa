@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useIdioma } from '../../i18n/contexto'
-import { LINGUAS, t } from '../../i18n/linguas'
+import { LINGUAS, linguasDaqui, t } from '../../i18n/linguas'
 import styles from './SeletorLingua.module.css'
 
 // escolha da língua do site (PT, EN, FR, ES), no cabeçalho
@@ -25,7 +25,7 @@ function SeletorLingua() {
       </button>
       {aberto && (
         <ul className={styles.lista} role="listbox" aria-label={t('Línguas')}>
-          {LINGUAS.map((l) => (
+          {linguasDaqui().map((l) => (
             <li key={l.codigo}>
               <button type="button" role="option" aria-selected={l.codigo === lingua} lang={l.codigo} className={l.codigo === lingua ? styles.ativa : ''} onClick={() => { setAberto(false); if (l.codigo !== lingua) mudar(l.codigo) }}>
                 <b>{l.curto}</b>{l.nome}

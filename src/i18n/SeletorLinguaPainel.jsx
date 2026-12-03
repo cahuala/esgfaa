@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LINGUAS, linguaAtual, mudarLingua, t } from './linguas'
+import { LINGUAS, linguasDaqui, linguaAtual, mudarLingua, t } from './linguas'
 
 // escolha da língua no portal e no painel (barra de topo do Color Admin)
 function SeletorLinguaPainel() {
@@ -19,7 +19,7 @@ function SeletorLinguaPainel() {
       </button>
       {aberto && (
         <div className="dropdown-menu dropdown-menu-end show" style={{ position: 'absolute', right: 0, top: '100%' }} role="listbox" aria-label={t('Línguas')}>
-          {LINGUAS.map((l) => (
+          {linguasDaqui().map((l) => (
             <button key={l.codigo} type="button" role="option" aria-selected={l.codigo === atual.codigo} lang={l.codigo} className={`dropdown-item d-flex gap-2 ${l.codigo === atual.codigo ? 'active' : ''}`} onClick={() => { setAberto(false); if (l.codigo !== atual.codigo) mudarLingua(l.codigo) }}>
               <b style={{ width: 24 }}>{l.curto}</b>{l.nome}
             </button>

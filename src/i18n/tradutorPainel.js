@@ -14,7 +14,8 @@ const LOTE = 250
 
 export function ligarTraducaoDosDados(pedir) {
   const lingua = linguaAtual()
-  if (lingua === 'pt' || typeof MutationObserver === 'undefined') return () => {}
+  // em russo (só a Revista) os textos já estão nas línguas deles: não se traduzem os dados
+  if (lingua === 'pt' || lingua === 'ru' || typeof MutationObserver === 'undefined') return () => {}
   const CHAVE = `esgfaa-traducoes-${lingua}`
   // original -> tradução ('' quando fica igual)
   const memoria = new Map()

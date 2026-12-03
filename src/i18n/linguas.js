@@ -8,17 +8,28 @@ export const LINGUAS = [
   { codigo: 'en', nome: 'English', curto: 'EN', local: 'en-GB' },
   { codigo: 'fr', nome: 'Français', curto: 'FR', local: 'fr-FR' },
   { codigo: 'es', nome: 'Español', curto: 'ES', local: 'es-ES' },
+  // o russo só na Revista (edição Angola — Rússia): as páginas da revista no site e o Sistema da Revista
+  { codigo: 'ru', nome: 'Русский', curto: 'RU', local: 'ru-RU', soRevista: true },
 ]
 const CODIGOS = LINGUAS.map((l) => l.codigo)
+// estamos na Revista? (no site, /Revista…; o Sistema da Revista, em /sistema-revista)
+export function naRevista() {
+  if (typeof window === 'undefined') return false
+  const c = window.location.pathname
+  return /^\/Revista(\/|$)/i.test(c) || c.includes('/sistema-revista') || window.__ESG_SISTEMA__ === 'revista'
+}
+// as línguas para escolher aqui (o russo só na Revista)
+export const linguasDaqui = () => LINGUAS.filter((l) => !l.soRevista || naRevista())
 const CHAVE = 'esgfaa-lingua'
 
 // ?lang=en no endereço ou a escolha anterior; sem isso, português (a língua da Escola)
 export function linguaInicial() {
   try {
     const daUrl = new URLSearchParams(window.location.search || window.location.hash.split('?')[1] || '').get('lang')
-    if (CODIGOS.includes(daUrl)) return daUrl
+    const valida = (c) => CODIGOS.includes(c) && (!LINGUAS.find((l) => l.codigo === c).soRevista || naRevista())
+    if (valida(daUrl)) return daUrl
     const guardada = localStorage.getItem(CHAVE)
-    if (CODIGOS.includes(guardada)) return guardada
+    if (valida(guardada)) return guardada
   } catch { /* sem armazenamento ou fora do navegador */ }
   return 'pt'
 }
@@ -31,6 +42,8 @@ let daInterfaceSemNumeros = new Set()
 const semNumeros = (s) => s.replace(/\{\w+\}/g, '').replace(/[+-]?\d+(?:[.,:]\d+)*\s*%?/g, '').replace(/\s+/g, ' ').trim()
 
 export const linguaAtual = () => atual
+// a outra língua de um título bilingue da Revista: em russo, o português; nas outras, o russo
+export const outraLingua = (pt, ru) => (atual === 'ru' ? { texto: pt, lang: 'pt' } : { texto: ru, lang: 'ru' })
 // texto que já é uma tradução da interface (não vai ao tradutor automático)
 export const eTextoDaInterface = (s) => daInterface.has(s) || s.split(/\s+[·|—]\s+/).every((p) => !/\p{L}{2}/u.test(p) || daInterface.has(p) || daInterfaceSemNumeros.has(semNumeros(p)))
 export const localAtual = () => LINGUAS.find((l) => l.codigo === atual).local
