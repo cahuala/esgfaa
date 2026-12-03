@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FaCheck, FaPaperPlane, FaPlus, FaSearch, FaUpload } from 'react-icons/fa'
 import CabecalhoEditorial from '../../components/CabecalhoEditorial/CabecalhoEditorial'
 import { pedirRevista } from '../../conteudo/revista'
-import { t } from '../../i18n/linguas'
+import { linguaAtual, localAtual, t } from '../../i18n/linguas'
 import ed from '../../styles/editorial.module.css'
 import styles from './RevistaEnviar.module.css'
 import b from '../Biblioteca/Biblioteca.module.css'
@@ -119,7 +119,7 @@ export function RevistaEnviar() {
           <p className={b.ajuda}>{t('O código do envio é:')}</p>
           <div className={b.codigo}>{feito.codigo}</div>
           <p className={b.ajuda}>{t('Guarde-o: com ele e o seu e-mail acompanha o estado do texto. Enviámos-lhe também um e-mail de confirmação.')}</p>
-          <Link to="/Revista/acompanhar" className={ed.botao}><FaSearch aria-hidden="true" /> {t('Acompanhar o envio')}</Link>
+          <Link to={`/Revista/acompanhar?codigo=${encodeURIComponent(feito.codigo)}`} className={ed.botao}><FaSearch aria-hidden="true" /> {t('Acompanhar o envio')}</Link>
         </div>
       </Moldura>
     )
@@ -223,47 +223,145 @@ export function RevistaEnviar() {
   )
 }
 
+const dataLonga = (v) => (v ? new Date(v).toLocaleDateString(localAtual(), { day: 'numeric', month: 'long', year: 'numeric' }) : '')
+const CARTA = {
+  aceite: ['tem o prazer de lhe comunicar que o texto foi aceite para publicação na Revista.', 'Seguir-se-ão a revisão editorial, a tradução e a paginação; será contactado(a) para as provas.'],
+  correcoes: ['comunica que o texto poderá ser aceite depois das correcções indicadas abaixo.', 'Envie a versão corrigida nesta página, com uma nota sobre o que mudou.'],
+  recusada: ['lamenta comunicar que o texto não foi aceite para publicação.', 'Agradecemos o interesse e esperamos novos contributos da sua instituição.'],
+}
+
+/*
+  A área do autor (sem conta: com o código do envio e o e-mail): o percurso do texto com as datas (recebido,
+  avaliação às cegas, decisão dos directores, decisão final), os dados do envio, os pedidos de correcção com os
+  comentários dos avaliadores (sem os nomes) e o envio da versão corrigida, as versões enviadas, o histórico das
+  rondas e a carta da decisão para imprimir ou guardar em PDF. O código e o e-mail ficam nesta sessão do navegador.
+*/
 export function RevistaAcompanhar() {
-  const [f, setF] = useState({ codigo: '', email: '' })
+  const guardado = (() => { try { return JSON.parse(sessionStorage.getItem('revista-envio') || 'null') } catch { return null } })()
+  const daUrl = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('codigo') ?? ''
+  const [f, setF] = useState({ codigo: daUrl || guardado?.codigo || '', email: guardado?.email || '' })
   const [e, setE] = useState(null)
   const [erro, setErro] = useState('')
+  const [aConsultar, setAConsultar] = useState(false)
   const [ficheiro, setFicheiro] = useState(null)
   const [nota, setNota] = useState('')
   const [aviso, setAviso] = useState('')
-  const ver = (ev) => { ev?.preventDefault(); setErro(''); setAviso(''); pedirRevista('/estado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) }).then(setE).catch((x) => { setE(null); setErro(x.message) }) }
+  const [aEnviar, setAEnviar] = useState(false)
+  const ver = useCallback((ev, dados) => {
+    ev?.preventDefault()
+    const d = dados ?? f
+    setErro(''); setAviso(''); setAConsultar(true)
+    pedirRevista('/estado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) })
+      .then((r) => { setE(r); try { sessionStorage.setItem('revista-envio', JSON.stringify(d)) } catch { /* sem armazenamento */ } })
+      .catch((x) => { setE(null); setErro(x.message) }).finally(() => setAConsultar(false))
+  }, [f])
+  // voltou à página na mesma sessão: abre logo o envio
+  useEffect(() => {
+    if (!(guardado?.codigo && guardado?.email && (!daUrl || daUrl === guardado.codigo))) return
+    pedirRevista('/estado', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(guardado) }).then(setE).catch(() => {})
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // a carta imprime-se sozinha (o resto da página fica de fora)
+  useEffect(() => { document.body.classList.add('rv-autor'); return () => document.body.classList.remove('rv-autor') }, [])
   async function corrigir() {
+    setAEnviar(true)
     const fd = new FormData()
     fd.append('codigo', f.codigo); fd.append('email', f.email); fd.append('nota', nota)
     if (ficheiro) fd.append('ficheiro', ficheiro)
-    try { setE(await pedirRevista('/corrigir', { method: 'POST', body: fd })); setFicheiro(null); setNota(''); setAviso(t('Versão corrigida recebida: vai de novo à decisão da direcção.')) } catch (x) { setErro(x.message) }
+    try { setE(await pedirRevista('/corrigir', { method: 'POST', body: fd })); setFicheiro(null); setNota(''); setAviso(t('Versão corrigida recebida: vai de novo à decisão da direcção.')) } catch (x) { setErro(x.message) } finally { setAEnviar(false) }
   }
+  const sair = () => { setE(null); setF({ codigo: '', email: '' }); try { sessionStorage.removeItem('revista-envio') } catch { /* sem armazenamento */ } }
   return (
     <Moldura titulo={t('Acompanhar um envio')} migalha={t('Acompanhar um envio')} entrada={t('Com o código que recebeu e o e-mail usado no envio, veja em que estado está o seu texto e, se a direcção pedir correcções, envie aqui a versão corrigida.')}>
-      <form className={styles.caixa} onSubmit={ver}>
-        <div className={styles.grelha}>
-          <label className={styles.campo}><span>{t('Código do envio')}</span><input className={styles.maiusculas} placeholder="RV-2027-XXXXXX" required value={f.codigo} onChange={(x) => setF({ ...f, codigo: x.target.value })} /></label>
-          <label className={styles.campo}><span>{t('O e-mail usado no envio')}</span><input type="email" required value={f.email} onChange={(x) => setF({ ...f, email: x.target.value })} /></label>
-        </div>
-        <div className={styles.enviarLinha}><span /><button type="submit" className={ed.botao}><FaSearch aria-hidden="true" /> {t('Ver o estado')}</button></div>
-      </form>
+      {!e && (
+        <form className={styles.caixa} onSubmit={ver}>
+          <div className={styles.grelha}>
+            <label className={styles.campo}><span>{t('Código do envio')}</span><input className={styles.maiusculas} placeholder="RV-2027-XXXXXX" required value={f.codigo} onChange={(x) => setF({ ...f, codigo: x.target.value })} /></label>
+            <label className={styles.campo}><span>{t('O e-mail usado no envio')}</span><input type="email" required value={f.email} onChange={(x) => setF({ ...f, email: x.target.value })} /></label>
+          </div>
+          <div className={styles.enviarLinha}><span /><button type="submit" className={ed.botao} disabled={aConsultar}><FaSearch aria-hidden="true" /> {aConsultar ? t('A procurar…') : t('Ver o estado')}</button></div>
+        </form>
+      )}
       {erro && <p className={styles.erro} role="alert">{erro}</p>}
       {aviso && <p className={styles.ok} role="status">{aviso}</p>}
       {e && (
-        <section className={styles.caixa}>
-          <div className={styles.codigoPequeno}>{e.codigo}</div>
-          <h2 className={styles.tituloTexto}>{e.titulo}</h2>
-          <p><strong>{t('Estado')}:</strong> <span className={styles.estado}>{t(e.estadoNome)}</span>{e.ronda > 1 && <span className={styles.fraco}> · {t('versão {n}', { n: e.ronda })}</span>}</p>
-          {e.motivos.length > 0 && <div className={styles.normas}>{e.motivos.map((m, i) => <p key={i}><strong>{t('Direcção da revista')}:</strong> {m}</p>)}</div>}
-          {e.comentarios.length > 0 && <div className={styles.comentarios}>{e.comentarios.map((c, i) => <p key={i}><strong>{c.de}:</strong> {c.texto}</p>)}</div>}
-          {e.podeCorrigir && (
-            <div className={styles.corrigir}>
-              <h3>{t('Enviar a versão corrigida')}</h3>
-              <label className={styles.campo}><span>{t('O texto corrigido (Word ou PDF)')}</span><input type="file" accept=".doc,.docx,.pdf" onChange={(x) => setFicheiro(x.target.files?.[0] ?? null)} /></label>
-              <label className={styles.campo}><span>{t('O que mudou')} <em>({t('opcional')})</em></span><textarea rows={3} value={nota} onChange={(x) => setNota(x.target.value)} /></label>
-              <button type="button" className={ed.botao} disabled={!ficheiro} onClick={corrigir}><FaUpload aria-hidden="true" /> {t('Enviar a versão corrigida')}</button>
+        <div className={styles.autorArea}>
+          <section className={styles.autorCabeca}>
+            <div>
+              <div className={styles.codigoPequeno}>{e.codigo}</div>
+              <h2 className={styles.tituloTexto}>{e.titulo}</h2>
+              <p className={styles.fraco}>{[e.tipo, e.seccao?.[linguaAtual()] ?? e.seccao?.pt, LINGUAS[e.lingua], e.instituicao].filter(Boolean).join(' · ')}</p>
+              {e.autores?.length > 0 && <p className={styles.autoresLinha}>{e.autores.map((a) => a.nome).join(' · ')}</p>}
             </div>
+            <div className={styles.autorEstado}>
+              <span className={`${styles.estado} ${styles[`estado_${e.estado}`] ?? ''}`}>{t(e.estadoNome)}</span>
+              <span className={styles.fraco}>{t('Recebido a {0}', { 0: dataLonga(e.recebidoEm) })}{e.ronda > 1 && ` · ${t('versão {n}', { n: e.ronda })}`}</span>
+              <button type="button" className={styles.outro} onClick={sair}>{t('Ver outro envio')}</button>
+            </div>
+          </section>
+
+          <ol className={styles.percurso} aria-label={t('O percurso do texto')}>
+            {(e.passos ?? []).map((p) => (
+              <li key={p.chave} className={styles[`passo_${p.estado}`]}>
+                <i>{p.estado === 'feito' ? <FaCheck /> : null}</i>
+                <strong>{t(p.nome)}</strong>
+                <span>{p.em ? dataLonga(p.em) : p.estado === 'atual' ? t('em curso') : '—'}</span>
+                {p.nota && <small>{t(p.nota)}</small>}
+              </li>
+            ))}
+          </ol>
+
+          {e.podeCorrigir && (
+            <section className={`${styles.caixa} ${styles.pedido}`}>
+              <h3>{t('A direcção pediu correcções')}</h3>
+              {e.motivos.length > 0 && <div className={styles.normas}>{e.motivos.map((m, i) => <p key={i}><strong>{t('Direcção da revista')}:</strong> {m}</p>)}</div>}
+              {e.comentarios.length > 0 && <div className={styles.comentarios}>{e.comentarios.map((c, i) => <p key={i}><strong>{t(c.de.replace(/\d+$/, '{n}'), { n: i + 1 })}:</strong> {c.texto}</p>)}</div>}
+              <div className={styles.corrigir}>
+                <h3>{t('Enviar a versão corrigida')}</h3>
+                <label className={styles.campo}><span>{t('O texto corrigido (Word ou PDF)')}</span><input type="file" accept=".doc,.docx,.pdf" onChange={(x) => setFicheiro(x.target.files?.[0] ?? null)} /></label>
+                <label className={styles.campo}><span>{t('O que mudou')} <em>({t('opcional')})</em></span><textarea rows={4} value={nota} onChange={(x) => setNota(x.target.value)} placeholder={t('Ex.: Revi a secção 2 como pediu o avaliador 1 e acrescentei as fontes.')} /></label>
+                <button type="button" className={ed.botao} disabled={!ficheiro || aEnviar} onClick={corrigir}><FaUpload aria-hidden="true" /> {aEnviar ? t('A enviar…') : t('Enviar a versão corrigida')}</button>
+              </div>
+            </section>
           )}
-        </section>
+
+          {e.carta && (
+            <section className={`${styles.caixa} ${styles.carta}`} aria-label={t('Carta da decisão')}>
+              <div className={styles.cartaAcoes}><h3>{t('Carta da decisão')}</h3><button type="button" className={styles.outro} onClick={() => window.print()}>{t('Imprimir / guardar em PDF')}</button></div>
+              <div className={styles.cartaFolha}>
+                <div className={styles.cartaCabeca}><b>{t('Revista da Escola Superior de Guerra')}</b><span>{t('Edição Angola — Rússia')}</span></div>
+                <p className={styles.cartaPara}>{t('Ex.mo(a) Senhor(a)')}<br /><b>{e.contactoNome}</b><br />{e.instituicao}</p>
+                <p><b>{t('Assunto')}:</b> «{e.titulo}» ({e.codigo})</p>
+                <p>{t('A Direcção da Revista da Escola Superior de Guerra')} {t(CARTA[e.carta.decisao]?.[0] ?? '')}</p>
+                {e.carta.observacoes.length > 0 && <><h4>{t('Observações da Direcção')}</h4><ul>{e.carta.observacoes.map((m, i) => <li key={i}>{m}</li>)}</ul></>}
+                {e.carta.comentarios.length > 0 && <><h4>{t('Comentários dos avaliadores (anónimos)')}</h4>{e.carta.comentarios.map((c, i) => <p key={i}><b>{t('Avaliador {n}', { n: i + 1 })}:</b> {c.texto}</p>)}</>}
+                <p>{t(CARTA[e.carta.decisao]?.[1] ?? '')}</p>
+                <p>{t('Com os melhores cumprimentos,')}</p>
+                <p className={styles.cartaAssina}>{t('A Direcção da Revista')}<br /><span>{dataLonga(e.carta.em)}</span></p>
+              </div>
+            </section>
+          )}
+
+          <div className={styles.autorDuas}>
+            <section className={styles.caixa}>
+              <h3>{t('As versões que enviou')}</h3>
+              <ol className={styles.versoes}>
+                {(e.versoes ?? []).map((v) => <li key={v.versao}><b>{t('Versão {n}', { n: v.versao })}</b><span>{v.nome}</span><small>{dataLonga(v.em)}{!v.porAutor && ` · ${t('registada pela secretaria')}`}</small></li>)}
+              </ol>
+            </section>
+            <section className={styles.caixa}>
+              <h3>{t('Pareceres e decisões')}</h3>
+              {!(e.rondas ?? []).length && <p className={styles.fraco}>{t('Ainda sem decisão: o texto está no circuito de avaliação.')}</p>}
+              {(e.rondas ?? []).map((r) => (
+                <details key={r.ronda} className={styles.ronda} open={r.ronda === (e.rondas ?? []).length}>
+                  <summary><b>{t('Ronda {n}', { n: r.ronda })}</b> · {t(r.resultadoNome)}{r.em && ` · ${dataLonga(r.em)}`}</summary>
+                  {r.observacoes.map((m, i) => <p key={`o${i}`}><strong>{t('Direcção da revista')}:</strong> {m}</p>)}
+                  {r.comentarios.map((c, i) => <p key={`c${i}`}><strong>{t('Avaliador {n}', { n: i + 1 })}:</strong> {c.texto}</p>)}
+                  {!r.observacoes.length && !r.comentarios.length && <p className={styles.fraco}>{t('Sem comentários.')}</p>}
+                </details>
+              ))}
+            </section>
+          </div>
+        </div>
       )}
     </Moldura>
   )

@@ -6,6 +6,21 @@
   páginas (o sumário) são os do papel.
 */
 export const escapar = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+// o negrito (**…**) e o itálico (*…*) dentro do texto, já escapado
+export const emLinha = (s) => escapar(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\*([^*]+?)\*/g, '<em>$1</em>')
+/*
+  Um parágrafo partido entre páginas não deixa um negrito ou um itálico aberto: fecha-se no fim da primeira parte e
+  reabre-se no princípio da segunda. Devolve [primeira, segunda].
+*/
+export function partirMarcas(primeira, segunda) {
+  const negritos = (primeira.match(/\*\*/g) ?? []).length
+  const italicos = (primeira.replace(/\*\*/g, '').match(/\*/g) ?? []).length
+  let a = primeira
+  let b = segunda
+  if (italicos % 2) { a += '*'; b = `*${b}` }
+  if (negritos % 2) { a += '**'; b = `**${b}` }
+  return [a, b]
+}
 
 // o texto em marcação simples → blocos
 export function blocosDe(texto, imagens = {}) {
@@ -27,12 +42,12 @@ export function blocosDe(texto, imagens = {}) {
 }
 
 export function htmlDoBloco(b) {
-  if (b.tipo === 'h3') return `<h3>${escapar(b.texto)}</h3>`
-  if (b.tipo === 'q') return `<blockquote class="rv-cit"><span class="rv-aspas">“</span>${escapar(b.texto)}</blockquote>`
+  if (b.tipo === 'h3') return `<h3>${emLinha(b.texto)}</h3>`
+  if (b.tipo === 'q') return `<blockquote class="rv-cit"><span class="rv-aspas">“</span>${emLinha(b.texto)}</blockquote>`
   if (b.tipo === 'fig') return `<figure class="rv-fig"><img src="${escapar(b.src)}" alt=""/>${b.legenda ? `<figcaption>${escapar(b.legenda)}</figcaption>` : ''}</figure>`
   if (b.tipo === 'html') return b.html
   const cls = [b.capitular && 'rv-capitular', b.cont && 'rv-cont', b.fim && 'rv-fim'].filter(Boolean).join(' ')
-  return `<p${cls ? ` class="${cls}"` : ''}>${escapar(b.texto)}</p>`
+  return `<p${cls ? ` class="${cls}"` : ''}>${emLinha(b.texto)}</p>`
 }
 
 // a caixa de medir: do tamanho exacto da área (em px), com as mesmas classes que a página
@@ -81,8 +96,9 @@ export function paginar(raiz, blocos, area) {
           if (cabe) lo = meio; else hi = meio - 1
         }
         if (lo >= 4 && palavras.length - lo >= 3) {
-          dentro.push({ ...b, texto: palavras.slice(0, lo).join(' '), fim: false })
-          fila[0] = { ...b, texto: palavras.slice(lo).join(' '), capitular: false, cont: true }
+          const [antes, depois] = partirMarcas(palavras.slice(0, lo).join(' '), palavras.slice(lo).join(' '))
+          dentro.push({ ...b, texto: antes, fim: false })
+          fila[0] = { ...b, texto: depois, capitular: false, cont: true }
         }
       }
       break

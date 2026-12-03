@@ -90,3 +90,53 @@
 :global(html[data-tema='dark']) .erro, :global(html[data-tema='dark']) .autorTirar { color: #ff8a7a !important; }
 :global(html[data-tema='dark']) .erro { background: rgba(255, 110, 90, .12); }
 :global(html[data-tema='dark']) .ok { color: #62d39a; background: rgba(61, 190, 120, .14); }
+
+/* ---------- a área do autor ---------- */
+.autorArea { display: flex; flex-direction: column; gap: 18px; }
+.autorCabeca { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding: 22px 24px; border: 1px solid var(--linha); border-top: 4px solid var(--marca); border-radius: 8px; background: var(--superficie); }
+.autoresLinha { margin: 6px 0 0; font-weight: 600; }
+.autorEstado { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.estado_aceite { background: #1e7d4b !important; }
+.estado_recusada { background: #6d6a66 !important; }
+.estado_correcoes { background: #b7791f !important; }
+.estado_em_avaliacao, .estado_em_decisao { background: #1f5f8b !important; }
+.percurso { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); position: relative; }
+.percurso::before { content: ''; position: absolute; top: 22px; left: 12%; right: 12%; height: 3px; background: var(--linha-forte); }
+.percurso li { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 4px; padding: 0 6px; }
+.percurso i { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; border: 3px solid var(--linha-forte); background: var(--superficie); color: #fff; font-style: normal; z-index: 1; }
+.percurso strong { font-size: 14px; }
+.percurso span { font-size: 12.5px; color: var(--texto-suave); }
+.percurso small { font-size: 12px; color: var(--marca); }
+.passo_feito i { background: #1e7d4b; border-color: #1e7d4b; }
+.passo_atual i { border-color: var(--marca); box-shadow: 0 0 0 6px rgba(229, 57, 23, .14); }
+.passo_atual i::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--marca); }
+.passo_por_fazer { opacity: .6; }
+.pedido { border-color: #b7791f; border-left: 5px solid #b7791f; display: flex; flex-direction: column; gap: 12px; }
+.pedido h3 { margin: 0; font-size: 18px; }
+.autorDuas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.autorDuas h3, .carta h3 { margin: 0 0 12px; font-size: 16px; }
+.versoes { list-style: none; margin: 0; padding: 0; }
+.versoes li { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 8px 0; border-top: 1px solid var(--linha); }
+.versoes li:first-child { border-top: 0; }
+.versoes span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.versoes small { grid-column: 2; color: var(--texto-fraco); font-size: 12px; }
+.ronda { border-top: 1px solid var(--linha); padding: 8px 0; }
+.ronda summary { cursor: pointer; }
+.ronda p { margin: 8px 0 0; font-size: 14px; }
+.cartaAcoes { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.cartaFolha { background: #fff; color: #121212; padding: 28px 34px; border: 1px solid var(--linha); font: 11pt/1.55 'Source Serif 4', Georgia, serif; }
+.cartaFolha h4 { font: 700 11pt 'Playfair Display', Georgia, serif; margin: 14px 0 6px; }
+.cartaCabeca { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 3px solid #a5121b; padding-bottom: 8px; margin-bottom: 18px; }
+.cartaCabeca b { font: 800 16pt 'Playfair Display', Georgia, serif; }
+.cartaCabeca span { font: 700 8pt Inter, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: #a5121b; }
+.cartaPara { margin-left: auto; width: max-content; max-width: 60%; }
+.cartaAssina { margin-top: 26px; text-align: right; font-weight: 700; }
+.cartaAssina span { font-weight: 400; color: #6d6a66; }
+@media (max-width: 760px) { .percurso { grid-template-columns: repeat(2, 1fr); row-gap: 18px; } .percurso::before { display: none; } .autorDuas { grid-template-columns: 1fr; } .autorEstado { align-items: flex-start; } }
+@media print {
+  :global(body.rv-autor) * { visibility: hidden; }
+  :global(body.rv-autor) .cartaFolha, :global(body.rv-autor) .cartaFolha * { visibility: visible; }
+  :global(body.rv-autor) .cartaFolha { position: absolute; left: 0; top: 0; width: 100%; border: 0; }
+}
+.cartaFolha p { margin: 0 0 11px; text-align: justify; }
+.cartaFolha .cartaPara { text-align: left; margin-bottom: 18px; }

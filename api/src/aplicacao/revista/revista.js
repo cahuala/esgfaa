@@ -313,22 +313,55 @@ export class ServicoRevista {
   }
 
   async #doAutor(codigo, email) {
-    const s = await this.prisma.revistaSubmissao.findUnique({ where: { codigo: String(codigo ?? '').trim().toUpperCase() }, include: { avaliacoes: true, decisoes: true } })
+    const s = await this.prisma.revistaSubmissao.findUnique({ where: { codigo: String(codigo ?? '').trim().toUpperCase() }, include: { avaliacoes: true, decisoes: true, ficheiros: { orderBy: { versao: 'asc' } }, seccao: true } })
     // a mesma resposta para «não existe» e «e-mail errado» (não se adivinham códigos)
     if (!s || s.contactoEmail !== String(email ?? '').trim().toLowerCase()) throw new NaoEncontrado('Não encontrámos nenhum envio com esse código e esse e-mail.')
     return s
   }
 
-  // o autor vê o estado (e, quando lhe pedem correcções ou recusam, os comentários para ele — sem os nomes)
+  /*
+    A área do autor (com o código e o e-mail): o estado, o percurso do texto (recebido, avaliação às cegas, decisão
+    dos directores, decisão final) com as datas, as versões que enviou, os comentários dos avaliadores de cada ronda
+    (sem os nomes) e as observações da direcção, e a carta da decisão. Nunca os nomes dos avaliadores nem dos directores.
+  */
   async estadoParaAutor({ codigo, email }) {
     const s = await this.#doAutor(codigo, email)
-    // os comentários dos avaliadores da última ronda avaliada (sem os nomes) e os motivos dos directores
     const rondaAvaliada = Math.max(0, ...s.avaliacoes.filter((a) => a.estado === 'entregue').map((a) => a.ronda))
     const comentarios = ['correcoes', 'recusada', 'aceite'].includes(s.estado)
       ? s.avaliacoes.filter((a) => a.estado === 'entregue' && a.ronda === rondaAvaliada && a.paraAutor).map((a, i) => ({ de: `Avaliador ${i + 1}`, texto: a.paraAutor }))
       : []
     const motivos = s.decisoes.filter((d) => d.ronda === s.ronda && d.decisao !== 'aprovar' && d.motivo).map((d) => d.motivo)
-    return { codigo: s.codigo, titulo: s.titulo, estado: s.estado, estadoNome: ESTADOS[s.estado], recebidoEm: s.criadoEm, ronda: s.ronda, comentarios, motivos, podeCorrigir: s.estado === 'correcoes' }
+    // os comentários e as observações de cada ronda já decidida (a ronda em curso só quando já tem decisão)
+    const rondas = []
+    for (let r = 1; r <= s.ronda; r++) {
+      const dec = s.decisoes.filter((d) => d.ronda === r)
+      const fechada = r < s.ronda || ['correcoes', 'recusada', 'aceite'].includes(s.estado)
+      if (!fechada) continue
+      const av = s.avaliacoes.filter((a) => a.ronda === r && a.estado === 'entregue' && a.paraAutor)
+      const resultado = r < s.ronda ? 'correcoes' : s.estado
+      rondas.push({ ronda: r, resultado, resultadoNome: ESTADOS[resultado], em: dec.length ? dec.map((d) => d.em).sort((x, y) => x - y).at(-1) : null, comentarios: av.map((a, i) => ({ de: `Avaliador ${i + 1}`, texto: a.paraAutor })), observacoes: dec.filter((d) => d.decisao !== 'aprovar' && d.motivo).map((d) => d.motivo) })
+    }
+    // o percurso: cada passo com a data em que aconteceu (sem quem)
+    const primeiraAv = s.avaliacoes.map((a) => a.pedidaEm).sort((x, y) => x - y)[0] ?? null
+    const ultimoParecer = s.avaliacoes.filter((a) => a.entregueEm).map((a) => a.entregueEm).sort((x, y) => x - y).at(-1) ?? null
+    const decidido = ['aceite', 'recusada'].includes(s.estado)
+    const ordem = ['recebida', 'em_avaliacao', 'em_decisao', 'decidido']
+    const agora = decidido ? 3 : s.estado === 'correcoes' ? 2 : Math.max(0, ordem.indexOf(s.estado))
+    const passos = [
+      { chave: 'recebida', nome: 'Recebido', em: s.criadoEm },
+      { chave: 'em_avaliacao', nome: 'Avaliação às cegas', em: primeiraAv, nota: s.avaliacoes.length ? `${s.avaliacoes.filter((a) => a.estado === 'entregue').length} parecer(es) entregue(s)` : '' },
+      { chave: 'em_decisao', nome: 'Decisão dos directores', em: ultimoParecer, nota: s.estado === 'correcoes' ? 'Pedidas correcções: envie a versão corrigida' : '' },
+      { chave: 'decidido', nome: s.estado === 'recusada' ? 'Não aceite' : 'Aceite para publicação', em: decidido ? s.decisoes.map((d) => d.em).sort((x, y) => x - y).at(-1) ?? s.atualizadoEm : null },
+    ].map((p, i) => ({ ...p, estado: i < agora || (i === agora && decidido) ? 'feito' : i === agora ? 'atual' : 'por_fazer' }))
+    const tipos = await this.tipos()
+    return {
+      codigo: s.codigo, titulo: s.titulo, estado: s.estado, estadoNome: ESTADOS[s.estado], recebidoEm: s.criadoEm, atualizadoEm: s.atualizadoEm, ronda: s.ronda,
+      tipo: tipos[s.tipo] ?? s.tipo, seccao: s.seccao?.nome ?? null, lingua: s.lingua, instituicao: s.instituicao, autores: (s.autores ?? []).map((a) => ({ nome: a.nome, instituicao: a.instituicao ?? '' })), contactoNome: s.contactoNome,
+      versoes: s.ficheiros.map((f) => ({ versao: f.versao, nome: f.nome, em: f.criadoEm, porAutor: f.enviadoPor === 'autor' })),
+      passos, rondas, comentarios, motivos, podeCorrigir: s.estado === 'correcoes',
+      // a carta da decisão (quando há decisão): o texto para imprimir no site
+      carta: ['correcoes', 'recusada', 'aceite'].includes(s.estado) ? { decisao: s.estado, em: rondas.at(-1)?.em ?? s.atualizadoEm, observacoes: motivos, comentarios } : null,
+    }
   }
 
   // a versão corrigida, quando os directores a pediram: nova ronda de decisão

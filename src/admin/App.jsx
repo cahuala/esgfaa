@@ -1,7 +1,8 @@
-import { Fragment } from 'react'
+import { Fragment, lazy, Suspense } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { useSessao } from './sessaoContexto'
 import Layout from './Layout'
+import { Carregando } from './componentes/Ui'
 import { LigacoesComandante, PainelComandante } from './paginas/comandante/Comandante'
 import ListaDocentes from './paginas/academico/ListaDocentes'
 import Entrar from './paginas/Entrar'
@@ -90,6 +91,8 @@ import Papeis from './paginas/Papeis'
 import Estatisticas from './paginas/Estatisticas'
 import JanelaDialogo from '../portal/JanelaDialogo'
 import FichaConta from './paginas/pessoal/FichaConta'
+// o editor do artigo (com o TipTap) só se carrega quando se abre
+const EditorArtigo = lazy(() => import('./paginas/revista/EditorArtigo'))
 
 // recria a página (e o seu estado) quando muda a coleção, o item ou a página editada
 function PorEndereco({ children }) {
@@ -125,6 +128,7 @@ function App() {
         {(pode('revista.ver') || pode('revista.avaliar')) && <Route path="/revista" element={<PainelRevista />} />}
         {daEquipa(pode) && <Route path="/revista/textos" element={<TextosRevista />} />}
         {daEquipa(pode) && <Route path="/revista/textos/:id" element={<TextoRevista />} />}
+        {daEquipa(pode) && <Route path="/revista/textos/:id/editor" element={<Suspense fallback={<Carregando />}><EditorArtigo /></Suspense>} />}
         {daEquipa(pode) && <Route path="/revista/textos/:id/folha-rosto" element={<FolhaRosto />} />}
         {daEquipa(pode) && <Route path="/revista/textos/:id/carta" element={<CartaDecisao />} />}
         {pode('revista.avaliar') && <Route path="/revista/avaliacoes/:id/folha" element={<FolhaAvaliacao />} />}

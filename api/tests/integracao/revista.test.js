@@ -119,6 +119,18 @@ describe('Revista: envio, avaliação às cegas e decisão dos dois directores',
     await editor.delete(`/api/admin/revista/seccoes/${nova.id}`).expect(200)
     assert.equal((await avaliador.post('/api/admin/revista/seccoes').send({ nome: { pt: 'Não pode' } })).status, 403)
   })
+  it('a área do autor: o percurso com as datas, as versões, os comentários de cada ronda e a carta — sem nomes', async () => {
+    const e = (await amb.http().post('/api/revista/estado').send({ codigo, email: 'autor@instituto.ao' }).expect(200)).body
+    assert.deepEqual(e.passos.map((p) => p.chave), ['recebida', 'em_avaliacao', 'em_decisao', 'decidido'])
+    assert.ok(e.passos[0].em && e.passos[0].estado === 'feito')
+    assert.ok(e.versoes.length >= 2, 'a versão corrigida também')
+    assert.ok(e.rondas.length >= 1 && e.rondas[0].resultado === 'correcoes')
+    if (e.estado === 'aceite') assert.equal(e.carta.decisao, 'aceite')
+    // nunca os nomes dos avaliadores nem dos directores
+    const tudo = JSON.stringify(e)
+    for (const u of [contaAval, contaDir1, contaDir2].filter(Boolean)) assert.equal(tudo.includes(u.nome), false)
+  })
+
   it('os tipos de texto mudam-se no painel: acrescentar, mudar o nome; um tipo com textos não se apaga', async () => {
     const atuais = (await editor.get('/api/admin/revista/tipos').expect(200)).body
     assert.equal(atuais.artigo, 'Artigo científico')
