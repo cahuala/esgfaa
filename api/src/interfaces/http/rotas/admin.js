@@ -121,6 +121,7 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
     r.get('/comandante/ligacoes', async (req, res) => res.json(await cmd.ligacoes(ctx(req))))
     r.put('/comandante/ligacoes', validar({ body: z.object({ sistemas: z.array(z.object({ sistema: z.string().max(20), api: z.string().max(300).default(''), painel: z.string().max(300).default('') })).max(10) }) }), async (req, res) => res.json(await cmd.guardarLigacoes(ctx(req), req.dados.body.sistemas)))
     r.get('/comandante/pendentes', async (req, res) => res.json(await cmd.pendentes(ctx(req))))
+    r.post('/comandante/detectar', async (req, res) => res.json(await cmd.detectar(ctx(req))))
     r.get('/comandante/geral', async (req, res) => res.json(await cmd.geral(ctx(req))))
     const pSis = z.object({ sistema: z.string().max(20) })
     r.get('/comandante/:sistema/estudantes', validar({ params: pSis, query: z.object({ anoLetivo: z.string().regex(/^\d{4}\/\d{4}$/).optional(), turmaId: z.coerce.number().int().positive().optional() }) }), async (req, res) => res.json(await cmd.estudantes(ctx(req), req.dados.params.sistema, req.dados.query)))

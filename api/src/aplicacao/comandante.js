@@ -13,6 +13,17 @@ export const SISTEMAS = {
   pessoal: 'Pessoal e Quadros', escolar: 'Gestão Escolar', site: 'Gestão do Site', biblioteca: 'Biblioteca', revista: 'Revista', ciberseguranca: 'Cibersegurança',
 }
 const CHAVE = 'comandante-ligacoes'
+/*
+  Os endereços por omissão: cada sistema na sua porta deste servidor (como o instalador os põe) e o painel no seu
+  domínio; a Revista, no servidor online. Valem enquanto o Comandante não escrever outro endereço em «Ligações».
+*/
+const PADRAO = {
+  pessoal: { api: 'http://127.0.0.1:3002', painel: '' },
+  escolar: { api: 'http://127.0.0.1:3001', painel: 'https://escolar.esg.emfaa.gov.ao/painel' },
+  site: { api: 'http://127.0.0.1:3003', painel: 'https://gestao-site.esg.emfaa.gov.ao/painel' },
+  biblioteca: { api: 'http://127.0.0.1:3004', painel: 'https://biblioteca.esg.emfaa.gov.ao/painel' },
+  ciberseguranca: { api: 'http://127.0.0.1:3005', painel: 'https://ciberseguranca.esg.emfaa.gov.ao/painel' },
+}
 const url = (v) => { const t = String(v ?? '').trim().replace(/\/$/, ''); if (!t) return ''; try { const u = new URL(t); return /^https?:$/.test(u.protocol) ? u.href.replace(/\/$/, '') : null } catch { return null } }
 
 export class ServicoComandante {
@@ -24,8 +35,36 @@ export class ServicoComandante {
     if (ctx.actor?.papel !== 'comandante') throw new SemPermissao('Só o Comandante.')
   }
 
+  // as ligações gravadas; sem nenhuma gravada (a primeira vez), os endereços deste servidor
   async #ligacoes() {
-    return (await this.paginas.ler(CHAVE)) ?? {}
+    const g = await this.paginas.ler(CHAVE)
+    if (g && Object.keys(g).length) return g
+    if (this.config.sistema !== 'comandante') return {}
+    const online = String(this.config.replicacao?.url ?? '').replace(/\/$/, '')
+    return { ...PADRAO, ...(online ? { revista: { api: `${online}/sistema-revista`, painel: `${online}/sistema-revista` } } : {}) }
+  }
+
+  // detectar os sistemas: quais respondem no endereço que está nas ligações (e no endereço por omissão deste servidor)
+  async detectar(ctx) {
+    this.#exigir(ctx)
+    const g = await this.#ligacoes()
+    const tentar = async (api) => {
+      if (!api) return { responde: false, erro: 'sem endereço' }
+      try {
+        const r = await this.buscar(`${api}/api/saude`, { signal: AbortSignal.timeout(4000) })
+        const j = await r.json().catch(() => ({}))
+        return { responde: r.ok, sistemaQueResponde: j.sistema ?? '', erro: r.ok ? '' : `respondeu ${r.status}` }
+      } catch (e) {
+        return { responde: false, erro: e.name === 'TimeoutError' ? 'não respondeu em 4 segundos' : String(e.cause?.code || e.message).slice(0, 120) }
+      }
+    }
+    return {
+      sistemas: await Promise.all(Object.entries(SISTEMAS).map(async ([k, nome]) => {
+        const api = g[k]?.api || PADRAO[k]?.api || ''
+        return { sistema: k, nome, api, painel: g[k]?.painel || PADRAO[k]?.painel || '', ...(await tentar(api)) }
+      })),
+      chave: Boolean(this.config.chaveIntegracaoPessoal),
+    }
   }
 
   async ligacoes(ctx) {

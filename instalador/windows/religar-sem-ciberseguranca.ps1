@@ -17,7 +17,8 @@ $Sistemas = @(
   @{ nome = 'Sistema de Pessoal'; env = 'C:\ESG-Pessoal\config\pessoal.env'; svc = 'ESG-Pessoal' },
   @{ nome = 'Sistema de Gestão Escolar'; env = 'C:\ESG-Gestao-Escolar\config\escolar.env'; svc = 'ESG-Escolar' },
   @{ nome = 'Sistema de Gestão do Site'; env = 'C:\ESG-Gestao-Site\config\site.env'; svc = 'ESG-Site' },
-  @{ nome = 'Sistema de Biblioteca'; env = 'C:\ESG-Biblioteca\config\biblioteca.env'; svc = 'ESG-Biblioteca' }
+  @{ nome = 'Sistema de Biblioteca'; env = 'C:\ESG-Biblioteca\config\biblioteca.env'; svc = 'ESG-Biblioteca' },
+  @{ nome = 'Sistema do Comandante'; env = 'C:\ESG-Comandante\config\comandante.env'; svc = 'ESG-Comandante' }
 )
 $CiberEnv = 'C:\ESG-Ciberseguranca\config\ciberseguranca.env'
 function LerVar($f, $n) { if (Test-Path $f) { (Select-String -Path $f -Pattern "^$n=(.*)$" -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }

@@ -102,3 +102,26 @@ describe('Sistema do Comandante: o que espera por ele em todos os sistemas, num 
     assert.equal((await ensino.get('/api/admin/comandante/escolar/estudantes')).status, 403)
   })
 })
+
+describe('Sistema do Comandante instalado: encontra os sistemas deste servidor', () => {
+  let amb
+  after(() => amb?.fechar())
+  it('sem ligações gravadas, os endereços deste servidor; «Detectar» diz quem responde; a Cibersegurança vigia-o', async () => {
+    // só a Gestão Escolar (porta 3001) responde neste ensaio
+    const buscarComandante = async (url) => (url.startsWith('http://127.0.0.1:3001/') ? { ok: true, status: 200, json: async () => ({ ok: true, sistema: 'escolar' }) } : Promise.reject(Object.assign(new Error('fetch failed'), { cause: { code: 'ECONNREFUSED' } })))
+    amb = await criarAmbiente({ env: { SISTEMA: 'comandante', INTEGRACAO_CHAVE: CHAVE, REPLICACAO_URL: 'https://portal.exemplo.ao' }, externos: { buscarComandante } })
+    const cmd = amb.com((await amb.oComandante()).token)
+    const l = (await cmd.get('/api/admin/comandante/ligacoes').expect(200)).body
+    assert.equal(l.sistemas.find((x) => x.sistema === 'escolar').api, 'http://127.0.0.1:3001')
+    assert.equal(l.sistemas.find((x) => x.sistema === 'pessoal').api, 'http://127.0.0.1:3002')
+    assert.equal(l.sistemas.find((x) => x.sistema === 'revista').api, 'https://portal.exemplo.ao/sistema-revista')
+    const d = (await cmd.post('/api/admin/comandante/detectar').expect(200)).body
+    assert.equal(d.sistemas.find((x) => x.sistema === 'escolar').responde, true)
+    const b = d.sistemas.find((x) => x.sistema === 'biblioteca')
+    assert.deepEqual([b.responde, b.erro], [false, 'ECONNREFUSED'])
+    // a lista da Cibersegurança, mesmo gravada antes, passa a ter o Sistema do Comandante
+    await amb.contentor.repositorios.paginas.guardar('monitorizacao-sistemas', { sistemas: [{ id: 'escolar', nome: 'Gestão Escolar', tipo: 'escolar', dominio: '', endereco: 'http://127.0.0.1:3001' }] }, null)
+    const lista = await amb.contentor.servicos.monitorizacao.lista()
+    assert.deepEqual(lista.map((x) => x.tipo), ['escolar', 'comandante'])
+  })
+})

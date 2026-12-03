@@ -729,7 +729,8 @@ if ($Sistema -eq 'biblioteca' -and (Test-Path $EscolarEnv)) {
 # a passagem da Cibersegurança (decisão da Escola): toda a comunicação entre os sistemas deste servidor passa por ela,
 # que verifica cada pedido e só então o entrega; os sistemas só aceitam o que traz o selo dela (CIBERSEGURANCA_CHAVE)
 $CiberEnv = 'C:\ESG-Ciberseguranca\config\ciberseguranca.env'
-$OutrosEnv = @{ 'ESG-Escolar' = 'C:\ESG-Gestao-Escolar\config\escolar.env'; 'ESG-Site' = 'C:\ESG-Gestao-Site\config\site.env'; 'ESG-Biblioteca' = 'C:\ESG-Biblioteca\config\biblioteca.env'; 'ESG-Pessoal' = $PessoalEnv }
+# (o Sistema do Comandante também: pergunta a todos pela Cibersegurança, e os outros só aceitam o que traz o selo dela)
+$OutrosEnv = @{ 'ESG-Escolar' = 'C:\ESG-Gestao-Escolar\config\escolar.env'; 'ESG-Site' = 'C:\ESG-Gestao-Site\config\site.env'; 'ESG-Biblioteca' = 'C:\ESG-Biblioteca\config\biblioteca.env'; 'ESG-Comandante' = 'C:\ESG-Comandante\config\comandante.env'; 'ESG-Pessoal' = $PessoalEnv }
 function LerVar($f, $n) { if (Test-Path $f) { (Select-String -Path $f -Pattern "^$n=(.*)$" -ErrorAction SilentlyContinue).Matches | Where-Object { $_ } | ForEach-Object { $_.Groups[1].Value.Trim() } | Select-Object -First 1 } }
 function PorVar($f, [hashtable]$v) {
   $l = @(Get-Content $f -Encoding UTF8); $mudou = $false
@@ -750,7 +751,8 @@ if ($Sistema -eq 'ciberseguranca') {
     $rep = LerVar $f 'REPLICACAO_URL'
     if ($rep) { $online += $rep.TrimEnd('/') }
   }
-  $destinos = @($destinos + $online | Select-Object -Unique)
+  # a própria Cibersegurança também é destino (o Sistema do Comandante pergunta-lhe pela passagem)
+  $destinos = @($destinos + "http://127.0.0.1:$PortaApi" + $online | Select-Object -Unique)
   $chaveInt = LerVar $PessoalEnv 'INTEGRACAO_CHAVE'; if (-not $chaveInt) { $chaveInt = LerVar 'C:\ESG-Gestao-Escolar\config\escolar.env' 'INTEGRACAO_CHAVE' }
   $chaveRep = LerVar 'C:\ESG-Gestao-Escolar\config\escolar.env' 'REPLICACAO_CHAVE'
   [void](PorVar $EnvFicheiro @{ CIBERSEGURANCA_CHAVE = $chaveCiber; CIBERSEGURANCA_DESTINOS = ($destinos -join ','); INTEGRACAO_CHAVE = $chaveInt; REPLICACAO_CHAVE = $chaveRep })

@@ -10,7 +10,7 @@ import { assinar } from '../infraestrutura/replicacao/motor.js'
   só diz se responde (/api/saude). A lista dos sistemas (nome, domínio e o endereço para os contactar) muda-se no ecrã.
 */
 const CHAVE_LISTA = 'monitorizacao-sistemas'
-const TIPOS = { pessoal: 'Sistema de Gestão de Pessoal', escolar: 'Sistema de Gestão Escolar', site: 'Sistema de Gestão do Site', biblioteca: 'Sistema de Biblioteca', online: 'Servidor online (site público e Portal)', ciberseguranca: 'Sistema de Cibersegurança', completo: 'Sistema completo' }
+const TIPOS = { pessoal: 'Sistema de Gestão de Pessoal', escolar: 'Sistema de Gestão Escolar', site: 'Sistema de Gestão do Site', biblioteca: 'Sistema de Biblioteca', online: 'Servidor online (site público e Portal)', ciberseguranca: 'Sistema de Cibersegurança', comandante: 'Sistema do Comandante', completo: 'Sistema completo' }
 // os conteúdos do site que se acompanham (notícias, eventos, páginas…)
 const COLECOES_SITE = { noticias: 'Notícia', eventos: 'Evento', artigos: 'Artigo', cursos: 'Curso', pessoas: 'Pessoa', revistas: 'Revista', publicidade: 'Publicidade' }
 
@@ -24,8 +24,11 @@ export function sistemasPorOmissao(config) {
     { id: 'biblioteca', nome: TIPOS.biblioteca, tipo: 'biblioteca', dominio: 'biblioteca.esg.emfaa.gov.ao', endereco: 'http://127.0.0.1:3004' },
     { id: 'online', nome: TIPOS.online, tipo: 'online', dominio: new URL(online).host, endereco: online },
     { id: 'ciberseguranca', nome: TIPOS.ciberseguranca, tipo: 'ciberseguranca', dominio: 'ciberseguranca.esg.emfaa.gov.ao', endereco: 'http://127.0.0.1:3005' },
+    { id: 'comandante', nome: TIPOS.comandante, tipo: 'comandante', dominio: 'comandante.esg.emfaa.gov.ao', endereco: 'http://127.0.0.1:3006' },
   ]
 }
+// sistemas que passaram a existir depois de a lista ter sido gravada: entram na lista gravada (com o endereço por omissão)
+const NOVOS = ['comandante']
 
 export class ServicoMonitorizacao {
   constructor({ config, prisma, seguranca, replicacao = null, paginas, auditoria, fetch: buscar = globalThis.fetch, relogio, estadoCopias = () => null }) {
@@ -59,7 +62,9 @@ export class ServicoMonitorizacao {
 
   async lista() {
     const guardada = await this.paginas.ler(CHAVE_LISTA)
-    return Array.isArray(guardada?.sistemas) && guardada.sistemas.length ? guardada.sistemas : sistemasPorOmissao(this.config)
+    if (!(Array.isArray(guardada?.sistemas) && guardada.sistemas.length)) return sistemasPorOmissao(this.config)
+    const faltam = sistemasPorOmissao(this.config).filter((d) => NOVOS.includes(d.tipo) && !guardada.sistemas.some((g) => g.tipo === d.tipo))
+    return [...guardada.sistemas, ...faltam]
   }
 
   async guardarLista(ctx, sistemas) {

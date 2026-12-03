@@ -265,7 +265,9 @@ describe('Sistemas separados: Gestão Escolar, Gestão do Site e servidor online
         { nome: 'Sistema de Biblioteca', tipo: 'biblioteca', dominio: 'biblioteca.esg.emfaa.gov.ao', endereco: 'http://127.0.0.1:3004' },
       ] }).expect(200)
       const m = (await ciber.http().get('/api/admin/monitorizacao').set(auth).expect(200)).body
-      assert.deepEqual(m.sistemas.map((x) => x.ok), [true, true, true, false])
+      // o Sistema do Comandante entra sozinho na lista gravada (aqui não responde)
+      assert.deepEqual(m.sistemas.map((x) => x.ok), [true, true, true, false, false])
+      assert.equal(m.sistemas[4].tipo, 'comandante')
       // a comunicação: as trocas que a Gestão Escolar e o servidor online registaram, de quem para quem e o quê
       assert.ok(m.trocas.some((t) => t.de === 'escolar' && t.para === 'online'), JSON.stringify(m.trocas.slice(0, 2)))
       assert.ok(m.trocas.some((t) => t.para === 'online' && Object.keys({ ...t.enviado, ...t.recebido }).length))

@@ -359,9 +359,21 @@ export function LigacoesComandante() {
   const [d, setD] = useState(null)
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState(null)
+  const [estado, setEstado] = useState({}) // por sistema: { responde, erro }
+  const [aDetectar, setADetectar] = useState(false)
   useEffect(() => { api('/comandante/ligacoes').then(setD).catch((e) => setErro(e.message)) }, [])
   if (erro) return <Erro texto={erro} />
   if (!d) return <Carregando />
+  // detectar: os endereços deste servidor onde ainda não há nenhum, e quais respondem
+  const detectar = () => {
+    setADetectar(true)
+    api('/comandante/detectar', { metodo: 'POST' }).then((r) => {
+      setEstado(Object.fromEntries(r.sistemas.map((x) => [x.sistema, x])))
+      setD((atual) => ({ ...atual, sistemas: atual.sistemas.map((s) => { const x = r.sistemas.find((y) => y.sistema === s.sistema); return x ? { ...s, api: s.api || x.api, painel: s.painel || x.painel } : s }) }))
+      const n = r.sistemas.filter((x) => x.responde).length
+      setAviso({ tipo: n ? undefined : 'erro', texto: tx('{0} de {1} sistema(s) respondem. Confira e carregue em «Guardar».', { 0: n, 1: r.sistemas.length }) })
+    }).catch((e) => setAviso({ tipo: 'erro', texto: e.message })).finally(() => setADetectar(false))
+  }
   const mudar = (i, k, v) => setD({ ...d, sistemas: d.sistemas.map((s, j) => (j === i ? { ...s, [k]: v } : s)) })
   const guardar = () => api('/comandante/ligacoes', { metodo: 'PUT', corpo: { sistemas: d.sistemas.map(({ sistema, api: a, painel }) => ({ sistema, api: a, painel })) } }).then((x) => { setD(x); setAviso({ texto: tx('Ligações guardadas.') }) }).catch((e) => setAviso({ tipo: 'erro', texto: e.message }))
   return (
@@ -373,19 +385,24 @@ export function LigacoesComandante() {
         <p className="small text-muted">{tx('Para cada sistema: o endereço da API (ex.: http://10.0.0.5:3001) e o do painel (para abrir os assuntos). Os pedidos vão assinados com a chave que os sistemas partilham{0}.', { 0: d.ciberseguranca ? tx(' e passam pela Cibersegurança') : '' })}</p>
         <div className="table-responsive">
           <table className="table align-middle">
-            <thead><tr><th>{tx('Sistema')}</th><th>{tx('Endereço da API')}</th><th>{tx('Endereço do painel')}</th></tr></thead>
+            <thead><tr><th>{tx('Sistema')}</th><th>{tx('Endereço da API')}</th><th>{tx('Endereço do painel')}</th><th>{tx('Estado')}</th></tr></thead>
             <tbody>
               {d.sistemas.map((s, i) => (
                 <tr key={s.sistema}>
                   <td className="fw-bold text-nowrap"><i className={`fa ${ICONES[s.sistema]} me-2`} style={{ color: CORES[s.sistema] }} />{s.nome}</td>
                   <td><input className="form-control form-control-sm" value={s.api} onChange={(e) => mudar(i, 'api', e.target.value)} placeholder="http://…" aria-label={tx('API de {0}', { 0: s.nome })} /></td>
                   <td><input className="form-control form-control-sm" value={s.painel} onChange={(e) => mudar(i, 'painel', e.target.value)} placeholder="http://…" aria-label={tx('Painel de {0}', { 0: s.nome })} /></td>
+                  <td className="small text-nowrap">{estado[s.sistema] ? (estado[s.sistema].responde ? <span className="badge bg-success"><i className="fa fa-check me-1" />{tx('responde')}</span> : <span className="text-danger" title={estado[s.sistema].erro}><i className="fa fa-times-circle me-1" />{estado[s.sistema].erro}</span>) : <span className="text-muted">—</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <button type="button" className="btn btn-theme" onClick={guardar}><i className="fa fa-save me-1" />{tx('Guardar')}</button>
+        <div className="d-flex gap-2">
+          <button type="button" className="btn btn-white" onClick={detectar} disabled={aDetectar}><i className={`fa ${aDetectar ? 'fa-spinner fa-spin' : 'fa-satellite-dish'} me-1`} />{tx('Detectar os sistemas')}</button>
+          <button type="button" className="btn btn-theme" onClick={guardar}><i className="fa fa-save me-1" />{tx('Guardar')}</button>
+        </div>
+        <p className="small text-muted mt-2 mb-0">{tx('Os sistemas instalados neste servidor estão nas portas 3001 (Gestão Escolar), 3002 (Pessoal), 3003 (Gestão do Site), 3004 (Biblioteca) e 3005 (Cibersegurança). Num servidor diferente, escreva o endereço dele (ex.: http://10.0.0.5:3001). Com a Cibersegurança instalada, os pedidos passam por ela.')}</p>
       </Painel>
     </>
   )
