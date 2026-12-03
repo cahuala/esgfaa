@@ -119,4 +119,17 @@ describe('Revista: envio, avaliação às cegas e decisão dos dois directores',
     await editor.delete(`/api/admin/revista/seccoes/${nova.id}`).expect(200)
     assert.equal((await avaliador.post('/api/admin/revista/seccoes').send({ nome: { pt: 'Não pode' } })).status, 403)
   })
+  it('os tipos de texto mudam-se no painel: acrescentar, mudar o nome; um tipo com textos não se apaga', async () => {
+    const atuais = (await editor.get('/api/admin/revista/tipos').expect(200)).body
+    assert.equal(atuais.artigo, 'Artigo científico')
+    const lista = Object.entries(atuais).map(([chave, nome]) => ({ chave, nome: chave === 'entrevista' ? 'Grande entrevista' : nome }))
+    const novos = (await editor.put('/api/admin/revista/tipos').send({ tipos: [...lista, { nome: 'Crónica' }] }).expect(200)).body
+    assert.equal(novos.entrevista, 'Grande entrevista')
+    assert.equal(novos.cronica, 'Crónica')
+    // o site mostra os tipos novos no formulário de envio
+    assert.equal((await amb.http().get('/api/revista/info').expect(200)).body.tipos.cronica, 'Crónica')
+    // o artigo já tem textos: não se apaga
+    const semArtigo = Object.entries(novos).filter(([k]) => k !== 'artigo').map(([chave, nome]) => ({ chave, nome }))
+    assert.equal((await editor.put('/api/admin/revista/tipos').send({ tipos: semArtigo })).status, 409)
+  })
 })

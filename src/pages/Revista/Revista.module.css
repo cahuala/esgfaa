@@ -356,3 +356,30 @@
 .modos { display: inline-flex; margin: 0 0 12px; border: 1px solid var(--linha, #d7d2ca); border-radius: 999px; overflow: hidden; }
 .modos button { border: 0; background: transparent; padding: 6px 16px; font: 600 13px/1.2 inherit; color: inherit; cursor: pointer; }
 .modos button[aria-pressed='true'] { background: var(--texto, #121212); color: var(--superficie, #fff); }
+
+/* a capa enquanto o primeiro número não sai */
+.capaEspera { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 28px; color: #fff; background: radial-gradient(120% 80% at 30% 20%, #2a201b 0, #14100e 60%); border: 0; }
+.capaEspera img { position: absolute; top: 26px; left: 26px; width: 64px; filter: drop-shadow(0 4px 10px rgba(0, 0, 0, .5)); }
+.capaEspera::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: linear-gradient(90deg, #a5121b 0 33%, #121212 33% 66%, #d9a400 66%); }
+.capaEsperaNome { font: 800 clamp(22px, 2.6vw, 34px)/1.05 'Playfair Display', Georgia, serif; }
+.capaEsperaEd { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: #d9a400; font-weight: 700; }
+.capaEsperaN { margin-top: 10px; font-size: 13px; color: #d9d4cb; }
+
+/* as secções da revista (do Sistema da Revista) */
+.seccoes { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+.seccoes li { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: var(--superficie); border: 1px solid var(--linha); border-top: 4px solid var(--cor, var(--marca)); border-radius: 6px; }
+.seccoes strong { font-size: 17px; }
+.seccoes span { font-size: 13px; color: var(--texto-suave); }
+.seccoes small { font-size: 12px; color: var(--texto-fraco); }
+
+/* como publicamos */
+.circuito { list-style: none; padding: 0; margin: 20px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; counter-reset: passo; }
+.circuito li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 20px 18px 18px; background: var(--superficie); border: 1px solid var(--linha); border-radius: 6px; counter-increment: passo; }
+.circuito li::after { content: counter(passo, decimal-leading-zero); position: absolute; top: 14px; right: 16px; font: 800 26px/1 'Playfair Display', Georgia, serif; color: var(--linha-forte); }
+.circuito svg { color: var(--marca); font-size: 22px; }
+.circuito strong { font-size: 16px; }
+.circuito span { font-size: 14px; color: var(--texto-suave); line-height: 1.55; text-align: left; hyphens: none; }
+.ficha { display: flex; flex-wrap: wrap; gap: 10px 36px; margin: 22px 0 0; padding: 16px 0 0; border-top: 1px solid var(--linha); }
+.ficha div { display: flex; flex-direction: column; gap: 2px; }
+.ficha dt { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--texto-fraco); }
+.ficha dd { margin: 0; font-weight: 600; }

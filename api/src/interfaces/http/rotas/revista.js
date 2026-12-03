@@ -31,6 +31,9 @@ export function rotasRevistaPainel({ servicos, config, privados }) {
 
   const seccao = z.object({ nome: z.record(z.string().max(5), z.string().max(80)).optional(), cor: curto(7), ativa: z.boolean().optional(), ordem: z.number().int().optional(), tipos: z.array(z.string().max(30)).max(20).optional() })
   r.get('/seccoes', async (req, res) => res.json(await s.seccoes(ctx(req))))
+  // os tipos de peça (artigo, entrevista, recensão…): mudam-se como as secções
+  r.get('/tipos', async (req, res) => res.json(await s.tipos()))
+  r.put('/tipos', validar({ body: z.object({ tipos: z.array(z.object({ chave: z.string().max(40).optional(), nome: z.string().max(80) })).max(40) }) }), async (req, res) => res.json(await s.guardarTipos(ctx(req), req.dados.body.tipos)))
   r.post('/seccoes', validar({ body: seccao }), async (req, res) => res.status(201).json(await s.guardarSeccao(ctx(req), null, req.dados.body)))
   r.put('/seccoes/ordem', validar({ body: z.object({ ids: z.array(E.idNumerico).max(100) }) }), async (req, res) => res.json(await s.ordenarSeccoes(ctx(req), req.dados.body.ids)))
   r.put('/seccoes/:id', validar({ params: pId, body: seccao }), async (req, res) => res.json(await s.guardarSeccao(ctx(req), req.dados.params.id, req.dados.body)))

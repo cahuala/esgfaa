@@ -56,6 +56,7 @@ export default function Seccoes() {
           ))}
         </ul>
       </Painel>
+      <TiposDeTexto tipos={tipos} gere={gere} mudou={setTipos} avisar={setAviso} />
       {editar && <EditarSeccao s={editar} tipos={tipos} fechar={() => setEditar(null)} feito={(n) => { setL(n); setEditar(null); setAviso({ texto: tx('Secção guardada.') }) }} />}
     </>
   )
@@ -81,5 +82,46 @@ function EditarSeccao({ s, tipos, fechar, feito }) {
         </div>
       </div>
     </Janela>
+  )
+}
+
+/*
+  Os tipos de texto que a revista recebe (no formulário do site e nas secções): mudar o nome, acrescentar um tipo
+  novo, tirar um que ainda não tem textos nem está numa secção.
+*/
+function TiposDeTexto({ tipos, gere, mudou, avisar }) {
+  const [l, setL] = useState(null)
+  const [novo, setNovo] = useState('')
+  const [aGuardar, setAGuardar] = useState(false)
+  const lista = l ?? Object.entries(tipos).map(([chave, nome]) => ({ chave, nome }))
+  const guardar = (nova) => {
+    setAGuardar(true)
+    api('/revista/tipos', { metodo: 'PUT', corpo: { tipos: nova } })
+      .then((t) => { mudou(t); setL(null); setNovo(''); avisar({ texto: tx('Tipos de texto guardados.') }) })
+      .catch((e) => avisar({ tipo: 'erro', texto: e.message })).finally(() => setAGuardar(false))
+  }
+  return (
+    <Painel titulo={tx('Tipos de texto ({0})', { 0: lista.length })}>
+      <p className="small text-muted">{tx('Os tipos que as instituições escolhem ao enviar um texto e que cada secção aceita. Um tipo com textos não se apaga: muda-se o nome.')}</p>
+      <div className="row g-2">
+        {lista.map((x, i) => (
+          <div key={x.chave} className="col-md-4 col-sm-6">
+            <div className="input-group input-group-sm">
+              <input className="form-control" value={x.nome} disabled={!gere} onChange={(e) => setL(lista.map((y, k) => (k === i ? { ...y, nome: e.target.value } : y)))} aria-label={tx('Nome do tipo')} />
+              {gere && <button type="button" className="btn btn-white text-danger" onClick={() => setL(lista.filter((_, k) => k !== i))} aria-label={tx('Tirar {n}', { n: x.nome })}><i className="fa fa-times" /></button>}
+            </div>
+          </div>
+        ))}
+      </div>
+      {gere && (
+        <div className="d-flex flex-wrap gap-2 mt-3">
+          <div className="input-group input-group-sm" style={{ maxWidth: 360 }}>
+            <input className="form-control" value={novo} onChange={(e) => setNovo(e.target.value)} placeholder={tx('Novo tipo (ex.: Crónica)')} aria-label={tx('Novo tipo')} />
+            <button type="button" className="btn btn-white" disabled={novo.trim().length < 2} onClick={() => { setL([...lista, { nome: novo.trim() }]); setNovo('') }}><i className="fa fa-plus me-1" />{tx('Acrescentar')}</button>
+          </div>
+          <button type="button" className="btn btn-sm btn-theme ms-auto" disabled={!l || aGuardar} onClick={() => guardar(lista)}><i className="fa fa-save me-1" />{aGuardar ? tx('A guardar…') : tx('Guardar os tipos')}</button>
+        </div>
+      )}
+    </Painel>
   )
 }

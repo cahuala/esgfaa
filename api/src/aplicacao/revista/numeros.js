@@ -88,21 +88,23 @@ export class ServicoNumerosRevista {
   }
 
   async numero(ctx, id) {
+    const tiposPeca = (await this.revista?.tipos?.()) ?? TIPOS_PECA
     ctx.actor.exigir(...EQUIPA)
     const n = await this.prisma.revistaNumero.findUnique({ where: { id }, include: { itens: { orderBy: { ordem: 'asc' }, include: { submissao: { include: { seccao: true } } } } } })
     if (!n) throw new NaoEncontrado('Número não encontrado.')
     const { capa, itens, pdfs, ...resto } = n
     return {
       ...resto, temCapa: Boolean(capa), pdfs: Object.keys(pdfs ?? {}),
-      itens: itens.map(({ submissao: s }) => ({ id: s.id, codigo: s.codigo, titulo: s.titulo, tipo: s.tipo, tipoNome: TIPOS_PECA[s.tipo] ?? s.tipo, lingua: s.lingua, autores: (s.autores ?? []).map((a) => a.nome), seccao: s.seccao ? { nome: s.seccao.nome, cor: s.seccao.cor } : null, linguas: Object.keys(s.paginacao ?? {}).filter((k) => s.paginacao[k]?.texto?.trim()) })),
+      itens: itens.map(({ submissao: s }) => ({ id: s.id, codigo: s.codigo, titulo: s.titulo, tipo: s.tipo, tipoNome: tiposPeca[s.tipo] ?? s.tipo, lingua: s.lingua, autores: (s.autores ?? []).map((a) => a.nome), seccao: s.seccao ? { nome: s.seccao.nome, cor: s.seccao.cor } : null, linguas: Object.keys(s.paginacao ?? {}).filter((k) => s.paginacao[k]?.texto?.trim()) })),
     }
   }
 
   // os textos aceites que ainda não estão em nenhum número (para escolher)
   async disponiveis(ctx) {
+    const tiposPeca = (await this.revista?.tipos?.()) ?? TIPOS_PECA
     ctx.actor.exigir(...EQUIPA)
     const l = await this.prisma.revistaSubmissao.findMany({ where: { estado: 'aceite', noNumero: null }, include: { seccao: true }, orderBy: { atualizadoEm: 'desc' } })
-    return l.map((s) => ({ id: s.id, codigo: s.codigo, titulo: s.titulo, tipoNome: TIPOS_PECA[s.tipo] ?? s.tipo, autores: (s.autores ?? []).map((a) => a.nome), seccao: s.seccao ? { nome: s.seccao.nome, cor: s.seccao.cor } : null, temTexto: Object.values(s.paginacao ?? {}).some((p) => p?.texto?.trim()) }))
+    return l.map((s) => ({ id: s.id, codigo: s.codigo, titulo: s.titulo, tipoNome: tiposPeca[s.tipo] ?? s.tipo, autores: (s.autores ?? []).map((a) => a.nome), seccao: s.seccao ? { nome: s.seccao.nome, cor: s.seccao.cor } : null, temTexto: Object.values(s.paginacao ?? {}).some((p) => p?.texto?.trim()) }))
   }
 
   async guardar(ctx, id, d) {
@@ -186,6 +188,7 @@ export class ServicoNumerosRevista {
     e os textos (na língua pedida; sem tradução, na língua original, marcados). As imagens e a capa pedem-se à parte.
   */
   async montagem(ctx, id, l) {
+    const tiposPeca = (await this.revista?.tipos?.()) ?? TIPOS_PECA
     ctx.actor.exigir(...EQUIPA)
     lingua(l)
     const n = await this.prisma.revistaNumero.findUnique({ where: { id }, include: { itens: { orderBy: { ordem: 'asc' }, include: { submissao: { include: { seccao: true } } } } } })
@@ -194,7 +197,7 @@ export class ServicoNumerosRevista {
     const textos = n.itens.map(({ submissao: s }) => {
       const p = s.paginacao?.[l]?.texto?.trim() ? s.paginacao[l] : s.paginacao?.[s.lingua]
       return {
-        id: s.id, tipo: s.tipo, tipoNome: TIPOS_PECA[s.tipo] ?? s.tipo, lingua: p === s.paginacao?.[l] ? l : s.lingua, traduzido: Boolean(s.paginacao?.[l]?.texto?.trim()),
+        id: s.id, tipo: s.tipo, tipoNome: tiposPeca[s.tipo] ?? s.tipo, lingua: p === s.paginacao?.[l] ? l : s.lingua, traduzido: Boolean(s.paginacao?.[l]?.texto?.trim()),
         titulo: p?.titulo || s.titulo, resumo: p?.resumo ?? textoDoResumo(s.resumo), texto: p?.texto ?? '', palavras: s.palavras,
         autores: (s.autores ?? []).map((a) => ({ nome: a.nome, instituicao: a.instituicao })), seccao: s.seccao ? { nome: s.seccao.nome?.[l] || s.seccao.nome?.pt, cor: s.seccao.cor } : null,
         imagens: (s.imagens ?? []).map((i) => i.nome),

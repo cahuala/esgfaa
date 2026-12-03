@@ -76,7 +76,40 @@ export class ServicoRevista {
   // ---------- configuração ----------
   async #config() {
     const g = (await this.paginas.ler(CHAVE_CONFIG)) ?? {}
-    return { ...CONFIG_INICIAL, ...g, email: { ...CONFIG_INICIAL.email, ...(g.email ?? {}) } }
+    return { ...CONFIG_INICIAL, ...g, tipos: g.tipos && Object.keys(g.tipos).length ? g.tipos : TIPOS_PECA, email: { ...CONFIG_INICIAL.email, ...(g.email ?? {}) } }
+  }
+
+  // os tipos de peça (artigo, entrevista, recensão…): mudam-se no painel, como as secções
+  async tipos() {
+    return (await this.#config()).tipos
+  }
+
+  /*
+    Guardar os tipos de peça: { chave: nome }. Um tipo novo leva uma chave feita do nome; um tipo que já tem textos
+    (ou que está numa secção) não se apaga — muda-se o nome.
+  */
+  async guardarTipos(ctx, lista) {
+    ctx.actor.exigir('revista.gerir')
+    const atual = await this.tipos()
+    if (!Array.isArray(lista) || !lista.length || lista.length > 40) throw new ErroValidacao('Indique de 1 a 40 tipos de texto.', { campo: 'tipos' })
+    const chave = (n) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30)
+    const novos = {}
+    for (const x of lista) {
+      const nome = texto(x?.nome, 60, 'tipos', 'Nome do tipo', { min: 2 })
+      let k = x?.chave && atual[x.chave] ? x.chave : chave(nome)
+      if (!k) throw new ErroValidacao(`«${nome}»: escreva um nome com letras.`, { campo: 'tipos' })
+      while (novos[k] && x?.chave !== k) k = `${k}_2`
+      novos[k] = nome
+    }
+    for (const k of Object.keys(atual).filter((k) => !novos[k])) {
+      const usados = await this.prisma.revistaSubmissao.count({ where: { tipo: k } })
+      const emSeccao = (await this.prisma.revistaSeccao.findMany({ select: { tipos: true } })).some((x) => (x.tipos ?? []).includes(k))
+      if (usados || emSeccao) throw new Conflito(`O tipo «${atual[k]}» tem ${usados ? `${usados} texto(s)` : 'secções'}: não se apaga (mude-lhe o nome).`)
+    }
+    const g = (await this.paginas.ler(CHAVE_CONFIG)) ?? {}
+    await this.paginas.guardar(CHAVE_CONFIG, { ...g, tipos: novos }, ctx.actor.id)
+    await this.auditoria.registar(ctx, { acao: 'revista_tipos', colecao: 'revista', alvoTitulo: Object.values(novos).join(', ') })
+    return novos
   }
 
   // sem as palavras-passe (só se diz se estão definidas)
@@ -87,7 +120,7 @@ export class ServicoRevista {
     const directores = await this.#comPermissao('revista.decidir')
     return {
       ...c, email: { ...email, smtpSenhaDefinida: Boolean(smtpSenha), imapSenhaDefinida: Boolean(imapSenha) },
-      emailLigado: Boolean(c.email.smtpServidor && c.email.remetente), directores, tipos: TIPOS_PECA, estados: ESTADOS, todasLinguas: LINGUAS_REVISTA,
+      emailLigado: Boolean(c.email.smtpServidor && c.email.remetente), directores, tipos: c.tipos, estados: ESTADOS, todasLinguas: LINGUAS_REVISTA,
     }
   }
 
@@ -184,12 +217,13 @@ export class ServicoRevista {
     ctx.actor.exigir('revista.gerir')
     const atual = id ? await this.prisma.revistaSeccao.findUnique({ where: { id } }) : null
     if (id && !atual) throw new NaoEncontrado('Secção não encontrada.')
+    const tiposValidos = await this.tipos()
     const nome = Object.fromEntries(LINGUAS_REVISTA.map((l) => [l, texto(d.nome?.[l] ?? atual?.nome?.[l] ?? '', 80, `nome.${l}`, 'Nome')]))
     if (nome.pt.length < 2) throw new ErroValidacao('O nome da secção em português é obrigatório.', { campo: 'nome.pt' })
     const dados = {
       nome, cor: cor(d.cor) ?? atual?.cor ?? '#a5121b', ativa: d.ativa === undefined ? atual?.ativa ?? true : Boolean(d.ativa),
       ordem: Number.isInteger(d.ordem) ? d.ordem : atual?.ordem ?? (await this.prisma.revistaSeccao.count()),
-      tipos: Array.isArray(d.tipos) ? d.tipos.filter((t) => TIPOS_PECA[t]) : atual?.tipos ?? [],
+      tipos: Array.isArray(d.tipos) ? d.tipos.filter((t) => tiposValidos[t]) : atual?.tipos ?? [],
     }
     const s = atual ? await this.prisma.revistaSeccao.update({ where: { id }, data: dados }) : await this.prisma.revistaSeccao.create({ data: dados })
     await this.auditoria.registar(ctx, { acao: atual ? 'editar_seccao_revista' : 'criar_seccao_revista', colecao: 'revista', alvoId: s.id, alvoTitulo: nome.pt })
@@ -216,7 +250,7 @@ export class ServicoRevista {
   async infoPublica() {
     const c = await this.#config()
     const seccoes = (await this.seccoes()).filter((s) => s.ativa).map((s) => ({ id: s.id, nome: s.nome, cor: s.cor, tipos: s.tipos }))
-    return { nome: c.nome, subtitulo: c.subtitulo, edicao: c.edicao, normas: c.normas, linguas: c.linguas, tipos: TIPOS_PECA, seccoes, issn: c.issn, periodicidade: c.periodicidade, endereco: c.endereco }
+    return { nome: c.nome, subtitulo: c.subtitulo, edicao: c.edicao, normas: c.normas, linguas: c.linguas, tipos: c.tipos, seccoes, issn: c.issn, periodicidade: c.periodicidade, endereco: c.endereco }
   }
 
   #codigo() {
@@ -242,7 +276,8 @@ export class ServicoRevista {
     if (pelaSecretaria) ctx.actor.exigir('revista.editar')
     try {
       this.#confirmarFicheiro(ficheiro)
-      const tipo = TIPOS_PECA[d.tipo] ? d.tipo : 'artigo'
+      const tiposAgora = await this.tipos()
+      const tipo = tiposAgora[d.tipo] ? d.tipo : (tiposAgora.artigo ? 'artigo' : Object.keys(tiposAgora)[0])
       const contactoEmail = String(d.contactoEmail ?? '').trim().toLowerCase().slice(0, 200)
       if (!emailValido(contactoEmail)) throw new ErroValidacao('Indique um e-mail de contacto válido.', { campo: 'contactoEmail' })
       const autores = (Array.isArray(d.autores) ? d.autores : []).slice(0, 12).map((a) => ({
@@ -350,7 +385,7 @@ export class ServicoRevista {
     const directores = await this.#comPermissao('revista.decidir')
     const precisam = c.aprovadores.length ? directores.filter((d) => c.aprovadores.includes(d.id)) : directores.slice(0, 1)
     return {
-      ...s, ficheiros: s.ficheiros.map(({ caminho, ...f }) => (void caminho, f)), estadoNome: ESTADOS[s.estado], tipoNome: TIPOS_PECA[s.tipo] ?? s.tipo,
+      ...s, ficheiros: s.ficheiros.map(({ caminho, ...f }) => (void caminho, f)), estadoNome: ESTADOS[s.estado], tipoNome: (await this.tipos())[s.tipo] ?? s.tipo,
       aprovadoresNecessarios: c.aprovadores.length ? precisam.map((d) => ({ id: d.id, nome: d.nome })) : [],
       podeDecidir: ctx.actor.pode('revista.decidir') && s.estado === 'em_decisao' && !s.decisoes.some((d) => d.ronda === s.ronda && d.utilizadorId === ctx.actor.id),
     }
@@ -361,7 +396,7 @@ export class ServicoRevista {
     const s = await this.#submissao(id)
     const dados = {}
     if (d.titulo !== undefined) dados.titulo = texto(d.titulo, 300, 'titulo', 'Título', { min: 5 })
-    if (d.tipo !== undefined && TIPOS_PECA[d.tipo]) dados.tipo = d.tipo
+    if (d.tipo !== undefined && (await this.tipos())[d.tipo]) dados.tipo = d.tipo
     if (d.seccaoId !== undefined) dados.seccaoId = Number(d.seccaoId) || null
     if (d.notas !== undefined) dados.notas = texto(d.notas, 4000, 'notas', 'Notas')
     await this.prisma.revistaSubmissao.update({ where: { id: s.id }, data: dados })
@@ -429,7 +464,8 @@ export class ServicoRevista {
   async minhasAvaliacoes(ctx) {
     ctx.actor.exigir('revista.avaliar')
     const l = await this.prisma.revistaAvaliacao.findMany({ where: { avaliadorId: ctx.actor.id }, include: { submissao: { include: { seccao: true } } }, orderBy: { pedidaEm: 'desc' } })
-    return l.map((a) => ({ id: a.id, estado: a.estado, parecer: a.parecer, prazo: a.prazo, ronda: a.ronda, pedidaEm: a.pedidaEm, entregueEm: a.entregueEm, codigo: a.submissao.codigo, titulo: a.submissao.titulo, tipo: TIPOS_PECA[a.submissao.tipo], seccao: a.submissao.seccao?.nome?.pt ?? '' }))
+    const tiposA = await this.tipos()
+    return l.map((a) => ({ id: a.id, estado: a.estado, parecer: a.parecer, prazo: a.prazo, ronda: a.ronda, pedidaEm: a.pedidaEm, entregueEm: a.entregueEm, codigo: a.submissao.codigo, titulo: a.submissao.titulo, tipo: tiposA[a.submissao.tipo] ?? a.submissao.tipo, seccao: a.submissao.seccao?.nome?.pt ?? '' }))
   }
 
   // o que o avaliador vê: o título, o resumo, as palavras-chave e o ficheiro — nunca os autores nem a instituição
@@ -441,7 +477,7 @@ export class ServicoRevista {
     const f = s.ficheiros[0]
     return {
       id: a.id, estado: a.estado, parecer: a.parecer, paraAutor: a.paraAutor, paraEditor: a.paraEditor, prazo: a.prazo, ronda: a.ronda,
-      texto: { id: s.id, codigo: s.codigo, titulo: s.titulo, resumo: s.resumo, palavras: s.palavras, lingua: s.lingua, tipo: TIPOS_PECA[s.tipo], seccao: s.seccao?.nome?.pt ?? '', ficheiroId: f?.id ?? null, versao: f?.versao ?? 1 },
+      texto: { id: s.id, codigo: s.codigo, titulo: s.titulo, resumo: s.resumo, palavras: s.palavras, lingua: s.lingua, tipo: (await this.tipos())[s.tipo] ?? s.tipo, seccao: s.seccao?.nome?.pt ?? '', ficheiroId: f?.id ?? null, versao: f?.versao ?? 1 },
     }
   }
 
