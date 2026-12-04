@@ -30,6 +30,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { pipeline } from 'node:stream/promises'
+import { PassThrough } from 'node:stream'
 import { fileURLToPath } from 'node:url'
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -173,9 +174,12 @@ async function abrir(cfg, ficheiro, pasta) {
   return fs.readdirSync(pasta).filter((s) => fs.existsSync(path.join(pasta, s, 'base.dump')))
 }
 
-// repõe cada base numa base temporária, conta tabelas e linhas, e apaga-a: prova que a cópia serve
+// repõe cada base numa base temporária, conta tabelas e linhas, e apaga-a: prova que a cópia serve.
+// O resultado (serviu ou não, e o resumo) fica em COPIAS_DIR/teste.json: os ecrãs das cópias e o Comandante mostram-no
 async function testar(cfg, ficheiro) {
   const pasta = fs.mkdtempSync(path.join(os.tmpdir(), 'esg-teste-'))
+  const resumo = []
+  const guardar = (x) => { try { fs.mkdirSync(cfg.pasta, { recursive: true, mode: 0o700 }); fs.writeFileSync(path.join(cfg.pasta, 'teste.json'), JSON.stringify({ ...x, ficheiro: path.basename(ficheiro), quando: new Date().toISOString() }, null, 2), { mode: 0o600 }) } catch { /* sem pasta */ } }
   try {
     const sistemas = await abrir(cfg, ficheiro, pasta)
     const admin = process.env.PG_ADMIN_URL || cfg.sistemas[sistemas[0]].url
@@ -188,17 +192,27 @@ async function testar(cfg, ficheiro) {
       try {
         const r = pg(cfg, 'pg_restore', admin, ['-d', temp, '--no-owner', '--no-privileges', '--exit-on-error'])
         await correr(r.cmd, r.args, { env: r.env, entrada: fs.createReadStream(path.join(pasta, s, 'base.dump')) })
-        const contar = psql("SELECT count(*) || ' tabelas, ' || (SELECT sum(n_live_tup) FROM pg_stat_user_tables) || ' linhas (estimativa)' FROM information_schema.tables WHERE table_schema = 'public'", temp)
-        process.stdout.write(`  ${s}: reposta numa base temporária — `)
-        await correr(contar.cmd, contar.args, { env: contar.env })
+        const contar = psql("SELECT count(*) || ' tabelas, ' || coalesce((SELECT sum(n_live_tup) FROM pg_stat_user_tables), 0) || ' linhas (estimativa)' FROM information_schema.tables WHERE table_schema = 'public'", temp)
+        let saida = ''
+        const recolher = new PassThrough()
+        recolher.on('data', (b) => { saida += b })
+        await correr(contar.cmd, contar.args, { env: contar.env, saida: recolher })
+        const linha = `${s}: ${saida.trim()}`
+        console.log(`  ${s}: reposta numa base temporária — ${saida.trim()}`)
         const ficheiros = path.join(pasta, s, 'dados')
-        if (fs.existsSync(ficheiros)) console.log(`  ${s}: ${fs.readdirSync(ficheiros, { recursive: true }).length} ficheiro(s)/pasta(s) de dados`)
+        const n = fs.existsSync(ficheiros) ? fs.readdirSync(ficheiros, { recursive: true }).length : 0
+        if (n) console.log(`  ${s}: ${n} ficheiro(s)/pasta(s) de dados`)
+        resumo.push(n ? `${linha}, ${n} ficheiro(s)` : linha)
       } finally {
         const apagar = psql(`DROP DATABASE IF EXISTS "${temp}"`)
         await correr(apagar.cmd, apagar.args, { env: apagar.env }).catch(() => {})
       }
     }
     console.log('Teste de reposição: OK.')
+    guardar({ ok: true, resumo: resumo.join(' · ') })
+  } catch (e) {
+    guardar({ ok: false, erro: e.message, resumo: resumo.join(' · ') })
+    throw e
   } finally {
     fs.rmSync(pasta, { recursive: true, force: true })
   }
@@ -255,7 +269,8 @@ async function agendar(cfg, sistema) {
         for (const x of la.slice(0, Math.max(0, la.length - cfg.manter))) for (const y of [x, `${x}.json`]) fs.rmSync(path.join(extra, y), { force: true })
         console.log(`  levada também para ${extra}`)
       }
-      if (new Date().getDate() === 1) await testar(cfg, f)
+      // o ensaio de restauro do mês (um falhado fica registado em teste.json, a cópia do dia conta como feita)
+      if (new Date().getDate() === 1) await testar(cfg, f).catch((e) => console.error(`Ensaio de restauro falhou: ${e.message}`))
       estado({ ok: true, ficheiro: path.basename(f), extra: Boolean(extra) })
     } catch (e) {
       console.error(`Erro na cópia de ${new Date().toISOString()}: ${e.message}`)

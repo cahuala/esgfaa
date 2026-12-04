@@ -85,7 +85,7 @@ export function rotasIntegracao({ servicos, config }) {
       const d = await servicos.painel.resumo(await comandante())
       const g = d.graficos ?? {}
       const so = (l) => (l ?? []).map((x) => ({ rotulo: x.rotulo, valor: x.valor }))
-      res.json({ sistema: 'pessoal', pessoal: { totais: d.totais, academicos: { estudantes: d.academicos?.estudantes ?? 0, colaboradores: d.academicos?.colaboradores ?? 0, docentesEfectivos: d.academicos?.docentesEfectivos ?? 0, anoLetivo: d.academicos?.anoLetivo ?? '', cursos: so(d.academicos?.cursos), porAno: d.academicos?.porAno ?? [] }, ramo: so(g.ramo), categoria: so(g.categoria), situacao: so(g.situacao), vinculo: so(g.vinculo) } })
+      res.json({ sistema: 'pessoal', pessoal: { totais: d.totais, academicos: { estudantes: d.academicos?.estudantes ?? 0, colaboradores: d.academicos?.colaboradores ?? 0, docentesEfectivos: d.academicos?.docentesEfectivos ?? 0, anoLetivo: d.academicos?.anoLetivo ?? '', cursos: so(d.academicos?.cursos), porAno: d.academicos?.porAno ?? [] }, ramo: so(g.ramo), categoria: so(g.categoria), situacao: so(g.situacao), vinculo: so(g.vinculo) }, saude: { copia: servicos.copias.estadoAutomatica(), teste: servicos.copias.estadoEnsaio(), sincronizacao: null } })
     } catch (e) { next(e) }
   })
   r.post('/comandante/utilizadores', ...receber(z.object({}).passthrough()), doComandante, async (req, res, next) => {

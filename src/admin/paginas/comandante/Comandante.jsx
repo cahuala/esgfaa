@@ -65,7 +65,7 @@ export function PainelComandante({ vista = 'geral' }) {
       {vista === 'geral' && <VisaoGeral d={d} itens={itens} />}
       {vista === 'decidir' && <Decidir itens={itens} sistemas={d.sistemas} carregar={carregar} setAviso={setAviso} />}
       {vista === 'estudantes' && <Estudantes sistemas={d.sistemas} />}
-      {vista === 'utilizadores' && <Utilizadores lista={utilizadores} sistemas={d.sistemas} carregar={carregar} setAviso={setAviso} />}
+      {vista === 'utilizadores' && <Utilizadores lista={utilizadores} sistemas={d.sistemas} carregar={carregar} setAviso={setAviso} agora={new Date(d.em).getTime()} />}
       {vista === 'actividade' && <Actividade sistemas={d.sistemas} />}
     </>
   )
@@ -331,20 +331,33 @@ function Estudantes({ sistemas }) {
   )
 }
 
-function Utilizadores({ lista, sistemas, carregar, setAviso }) {
+// a revisão das contas: as activas que não entram há mais de 90 dias (ou nunca entraram) — quem saiu da Escola
+// deve ser bloqueado; o Comandante revê-as de trimestre a trimestre
+const DIAS_REVER = 90
+const porRever = (u, agora) => u.ativo && !u.aprovacao && u.papel !== 'comandante' && (!u.ultimoAcesso || agora - new Date(u.ultimoAcesso).getTime() > DIAS_REVER * 86_400_000)
+function Utilizadores({ lista, sistemas, carregar, setAviso, agora }) {
   const [filtro, setFiltro] = useState('')
   const [estado, setEstado] = useState('')
   const [q, setQ] = useState('')
   const termos = sem(q).split(/\s+/).filter(Boolean)
-  const vistos = lista.filter((u) => (!filtro || u.sis.sistema === filtro) && (!estado || (estado === 'activa' ? u.ativo : !u.ativo)) && termos.every((t) => sem(`${u.nome} ${u.email} ${u.nomePapel} ${u.sis.nome}`).includes(t)))
+  const rever = lista.filter((u) => porRever(u, agora))
+  const vistos = lista.filter((u) => (!filtro || u.sis.sistema === filtro) && (!estado || (estado === 'rever' ? porRever(u, agora) : estado === 'activa' ? u.ativo : !u.ativo)) && termos.every((t) => sem(`${u.nome} ${u.email} ${u.nomePapel} ${u.sis.nome}`).includes(t)))
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
   const accao = (u, a, papel) => api(`/comandante/${u.sis.sistema}/utilizadores`, { metodo: 'POST', corpo: { id: u.id, accao: a, ...(papel ? { papel } : {}) } })
     .then(() => { setAviso({ texto: a === 'bloquear' ? tx('{0} foi bloqueado em {1} (sessões terminadas).', { 0: u.nome, 1: u.sis.nome }) : a === 'desbloquear' ? tx('{0} foi desbloqueado em {1}.', { 0: u.nome, 1: u.sis.nome }) : tx('Papel de {0} mudado em {1}.', { 0: u.nome, 1: u.sis.nome }) }); carregar() })
     .catch((e) => setAviso({ tipo: 'erro', texto: e.message }))
   return (
+    <>
+    {rever.length > 0 && estado !== 'rever' && (
+      <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+        <i className="fa fa-user-clock" />
+        <span>{tx('{0} conta(s) activa(s) sem entrar há mais de {1} dias (ou que nunca entraram). Quem saiu da Escola deve ser bloqueado.', { 0: rever.length, 1: DIAS_REVER })}</span>
+        <button type="button" className="btn btn-sm btn-warning ms-auto" onClick={() => setEstado('rever')}><i className="fa fa-search me-1" />{tx('Rever agora')}</button>
+      </div>
+    )}
     <Painel titulo={tx('Utilizadores ({0})', { 0: vistos.length })} corpo={false} acoes={<div className="d-flex gap-2 flex-wrap">
       <div style={{ width: 190 }}><EscolhaPesquisa opcoes={sistemas.map((s) => ({ valor: s.sistema, rotulo: s.nome }))} valor={filtro} aoMudar={setFiltro} placeholder={tx('Todos os sistemas')} rotulo={tx('Sistema')} /></div>
-      <select className="form-select form-select-sm" style={{ width: 150 }} value={estado} onChange={(e) => setEstado(e.target.value)} aria-label={tx('Estado')}><option value="">{tx('Todas as contas')}</option><option value="activa">{tx('Activas')}</option><option value="bloqueada">{tx('Bloqueadas')}</option></select>
+      <select className="form-select form-select-sm" style={{ width: 150 }} value={estado} onChange={(e) => setEstado(e.target.value)} aria-label={tx('Estado')}><option value="">{tx('Todas as contas')}</option><option value="activa">{tx('Activas')}</option><option value="bloqueada">{tx('Bloqueadas')}</option><option value="rever">{tx('Por rever (sem entrar há 90 dias)')}</option></select>
       <input type="search" className="form-control form-control-sm" style={{ width: 220 }} placeholder={tx('Nome, e-mail, papel…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tx('Procurar')} />
     </div>}>
       <div className="table-responsive">
@@ -358,7 +371,7 @@ function Utilizadores({ lista, sistemas, carregar, setAviso }) {
                 <td><Selo s={u.sis} /></td>
                 <td style={{ minWidth: 190 }}>{u.papel === 'comandante' ? u.nomePapel : <select className="form-select form-select-sm" value={u.papel} onChange={(e) => window.confirm(tx('Mudar o papel de {0}?', { 0: u.nome })) && accao(u, 'papel', e.target.value)} aria-label={tx('Papel de {0}', { 0: u.nome })}>{u.sis.papeis.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}</select>}</td>
                 <td><span className={`badge ${ESTADO_CONTA(u)[0]}`}>{ESTADO_CONTA(u)[1]}</span></td>
-                <td className="small text-nowrap">{u.ultimoAcesso ? dataHora(u.ultimoAcesso) : '—'}</td>
+                <td className="small text-nowrap">{u.ultimoAcesso ? dataHora(u.ultimoAcesso) : tx('nunca entrou')}{porRever(u, agora) && <span className="badge bg-warning text-dark ms-1">{tx('por rever')}</span>}</td>
                 <td className="text-end text-nowrap">{u.papel !== 'comandante' && (u.ativo
                   ? <button type="button" className="btn btn-sm btn-outline-danger" onClick={() => window.confirm(tx('Bloquear {0}? Sai logo do sistema e não volta a entrar até ser desbloqueado.', { 0: u.nome })) && accao(u, 'bloquear')}><i className="fa fa-lock me-1" />{tx('Bloquear')}</button>
                   : <button type="button" className="btn btn-sm btn-outline-success" onClick={() => accao(u, 'desbloquear')}><i className="fa fa-lock-open me-1" />{tx('Desbloquear')}</button>)}</td>
@@ -368,6 +381,7 @@ function Utilizadores({ lista, sistemas, carregar, setAviso }) {
         </table>
       </div>
     </Painel>
+    </>
   )
 }
 

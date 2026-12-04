@@ -164,7 +164,7 @@ export class ServicoComandante {
       const [pend, resumo, us, act] = await Promise.all([pedir(k, 'pendentes', {}), pedir(k, 'resumo', {}), pedir(k, 'utilizadores', {}), pedir(k, 'actividade', { limite: 40 })])
       return {
         sistema: k, nome: SISTEMAS[k], painel: g[k].painel, ok: pend.ok || resumo.ok, erro: pend.ok ? '' : pend.erro,
-        itens: pend.itens ?? [], resumo: resumo.ok ? { escola: resumo.escola, site: resumo.site, biblioteca: resumo.biblioteca, revista: resumo.revista, pessoal: resumo.pessoal } : null,
+        itens: pend.itens ?? [], resumo: resumo.ok ? { escola: resumo.escola, site: resumo.site, biblioteca: resumo.biblioteca, revista: resumo.revista, pessoal: resumo.pessoal, saude: resumo.saude ?? null } : null,
         papeis: us.papeis ?? [], utilizadores: us.utilizadores ?? [], actividade: act.actividade ?? [],
       }
     }))

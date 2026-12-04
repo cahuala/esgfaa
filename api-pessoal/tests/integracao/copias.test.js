@@ -20,6 +20,7 @@ describe('Cópias de segurança feitas à mão', () => {
 const [cmd, a, b, c] = process.argv.slice(2)
 if (cmd === 'copiar' && b === 'pessoal') { fs.writeFileSync(process.env.COPIAS_DIR + '/esg-' + Date.now() + '.esgc', 'cifrado'); console.log('Cópia feita.') }
 else if (cmd === 'restaurar' && fs.existsSync(a) && c === 'pessoal') { fs.writeFileSync(process.env.COPIAS_DIR + '/esg-pessoal-antes-do-restauro-1.esgc', 'ESGC1\\n'); console.log('Restauro feito. Para voltar ao que estava: esg-pessoal-antes-do-restauro-1.esgc') }
+else if (cmd === 'testar' && fs.existsSync(a)) { fs.writeFileSync(process.env.COPIAS_DIR + '/teste.json', JSON.stringify({ ok: true, ficheiro: a.split('/').pop(), quando: new Date().toISOString(), resumo: 'pessoal: 80 tabelas, 9000 linhas (estimativa)' })); console.log('Teste de reposição: OK.') }
 else process.exit(2)
 `)
     amb = await criarAmbiente({ copias: { script, env: { ...process.env, COPIAS_DIR: pasta, COPIAS_CHAVE: 'x'.repeat(64) } } })
@@ -51,6 +52,12 @@ else process.exit(2)
     const r = (await adm.post('/api/copias/de-fora.esgc/restaurar').send({ confirmacao: 'de-fora.esgc' }).expect(200)).body
     assert.equal(r.antes, 'esg-pessoal-antes-do-restauro-1.esgc')
     assert.ok(r.copias.some((c) => c.nome === r.antes))
+  })
+
+  it('ensaia o restauro de uma cópia (numa base à parte) e mostra o resultado', async () => {
+    const r = (await adm.post('/api/copias/de-fora.esgc/ensaiar').expect(200)).body
+    assert.deepEqual([r.ultimoEnsaio.ok, r.ultimoEnsaio.ficheiro], [true, 'de-fora.esgc'])
+    assert.equal(amb.contentor.servicos.copias.estadoEnsaio().resumo, 'pessoal: 80 tabelas, 9000 linhas (estimativa)')
   })
 
   it('sem a COPIAS_CHAVE não se faz (e diz porquê)', async () => {

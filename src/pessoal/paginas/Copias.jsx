@@ -32,6 +32,20 @@ export default function Copias() {
       setACopiar(false)
     }
   }
+  // ensaiar o restauro: a cópia é reposta numa base à parte (o sistema não muda) e contam-se as tabelas e as linhas
+  const [aEnsaiar, setAEnsaiar] = useState('')
+  async function ensaiar(nome) {
+    setAEnsaiar(nome)
+    try {
+      const r = await api(`/copias/${encodeURIComponent(nome)}/ensaiar`, { metodo: 'POST' })
+      setD(r)
+      avisar(r.ultimoEnsaio?.ok ? `Ensaio feito: a cópia serve. ${r.ultimoEnsaio.resumo ?? ''}` : `O ensaio falhou: ${r.ultimoEnsaio?.erro ?? ''}`, r.ultimoEnsaio?.ok ? undefined : 'erro')
+    } catch (x) {
+      avisar(x.message, 'erro')
+    } finally {
+      setAEnsaiar('')
+    }
+  }
   async function confirmarRestauro(e) {
     e.preventDefault()
     setARestaurar(true)
@@ -88,6 +102,11 @@ export default function Copias() {
             <p className="mb-2"><i className="fa fa-undo me-1 text-danger" /><strong>Restaurar</strong> volta o sistema ao dia da cópia (a base de dados e os ficheiros). Antes, o sistema guarda o estado actual numa cópia «antes-do-restauro», para poder voltar atrás.</p>
             <p className="mb-0 small text-muted">Pasta das cópias no servidor (também tem um atalho no ambiente de trabalho): <code>{d.pasta}</code></p>
           </Painel>
+          <Painel titulo="Último ensaio de restauro" icone="fa-vial">
+            {!d.ultimoEnsaio ? <p className="text-muted mb-0">Ainda não se ensaiou: em cada cópia, «Ensaiar» repõe-na numa base à parte e prova que serve (o sistema não muda). Faz-se também sozinho no dia 1 de cada mês.</p> : (
+              <p className="mb-0">{dataHoraPt(d.ultimoEnsaio.quando)} — {d.ultimoEnsaio.ok ? <span className="text-success"><i className="fa fa-check-circle me-1" />a cópia serve</span> : <span className="text-danger"><i className="fa fa-times-circle me-1" />falhou: {d.ultimoEnsaio.erro}</span>}{d.ultimoEnsaio.resumo && <span className="d-block small text-muted">{d.ultimoEnsaio.resumo}</span>}</p>
+            )}
+          </Painel>
           <Painel titulo="Última cópia automática" icone="fa-clock">
             {!ult ? <p className="text-muted mb-0">Ainda não há registo da cópia automática.</p> : (
               <p className="mb-0">{dataHoraPt(ult.quando)} — {ult.ok === false || ult.erro ? <span className="text-danger"><i className="fa fa-times-circle me-1" />falhou: {ult.erro}</span> : <span className="text-success"><i className="fa fa-check-circle me-1" />feita</span>}</p>
@@ -107,6 +126,7 @@ export default function Copias() {
                         <td className="small"><code>{c.nome}</code>{/antes-do-restauro/.test(c.nome) && <span className="badge bg-warning text-dark ms-1">antes do restauro</span>}</td>
                         <td className="text-end">{mb(c.tamanho)}</td>
                         <td className="text-end">{pode('administrar') && <button type="button" className="btn btn-xs btn-white" onClick={() => abrirFicheiro(`/copias/${encodeURIComponent(c.nome)}`, c.nome).catch((x) => avisar(x.message, 'erro'))}><i className="fa fa-download me-1" />Descarregar</button>}
+                          {pode('administrar') && d.disponivel && <button type="button" className="btn btn-xs btn-white ms-1" disabled={Boolean(aEnsaiar)} onClick={() => ensaiar(c.nome)} title="Repõe a cópia numa base à parte e prova que serve (o sistema não muda)"><i className={`fa ${aEnsaiar === c.nome ? 'fa-spinner fa-spin' : 'fa-vial'} me-1`} />Ensaiar</button>}
                           {pode('administrar') && d.disponivel && <button type="button" className="btn btn-xs btn-white text-danger ms-1" onClick={() => setRestaurar({ nome: c.nome, confirmacao: '' })}><i className="fa fa-undo me-1" />Restaurar</button>}</td>
                       </tr>
                     ))}

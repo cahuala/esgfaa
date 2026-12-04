@@ -692,3 +692,27 @@ html { scroll-padding-top: 80px; scroll-behavior: smooth; }
 .p-sala-adicionar { color: #e53917; font-weight: 600; }
 .p-sala-adicionar .p-sala-item-icone { background: rgba(229, 57, 23, 0.12); color: #e53917; }
 .p-sala-adicionar:hover { background: rgba(229, 57, 23, 0.06); }
+
+/* Notas no telemóvel: os números em dois por linha e compactos; cada cadeira num cartão com a nota final à vista */
+@media (max-width: 767.98px) {
+  .p-widgets-compactos .widget-stats { margin-bottom: 12px; padding: 12px 14px; }
+  .p-widgets-compactos .widget-stats .stats-icon { display: none; }
+  .p-widgets-compactos .widget-stats .stats-info h4 { font-size: 10px; letter-spacing: .5px; margin-bottom: 2px; }
+  .p-widgets-compactos .widget-stats .stats-info p { font-size: 22px; margin-bottom: 0; }
+  .p-widgets-compactos .widget-stats .stats-link span, .p-widgets-compactos .widget-stats .stats-link a { font-size: 11px; padding: 4px 0 0 !important; }
+}
+.p-notas-movel-grupo { margin: 18px 0 8px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: var(--p-texto-suave, #6c757d); }
+.p-nota-cartao { background: var(--bs-component-bg, #fff); border: 1px solid var(--bs-border-color, #dee2e6); border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; }
+.p-nota-cartao-topo { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.p-nota-cartao-nome { font-weight: 600; color: var(--p-texto); text-decoration: none; line-height: 1.3; }
+.p-nota-cartao-nome small { display: block; font-weight: 400; color: var(--p-texto-suave, #6c757d); margin-top: 2px; }
+.p-nota-cartao-final { text-align: center; min-width: 64px; }
+.p-nota-cartao-final .p-valor, .p-nota-cartao-final .p-nota-vazia { font-size: 24px; display: block; line-height: 1.1; }
+.p-nota-cartao-final small { font-size: 10px; color: var(--p-texto-suave, #6c757d); }
+.p-nota-cartao-provas { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--bs-border-color, #dee2e6); font-variant-numeric: tabular-nums; }
+.p-nota-cartao-provas span { display: inline-flex; flex-direction: column; font-size: 14px; }
+.p-nota-cartao-provas small { font-size: 10px; color: var(--p-texto-suave, #6c757d); }
+@media print {
+  .p-notas-movel { display: none !important; }
+  .p-notas-tabela { display: block !important; }
+}

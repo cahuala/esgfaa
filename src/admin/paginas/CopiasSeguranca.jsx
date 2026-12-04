@@ -41,6 +41,9 @@ export default function CopiasSeguranca() {
     await correr('carregar', () => api(`/copias/carregar?nome=${encodeURIComponent(f.name)}`, { metodo: 'POST', formulario: f }), tx('Cópia carregada: pode restaurá-la na lista.'))
     if (escolher.current) escolher.current.value = ''
   }
+  // ensaiar o restauro: a cópia é reposta numa base à parte (o sistema não muda) e contam-se as tabelas e as linhas
+  const ensaiar = (nome) => correr('ensaiar', () => api(`/copias/${encodeURIComponent(nome)}/ensaiar`, { metodo: 'POST' }),
+    (r) => (r.ultimoEnsaio?.ok ? tx('Ensaio feito: a cópia serve. {0}', { 0: r.ultimoEnsaio.resumo ?? '' }) : tx('O ensaio falhou: {0}', { 0: r.ultimoEnsaio?.erro ?? '' })))
   async function confirmarRestauro(e) {
     e.preventDefault()
     const ok = await correr('restaurar', () => api(`/copias/${encodeURIComponent(restaurar.nome)}/restaurar`, { metodo: 'POST', corpo: { confirmacao: restaurar.confirmacao } }),
@@ -74,6 +77,11 @@ export default function CopiasSeguranca() {
             <p><i className="fa fa-undo me-1 text-danger" />{tx('Restaurar volta o sistema ao dia da cópia (a base de dados e os ficheiros). Antes, o sistema guarda o estado actual numa cópia «antes do restauro», para poder voltar atrás.')}</p>
             <p className="mb-0 small text-muted">{tx('Pasta das cópias no servidor (também tem um atalho no ambiente de trabalho):')} <code className="user-select-all">{d.pasta}</code></p>
           </Painel>
+          <Painel titulo={tx('Último ensaio de restauro')}>
+            {!d.ultimoEnsaio ? <p className="text-muted mb-0">{tx('Ainda não se ensaiou: em cada cópia, «Ensaiar» repõe-na numa base à parte e prova que serve (o sistema não muda). Faz-se também sozinho no dia 1 de cada mês.')}</p> : (
+              <p className="mb-0">{dataHora(d.ultimoEnsaio.quando)} — {d.ultimoEnsaio.ok ? <span className="text-success"><i className="fa fa-check-circle me-1" />{tx('a cópia serve')}</span> : <span className="text-danger"><i className="fa fa-times-circle me-1" />{tx('falhou:')} {d.ultimoEnsaio.erro}</span>}{d.ultimoEnsaio.resumo && <span className="d-block small text-muted">{d.ultimoEnsaio.resumo}</span>}</p>
+            )}
+          </Painel>
           <Painel titulo={tx('Última cópia automática')}>
             {!ult ? <p className="text-muted mb-0">{tx('Ainda não há registo da cópia automática.')}</p> : (
               <p className="mb-0">{dataHora(ult.quando)} — {ult.ok === false || ult.erro ? <span className="text-danger"><i className="fa fa-times-circle me-1" />{tx('falhou:')} {ult.erro}</span> : <span className="text-success"><i className="fa fa-check-circle me-1" />{tx('feita')}</span>}</p>
@@ -94,6 +102,7 @@ export default function CopiasSeguranca() {
                         <td className="text-end text-nowrap">{mb(c.tamanho)}</td>
                         <td className="text-end text-nowrap">
                           <button type="button" className="btn btn-xs btn-white" onClick={() => obterFicheiro(`/copias/${encodeURIComponent(c.nome)}`, c.nome).catch((e) => setAviso({ tipo: 'erro', texto: e.message }))}><i className="fa fa-download me-1" />{tx('Descarregar')}</button>
+                          {d.disponivel && <button type="button" className="btn btn-xs btn-white ms-1" disabled={ocupado} onClick={() => ensaiar(c.nome)} title={tx('Repõe a cópia numa base à parte e prova que serve (o sistema não muda)')}><i className={`fa ${aFazer === 'ensaiar' ? 'fa-spinner fa-spin' : 'fa-vial'} me-1`} />{tx('Ensaiar')}</button>}
                           {d.disponivel && <button type="button" className="btn btn-xs btn-white text-danger ms-1" disabled={ocupado} onClick={() => setRestaurar({ nome: c.nome, confirmacao: '' })}><i className="fa fa-undo me-1" />{tx('Restaurar')}</button>}
                         </td>
                       </tr>

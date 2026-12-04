@@ -197,7 +197,14 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
         }) : null,
         sistema === 'revista' ? tentar(() => servicos.revista.resumo(c)) : null,
       ])
-      res.json({ sistema, nome: NOMES[sistema] ?? sistema, escola, site, biblioteca, revista })
+      // a saúde deste sistema: a cópia de segurança de hoje, o último ensaio de restauro e a sincronização com o online
+      const rep = contentor.replicacao ? await contentor.replicacao.estado().catch(() => null) : null
+      const saude = {
+        copia: servicos.copiasSeguranca?.estadoAutomatica?.() ?? null,
+        teste: servicos.copiasSeguranca?.estadoEnsaio?.() ?? null,
+        sincronizacao: rep ? { porEnviar: rep.porEnviar, pares: rep.pares.map((x) => ({ par: x.par, ultimaTroca: x.ultimaTroca, ultimoErro: x.ultimoErro })) } : null,
+      }
+      res.json({ sistema, nome: NOMES[sistema] ?? sistema, escola, site, biblioteca, revista, saude })
     } catch (e) { next(e) }
   })
   return r

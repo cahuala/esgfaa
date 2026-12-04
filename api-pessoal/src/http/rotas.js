@@ -390,6 +390,7 @@ export function rotas({ servicos: s, config }) {
   r.post('/copias', async (req, res) => res.json(await s.copias.fazer(u(req))))
   r.post('/copias/carregar', async (req, res) => res.json(await s.copias.carregar(u(req), String(req.query.nome ?? ''), req)))
   r.post('/copias/:nome/restaurar', validar({ params: z.object({ nome: z.string().max(120) }), body: z.object({ confirmacao: z.string().max(200) }) }), async (req, res) => res.json(await s.copias.restaurar(u(req), req.dados.params.nome, req.dados.body)))
+  r.post('/copias/:nome/ensaiar', validar({ params: z.object({ nome: z.string().max(120) }) }), async (req, res) => res.json(await s.copias.ensaiar(u(req), req.dados.params.nome)))
   r.get('/copias/:nome', validar({ params: z.object({ nome: z.string().max(120) }) }), async (req, res) => {
     const f = await s.copias.ficheiro(u(req), req.dados.params.nome)
     res.download(f, path.basename(f), { dotfiles: 'deny' })

@@ -31,6 +31,9 @@ function Utilizadores() {
   const [erroForm, setErroForm] = useState('')
   const [confirmar, setConfirmar] = useState(null)
   const [aviso, setAviso] = useState(null)
+  // a revisão das contas: as activas sem entrar há mais de 90 dias (ou criadas há mais de 90 e nunca usadas)
+  const [agora] = useState(() => Date.now())
+  const [soRever, setSoRever] = useState(false)
   // o Comandante escolhe o que a conta pode fazer
   const [permissoes, setPermissoes] = useState(null)
   // o novo utilizador escolhe-se do efectivo do Sistema de Pessoal (como lá)
@@ -112,6 +115,10 @@ function Utilizadores() {
     })
   }
 
+  const DIAS = 90 * 86_400_000
+  const porRever = (u) => u.ativo && !u.aprovacao && u.papel !== 'comandante' && u.id !== eu?.id && (u.ultimoAcesso ? agora - new Date(u.ultimoAcesso).getTime() > DIAS : u.criadoEm && agora - new Date(u.criadoEm).getTime() > DIAS)
+  const rever = lista?.filter(porRever) ?? []
+  const vistas = soRever ? rever : lista
   return (
     <>
       <CabecalhoPagina titulo={tx('Utilizadores')} subtitulo={tx('quem pode entrar no painel')} migalhas={[{ rotulo: tx('Utilizadores') }]}>
@@ -122,6 +129,13 @@ function Utilizadores() {
         )}
       </CabecalhoPagina>
       {erro && <Erro texto={erro} onRepetir={() => { setErro(''); carregar() }} />}
+      {rever.length > 0 && pode('utilizadores.editar') && (
+        <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+          <i className="fa fa-user-clock" />
+          <span>{soRever ? tx('Contas por rever: desactive as de quem já saiu da Escola.') : tx('{0} conta(s) activa(s) sem entrar há mais de 90 dias. Quem saiu da Escola deve ser desactivado.', { 0: rever.length })}</span>
+          <button type="button" className="btn btn-sm btn-warning ms-auto" onClick={() => setSoRever(!soRever)}>{soRever ? tx('Ver todas') : tx('Rever agora')}</button>
+        </div>
+      )}
 
       <div className="row">
         <div className="col-12">
@@ -133,7 +147,7 @@ function Utilizadores() {
                     <tr><th>{tx('Nome')}</th><th>{tx('Papel')}</th><th>{tx('Estado')}</th><th>{tx('Último acesso')}</th><th className="text-center">{tx('Acções')}</th><th className="text-end" /></tr>
                   </thead>
                   <tbody>
-                    {lista?.map((u) => (
+                    {vistas?.map((u) => (
                       <tr key={u.id} className={u.ativo ? '' : 'text-muted'}>
                         <td>
                           <div className="d-flex align-items-center">
@@ -149,7 +163,7 @@ function Utilizadores() {
                           {u.aprovacao?.tipo === 'papel' && <div className="small text-warning-emphasis mt-1"><i className="fa fa-hourglass-half me-1" />{tx('Pedido: {0} (à espera do Comandante)', { 0: tx(papel(u.aprovacao.papel)?.nome || u.aprovacao.papel) })}</div>}
                         </td>
                         <td>{u.aprovacao?.tipo === 'criar' ? <span className="badge bg-warning text-dark">{tx('À espera do Comandante')}</span> : u.ativo ? <span className="text-success"><i className="fa fa-circle fs-8px me-1" />{tx('Activo')}</span> : <span><i className="fa fa-circle fs-8px me-1" />{tx('Desactivado')}</span>}</td>
-                        <td className="text-nowrap">{u.ultimoAcesso ? dataHora(u.ultimoAcesso) : tx('Nunca entrou')}</td>
+                        <td className="text-nowrap">{u.ultimoAcesso ? dataHora(u.ultimoAcesso) : tx('Nunca entrou')}{porRever(u) && <span className="badge bg-warning text-dark ms-1">{tx('por rever')}</span>}</td>
                         <td className="text-center"><Link to={`/atividades?utilizador=${u.id}`}>{u.atividades}</Link></td>
                         <td className="text-end text-nowrap">
                           {pode('utilizadores.aprovar') && (

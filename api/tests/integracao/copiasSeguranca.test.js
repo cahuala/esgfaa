@@ -21,6 +21,7 @@ describe('Cópias de segurança da Gestão: fazer, carregar e restaurar', () => 
 const [cmd, a, b, c] = process.argv.slice(2)
 if (cmd === 'copiar' && b === 'portal') { fs.writeFileSync(process.env.COPIAS_DIR + '/esg-portal-' + Date.now() + '.esgc', 'ESGC1\\n'); console.log('Cópia feita.') }
 else if (cmd === 'restaurar' && fs.existsSync(a) && c === 'portal') { fs.writeFileSync(process.env.COPIAS_DIR + '/esg-portal-antes-do-restauro-1.esgc', 'ESGC1\\n'); console.log('Restauro feito. Para voltar ao que estava: esg-portal-antes-do-restauro-1.esgc') }
+else if (cmd === 'testar' && fs.existsSync(a)) { const ok = !a.includes('estragada'); fs.writeFileSync(process.env.COPIAS_DIR + '/teste.json', JSON.stringify({ ok, ficheiro: a.split('/').pop(), quando: new Date().toISOString(), resumo: ok ? 'portal: 120 tabelas, 5000 linhas (estimativa)' : '', erro: ok ? undefined : 'pg_restore terminou com o código 1' })); if (!ok) { console.error('Erro: pg_restore terminou com o código 1'); process.exit(1) } console.log('Teste de reposição: OK.') }
 else process.exit(2)
 `)
     amb = await criarAmbiente()
@@ -43,6 +44,16 @@ else process.exit(2)
     assert.equal(r.antes, 'esg-portal-antes-do-restauro-1.esgc')
     assert.equal((await adm.get('/api/admin/copias/de-fora.esgc')).status, 200)
     assert.equal((await adm.get('/api/admin/copias/..%2F..%2Fetc%2Fpasswd')).status, 400)
+  })
+
+  it('ensaiar o restauro: prova que a cópia serve (ou regista que falhou), sem mexer no sistema', async () => {
+    assert.equal((await adm.get('/api/admin/copias').expect(200)).body.ultimoEnsaio, null)
+    const r = (await adm.post('/api/admin/copias/de-fora.esgc/ensaiar').expect(200)).body
+    assert.deepEqual([r.ultimoEnsaio.ok, r.ultimoEnsaio.ficheiro, r.ultimoEnsaio.resumo], [true, 'de-fora.esgc', 'portal: 120 tabelas, 5000 linhas (estimativa)'])
+    fs.writeFileSync(path.join(pasta, 'estragada.esgc'), 'ESGC1\n')
+    const m = (await adm.post('/api/admin/copias/estragada.esgc/ensaiar').expect(200)).body
+    assert.deepEqual([m.ultimoEnsaio.ok, m.ultimoEnsaio.erro], [false, 'pg_restore terminou com o código 1'])
+    assert.equal((await adm.post('/api/admin/copias/nao-existe.esgc/ensaiar')).status, 404)
   })
 
   it('só quem gere a segurança vê e restaura as cópias', async () => {

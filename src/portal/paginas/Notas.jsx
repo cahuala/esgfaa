@@ -33,15 +33,16 @@ function Notas() {
       {erro && <Erro texto={erro} />}
       {!lista && !erro ? <Carregando /> : lista && (lista.length === 0 ? <Vazio>{tx('Sem disciplinas.')}</Vazio> : (
         <>
-          <div className="row p-sem-impressao">
-            <div className="col-xl-3 col-md-6"><Widget cor="bg-dark" icone="fa-book" titulo={tx('DISCIPLINAS')} valor={lista.length} nota={tx('este ano lectivo')} /></div>
-            <div className="col-xl-3 col-md-6"><Widget cor="bg-teal" icone="fa-check-circle" titulo={tx('CONCLUÍDAS')} valor={concluidas.length} nota={tx('aprovadas ou dispensadas')} /></div>
-            <div className="col-xl-3 col-md-6"><Widget cor="bg-red" icone="fa-star" titulo={tx('MÉDIA DAS CONCLUÍDAS')} valor={nota(media)} nota={tx('escala de 0 a 20')} /></div>
-            <div className="col-xl-3 col-md-6"><Widget cor="bg-orange" icone="fa-hourglass-half" titulo={tx('POR CONCLUIR')} valor={lista.length - concluidas.length} nota={tx('Ver percurso académico')} para="/percurso" /></div>
+          <div className="row p-sem-impressao p-widgets-compactos">
+            <div className="col-xl-3 col-6"><Widget cor="bg-dark" icone="fa-book" titulo={tx('DISCIPLINAS')} valor={lista.length} nota={tx('este ano lectivo')} /></div>
+            <div className="col-xl-3 col-6"><Widget cor="bg-teal" icone="fa-check-circle" titulo={tx('CONCLUÍDAS')} valor={concluidas.length} nota={tx('aprovadas ou dispensadas')} /></div>
+            <div className="col-xl-3 col-6"><Widget cor="bg-red" icone="fa-star" titulo={tx('MÉDIA DAS CONCLUÍDAS')} valor={nota(media)} nota={tx('escala de 0 a 20')} /></div>
+            <div className="col-xl-3 col-6"><Widget cor="bg-orange" icone="fa-hourglass-half" titulo={tx('POR CONCLUIR')} valor={lista.length - concluidas.length} nota={tx('Ver percurso académico')} para="/percurso" /></div>
           </div>
 
           {lista.some((l) => l.modo === 'esg') && <BoletimEsg lista={lista.filter((l) => l.modo === 'esg')} semestres={semestres} />}
-          {lista.some((l) => l.modo !== 'esg') && <Cartao titulo={<><i className="fa fa-table me-2" />{tx('Boletim de notas')}</>} corpo={false}>
+          {lista.some((l) => l.modo !== 'esg') && <NotasMovel grupos={semestres.map((sm) => ({ chave: sm, titulo: semestres.length > 1 ? PERIODOS[sm] : '', linhas: lista.filter((l) => l.cadeira.periodo === sm && l.modo !== 'esg') }))} provas={(l) => [[tx('1.ª Prova'), l.p1], [tx('2.ª Prova'), l.p2], [tx('MAC'), l.mac], [tx('Exame'), l.situacao === 'dispensado' ? null : l.exame], [tx('Recurso'), l.recurso]]} final={(l) => (l.situacao === 'recurso' ? null : l.final)} rotuloFinal={tx('Nota final')} />}
+          {lista.some((l) => l.modo !== 'esg') && <Cartao titulo={<><i className="fa fa-table me-2" />{tx('Boletim de notas')}</>} corpo={false} className="d-none d-md-block p-notas-tabela">
             <div className="table-responsive">
               <table className="table table-bordered table-hover align-middle text-center mb-0 p-matriz">
                 <thead>
@@ -99,7 +100,8 @@ function BoletimEsg({ lista, semestres }) {
     : semestres.map((s) => ({ chave: s, titulo: PERIODOS[s], linhas: lista.filter((l) => l.cadeira.periodo === s) })).filter((g) => g.linhas.length)
   return (
     <>
-      <Cartao titulo={<><i className="fa fa-table me-2" />{tx('Boletim de notas — plano de curso da ESG')}</>} corpo={false}>
+      <NotasMovel grupos={grupos.map((g) => ({ chave: g.chave, titulo: grupos.length > 1 ? g.titulo : '', linhas: g.linhas }))} provas={(l) => (l.tii ? [[tx('Trabalho de Investigação Individual'), l.final]] : l.provas.map((p) => [`${p.tipo} · ${p.titulo}`, p.recuperacao !== null ? Math.max(p.nota ?? 0, Math.min(p.recuperacao, 10)) : p.nota]))} final={(l) => l.final} rotuloFinal={tx('Nota da UC')} mencao />
+      <Cartao titulo={<><i className="fa fa-table me-2" />{tx('Boletim de notas — plano de curso da ESG')}</>} corpo={false} className="d-none d-md-block p-notas-tabela">
         <div className="table-responsive">
           <table className="table table-bordered table-hover align-middle text-center mb-0 p-matriz">
             <thead>
@@ -138,6 +140,34 @@ function BoletimEsg({ lista, semestres }) {
       <p className="p-legenda">{tx('A nota da UC só aparece quando todas as provas estiverem publicadas.')}</p>
       {lista.find((l) => l.plano)?.plano ? <RegrasPlano plano={lista.find((l) => l.plano).plano} aberto abrirDocumento={abrirPlano} /> : <p className="p-legenda">{REGRA_ESG}</p>}
     </>
+  )
+}
+
+/*
+  No telemóvel: uma cadeira por cartão, com a nota final em destaque e as provas por baixo (a tabela, com muitas
+  colunas, escondia a nota final à direita).
+*/
+function NotasMovel({ grupos, provas, final, rotuloFinal, mencao = false }) {
+  return (
+    <div className="d-md-none p-notas-movel">
+      {grupos.filter((g) => g.linhas.length).map((g) => (
+        <div key={g.chave}>
+          {g.titulo && <h6 className="p-notas-movel-grupo">{g.titulo}</h6>}
+          {g.linhas.map((l) => (
+            <div key={l.cadeira.id} className="p-nota-cartao">
+              <div className="p-nota-cartao-topo">
+                <Link to={`/cadeiras/${l.cadeira.id}?separador=avaliacoes`} className="p-nota-cartao-nome">{l.cadeira.nome}<small>{l.cadeira.codigo}{l.cadeira.docente && ` · ${l.cadeira.docente}`}</small></Link>
+                <div className="p-nota-cartao-final" aria-label={rotuloFinal}><Nota valor={final(l)} forte /><small>{rotuloFinal}</small></div>
+              </div>
+              <div className="p-nota-cartao-provas">
+                {provas(l).map(([r, v]) => <span key={r}><small>{r}</small><Nota valor={v} /></span>)}
+              </div>
+              <div className="mt-2"><Situacao situacao={l.situacao} motivo={l.motivo} />{(mencao ? l.mencao && l.situacao === 'aprovado' && l.mencao : l.classificacao && l.situacao !== 'reprovado' && l.classificacao) && <small className="p-classificacao ms-2">{mencao ? l.mencao : l.classificacao}</small>}</div>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   )
 }
 

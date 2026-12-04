@@ -35,7 +35,37 @@ export class ServicoCopias {
       : []
     let estado = null
     try { estado = JSON.parse(fs.readFileSync(path.join(this.pasta, 'estado.json'), 'utf8')) } catch { /* ainda sem cópia automática */ }
-    return { pasta: this.pasta, disponivel: Boolean(this.script && this.env.COPIAS_CHAVE), aCopiar: Boolean(this.aCopiar), ultimaAutomatica: estado, copias: ficheiros }
+    return { pasta: this.pasta, disponivel: Boolean(this.script && this.env.COPIAS_CHAVE), aCopiar: Boolean(this.aCopiar), ultimaAutomatica: estado, ultimoEnsaio: this.estadoEnsaio(), copias: ficheiros }
+  }
+
+  // a última cópia automática e o último ensaio de restauro (para o Sistema do Comandante)
+  estadoAutomatica() {
+    try { return JSON.parse(fs.readFileSync(path.join(this.pasta, 'estado.json'), 'utf8')) } catch { return null }
+  }
+
+  estadoEnsaio() {
+    try { return JSON.parse(fs.readFileSync(path.join(this.pasta, 'teste.json'), 'utf8')) } catch { return null }
+  }
+
+  // ensaiar o restauro desta cópia: repõe-na numa base à parte, conta tabelas e linhas, e apaga-a (o sistema não muda)
+  async ensaiar(u, nome) {
+    exigir(u, 'administrar')
+    const f = this.#caminho(nome)
+    if (!this.script) throw conflito('O programa das cópias (scripts/copias.mjs) não está instalado neste servidor.')
+    if (!this.env.COPIAS_CHAVE) throw conflito('Falta a COPIAS_CHAVE na configuração do servidor.')
+    if (this.aCopiar) throw conflito('Já está a fazer uma cópia ou um restauro: espere que termine.')
+    this.aCopiar = this.#correr(['testar', f])
+    let erro = null
+    try {
+      await this.aCopiar
+    } catch (e) {
+      erro = e
+    } finally {
+      this.aCopiar = null
+    }
+    if (erro && this.estadoEnsaio()?.ficheiro !== nome) throw erro
+    await this.auditoria.registar(u, 'ensaiar_restauro', nome, { ok: !erro })
+    return this.listar(u)
   }
 
   // faz a cópia agora (uma de cada vez) e devolve a lista actualizada
@@ -126,7 +156,7 @@ export class ServicoCopias {
       p.on('close', (codigo) => {
         clearTimeout(limite)
         if (codigo === 0) resolve(saida)
-        else reject(conflito(`${args[0] === 'restaurar' ? 'O restauro falhou (o sistema ficou como estava)' : 'A cópia falhou'}: ${(saida.trim().split('\n').pop() || `código ${codigo}`).replace(/^Erro:\s*/, '')}`))
+        else reject(conflito(`${args[0] === 'restaurar' ? 'O restauro falhou (o sistema ficou como estava)' : args[0] === 'testar' ? 'O ensaio de restauro falhou' : 'A cópia falhou'}: ${(saida.trim().split('\n').pop() || `código ${codigo}`).replace(/^Erro:\s*/, '')}`))
       })
     })
   }

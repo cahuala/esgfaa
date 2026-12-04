@@ -9,6 +9,9 @@ import { Cabecalho, Campo, Carregando, Escolha, Modal, Painel } from '../compone
 import Foto from '../componentes/Foto'
 import { dataHoraPt } from '../formatar'
 
+const DIAS_REVER = 90 * 86_400_000
+const porRever = (agora) => (u) => u.ativo && !u.aguardaDespacho && !['utente', 'comandante'].includes(u.papel) && (u.ultimoAcesso ? agora - new Date(u.ultimoAcesso).getTime() > DIAS_REVER : u.criadoEm && agora - new Date(u.criadoEm).getTime() > DIAS_REVER)
+
 export default function Utilizadores() {
   const { ref, avisar, utilizador, pode } = useSessao()
   // o Chefe e o Comandante veem a lista; só o administrador cria e altera contas
@@ -16,6 +19,8 @@ export default function Utilizadores() {
   const [linhas, setLinhas] = useState(null)
   const [modal, setModal] = useState(null)
   const [permissoes, setPermissoes] = useState(null)
+  const [agora] = useState(() => Date.now())
+  const [soRever, setSoRever] = useState(false)
   const carregar = useCallback(() => api('/utilizadores').then(setLinhas).catch((e) => avisar(e.message, 'erro')), [avisar])
   useEffect(() => { carregar() }, [carregar])
   const colunas = useMemo(() => [
@@ -24,7 +29,7 @@ export default function Utilizadores() {
     { chave: 'papel', titulo: 'Papel', valor: (u) => u.papelNome, mostrar: (u) => <>{u.papelNome}{u.papelPedido && <div className="small text-warning-emphasis"><i className="fa fa-stamp me-1" />Pedido: {u.papelPedidoNome} (a despacho)</div>}</> },
     { chave: 'unidade', titulo: 'Unidade', valor: (u) => u.unidadeNome },
     { chave: 'estado', titulo: 'Estado', valor: (u) => (u.aguardaDespacho ? 'A aguardar despacho' : u.ativo ? 'Activo' : 'Desactivado'), mostrar: (u) => (u.aguardaDespacho ? <span className="badge bg-warning text-dark" title="Não entra até o Comandante deferir"><i className="fa fa-stamp me-1" />A aguardar despacho</span> : <span className={`badge ${u.ativo ? 'bg-success' : 'bg-secondary'}`}>{u.ativo ? 'Activo' : 'Desactivado'}</span>) },
-    { chave: 'acesso', titulo: 'Último acesso', valor: (u) => u.ultimoAcesso ?? '', mostrar: (u) => dataHoraPt(u.ultimoAcesso) },
+    { chave: 'acesso', titulo: 'Último acesso', valor: (u) => u.ultimoAcesso ?? '', mostrar: (u) => <>{u.ultimoAcesso ? dataHoraPt(u.ultimoAcesso) : 'nunca entrou'}{porRever(agora)(u) && <span className="badge bg-warning text-dark ms-1">por rever</span>}</> },
     { chave: 'permissoes', titulo: 'O que pode fazer', valor: (u) => (u.permissoesProprias ? 'Próprias' : 'As do papel'), mostrar: (u) => (
       <span className="d-flex flex-column align-items-start gap-1">
         <span className={`badge ${u.permissoesProprias ? 'bg-info' : 'bg-light text-dark border'}`}>{u.permissoesProprias ? 'Próprias' : 'As do papel'}</span>
@@ -32,7 +37,7 @@ export default function Utilizadores() {
         {gere && <button type="button" className="btn btn-xs btn-outline-theme" onClick={(e) => { e.stopPropagation(); setPermissoes(u) }}><i className="fa fa-user-shield me-1" />Permissões</button>}
       </span>
     ) },
-  ], [gere])
+  ], [gere, agora])
   // uma conta de utente para cada militar e civil que ainda não tem (expediente e mensagens)
   async function criarContas() {
     if (!window.confirm('Criar uma conta (expediente, mensagens e a própria ficha) para cada militar e civil da Escola que ainda não tem? As palavras-passe iniciais saem num PDF para entregar em mão.')) return
@@ -47,6 +52,9 @@ export default function Utilizadores() {
     }
   }
   if (!linhas) return <Carregando />
+  // a revisão das contas de gestão (não as de utente, que são de todos): activas e sem entrar há mais de 90 dias
+  const rever = linhas.filter(porRever(agora))
+  const vistas = soRever ? rever : linhas
   return (
     <>
       <Cabecalho titulo="Utilizadores" subtitulo="quem usa o sistema de pessoal" migalhas={[['Administração'], ['Utilizadores']]}>
@@ -57,7 +65,14 @@ export default function Utilizadores() {
         <div className="row small mb-3">
           {Object.entries(ref.papeis).map(([k, p]) => <div key={k} className="col-md mb-2"><strong>{p.nome}</strong><div className="text-muted">{{ administrador: 'Tudo, incluindo utilizadores, orgânica e ligação ao portal.', chefe: 'Vê tudo do Pessoal (também utilizadores e auditoria), edita, envia propostas e regista as respostas.', comandante: 'Vê tudo, sem alterar.', operador: 'Consulta, edita fichas e prepara propostas.', consulta: 'Só consulta.', utente: 'Militares e civis da Escola: expediente da sua área, mensagens e a sua ficha.' }[k]}</div></div>)}
         </div>
-        <Tabela titulo="Utilizadores do sistema de pessoal" colunas={colunas} linhas={linhas} aoClicar={gere ? setModal : undefined} />
+        {rever.length > 0 && gere && (
+          <div className="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+            <i className="fa fa-user-clock" />
+            <span>{soRever ? 'Contas por rever: desactive as de quem já saiu da Escola ou mudou de funções.' : `${rever.length} conta(s) de gestão activa(s) sem entrar há mais de 90 dias. Quem saiu da Escola deve ser desactivado.`}</span>
+            <button type="button" className="btn btn-sm btn-warning ms-auto" onClick={() => setSoRever(!soRever)}>{soRever ? 'Ver todas' : 'Rever agora'}</button>
+          </div>
+        )}
+        <Tabela titulo="Utilizadores do sistema de pessoal" colunas={colunas} linhas={vistas} aoClicar={gere ? setModal : undefined} />
       </Painel>
       {permissoes && <FormPermissoes u={permissoes} eu={utilizador} refs={ref} aoFechar={() => setPermissoes(null)} aoGuardar={(m) => { setPermissoes(null); avisar(m); carregar() }} />}
       {modal && <FormUtilizador u={modal} eu={utilizador} papeis={ref.papeis} comConta={new Set(linhas.map((x) => x.pessoaId).filter(Boolean))} aoFechar={() => setModal(null)} aoGuardar={(m) => { setModal(null); avisar(m); carregar() }} />}

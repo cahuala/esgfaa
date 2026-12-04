@@ -40,6 +40,62 @@ function ItemMenu({ para, icone, texto, fim, contador = 0 }) {
 const dentro = (pathname, i) => (i.itens ? i.itens.some((x) => dentro(pathname, x)) : i.fim ? pathname === i.para : pathname === i.para || pathname.startsWith(`${i.para}/`))
 const visiveis = (itens) => itens.filter((i) => i.ver !== false && (!i.itens || visiveis(i.itens).length))
 const somaContadores = (itens) => itens.reduce((s, i) => s + (i.itens ? somaContadores(visiveis(i.itens)) : i.contador || 0), 0)
+// o que cada função mais usa: aparece em «A minha função», no cimo do menu
+const ATALHOS = {
+  secretaria: [
+    { para: '/academico/matriculas', icone: 'fa-user-plus', texto: 'Matrículas', ver: 'academico.ver' },
+    { para: '/academico/turmas', icone: 'fa-users', texto: 'Turmas', ver: 'academico.ver' },
+    { para: '/academico/pautas', icone: 'fa-table', texto: 'Pautas', ver: 'academico.ver' },
+    { para: '/academico/documentos', icone: 'fa-print', texto: 'Emitir documentos', ver: 'academico.ver' },
+    { para: '/academico/pedidos', icone: 'fa-file-signature', texto: 'Pedidos de documentos', ver: 'academico.ver' },
+  ],
+  director_ensino: [
+    { para: '/academico/alocacao', icone: 'fa-chalkboard-teacher', texto: 'Docentes nas cadeiras', ver: 'academico.ver' },
+    { para: '/academico/pautas', icone: 'fa-table', texto: 'Pautas', ver: 'academico.ver' },
+    { para: '/academico/indicadores', icone: 'fa-chart-pie', texto: 'Indicadores académicos', ver: 'academico.ver' },
+    { para: '/academico/calendario', icone: 'fa-calendar-alt', texto: 'Calendário académico', ver: 'academico.ver' },
+  ],
+  gabinete_ensino: [
+    { para: '/academico/turmas', icone: 'fa-users', texto: 'Turmas', ver: 'academico.ver' },
+    { para: '/academico/alocacao', icone: 'fa-chalkboard-teacher', texto: 'Docentes nas cadeiras', ver: 'academico.ver' },
+    { para: '/academico/calendario', icone: 'fa-calendar-alt', texto: 'Calendário académico', ver: 'academico.ver' },
+    { para: '/academico/pautas', icone: 'fa-table', texto: 'Pautas', ver: 'academico.ver' },
+  ],
+  area_cientifica: [
+    { para: '/academico/pautas', icone: 'fa-table', texto: 'Pautas', ver: 'academico.ver' },
+    { para: '/academico/indicadores', icone: 'fa-chart-pie', texto: 'Indicadores académicos', ver: 'academico.ver' },
+  ],
+  director_curso: [
+    { para: '/academico/turmas', icone: 'fa-users', texto: 'Turmas', ver: 'academico.ver' },
+    { para: '/academico/pautas', icone: 'fa-table', texto: 'Pautas', ver: 'academico.ver' },
+    { para: '/academico/indicadores', icone: 'fa-chart-pie', texto: 'Indicadores académicos', ver: 'academico.ver' },
+  ],
+  bibliotecario: [
+    { para: '/biblioteca/emprestimos', icone: 'fa-hand-holding', texto: 'Empréstimos', ver: 'biblioteca.ver' },
+    { para: '/biblioteca', icone: 'fa-book', texto: 'Catálogo', ver: 'biblioteca.ver' },
+    { para: '/biblioteca/visitas', icone: 'fa-calendar-check', texto: 'Visitas marcadas', ver: 'biblioteca.ver' },
+    { para: '/biblioteca/salas', icone: 'fa-book-reader', texto: 'Salas de leitura', ver: 'biblioteca.ver' },
+    { para: '/biblioteca/leitores', icone: 'fa-id-card', texto: 'Leitores', ver: 'biblioteca.ver' },
+  ],
+  editor_chefe: [
+    { para: '/colecao/noticias', icone: 'fa-newspaper', texto: 'Notícias', ver: 'noticias.ver' },
+    { para: '/colecao/eventos', icone: 'fa-calendar', texto: 'Eventos', ver: 'eventos.ver' },
+    { para: '/comentarios', icone: 'fa-comments', texto: 'Comentários', ver: 'comentarios.ver' },
+    { para: '/mensagens-site', icone: 'fa-envelope-open-text', texto: 'Mensagens do site', ver: 'contactos.ver' },
+  ],
+  redator: [
+    { para: '/colecao/noticias', icone: 'fa-newspaper', texto: 'Notícias', ver: 'noticias.ver' },
+    { para: '/colecao/eventos', icone: 'fa-calendar', texto: 'Eventos', ver: 'eventos.ver' },
+  ],
+  administrador: [
+    { para: '/utilizadores', icone: 'fa-users-cog', texto: 'Utilizadores', ver: 'utilizadores.ver' },
+    { para: '/monitorizacao', icone: 'fa-heart-pulse', texto: 'Monitorização', ver: 'seguranca.ver' },
+    { para: '/copias-seguranca', icone: 'fa-database', texto: 'Cópias de segurança', ver: 'seguranca.gerir' },
+    { para: '/correio', icone: 'fa-envelope', texto: 'Correio', ver: 'seguranca.gerir' },
+    { para: '/atividades', icone: 'fa-shield-alt', texto: 'Registo de actividades', ver: 'atividades.ver' },
+  ],
+}
+
 function GrupoMenu({ icone, texto, itens, aoAbrir }) {
   const { pathname } = useLocation()
   const lista = visiveis(itens)
@@ -196,6 +252,8 @@ function Layout({ children }) {
   useEffect(() => ouvirTempoReal(`${API_URL}/api/admin/eventos`, () => comSessao(), () => {
     for (const e of ['esg-contactos', 'esg-pendentes', 'esg-publicacoes', 'esg-comentarios', 'esg-tempo-real']) window.dispatchEvent(new Event(e))
   }), [])
+  // os atalhos da função (o que cada papel mais usa no dia-a-dia), só os que a conta pode abrir
+  const atalhos = (ATALHOS[utilizador.papel] ?? []).filter((a) => !a.ver || pode(a.ver)).map((a) => ({ ...a, contador: a.para === '/biblioteca/visitas' ? visitasPorVerificar : a.para === '/academico/pedidos' ? pendentes.pedidosDocumentos ?? 0 : undefined }))
   // com o menu minimizado, abrir um grupo volta a mostrar o menu inteiro (os submenus não cabem na barra estreita)
   const abrirMenu = () => { if (minimizado) setMinimizado(false) }
 
@@ -297,6 +355,11 @@ function Layout({ children }) {
               <ItemMenu para="/" fim icone="fa-th-large" texto={tx('Painel')} />
               {aprova && <ItemMenu para="/publicacoes" icone="fa-stamp" texto={tx('Por aprovar')} contador={porAprovar} />}
               {aprova && pode('atividades.ver') && <ItemMenu para="/acontecimentos" icone="fa-bell" texto={tx('Acontecimentos importantes')} />}
+              {/* o que esta função mais usa, logo em cima (o resto continua nos grupos abaixo) */}
+              {atalhos.length > 0 && <>
+                <div className="menu-header">{tx('A minha função')}</div>
+                {atalhos.map((a) => <ItemMenu key={a.para} para={a.para} icone={a.icone} texto={tx(a.texto)} contador={a.contador} />)}
+              </>}
             </>}
             {pode('estatisticas.ver') && <ItemMenu para="/estatisticas" icone="fa-chart-line" texto={tx('Estatísticas')} />}
 
@@ -399,6 +462,7 @@ function Layout({ children }) {
               { para: '/monitorizacao', icone: 'fa-heart-pulse', texto: tx('Monitorização'), ver: pode('seguranca.ver') },
               { para: '/seguranca', icone: 'fa-user-shield', texto: tx('Centro de segurança'), ver: pode('seguranca.ver') },
               { para: '/copias-seguranca', icone: 'fa-database', texto: tx('Cópias de segurança'), ver: pode('seguranca.gerir') },
+              { para: '/correio', icone: 'fa-envelope', texto: tx('Correio'), ver: pode('seguranca.gerir') },
               { para: '/atividades', icone: 'fa-shield-alt', texto: tx('Registo de actividades'), ver: pode('atividades.ver') },
               { para: '/acontecimentos', icone: 'fa-bell', texto: tx('Acontecimentos importantes'), ver: !aprova && pode('atividades.ver') },
               { para: '/privacidade', icone: 'fa-user-lock', texto: tx('Pedidos sobre dados pessoais'), ver: pode('atividades.ver') },

@@ -89,6 +89,7 @@ describe('Sistema do Comandante: o que espera por ele em todos os sistemas, num 
     assert.ok(esc.papeis.length > 0)
     assert.ok(esc.actividade.length > 0, 'o que se fez')
     assert.equal(typeof esc.resumo.biblioteca.visitasPorVerificar, 'number')
+    assert.ok(esc.resumo.saude && 'copia' in esc.resumo.saude && 'teste' in esc.resumo.saude, 'a saúde do sistema')
   })
   it('o que decide e o que delega, em cada sistema, a partir do Sistema do Comandante', async () => {
     const d = (await comandante.get('/api/admin/comandante/delegacoes').expect(200)).body

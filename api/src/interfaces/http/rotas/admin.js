@@ -19,7 +19,7 @@ import { criarPorAprovar } from './porAprovar.js'
 import { sessaoEmCookie } from '../middlewares/sessaoCookie.js'
 import { provaRobo } from '../middlewares/provaRobo.js'
 import { otimizarImagem } from '../../../infraestrutura/ficheiros/imagens.js'
-import { DoisFatoresPorAtivar } from '../../../dominio/comum/erros.js'
+import { DoisFatoresPorAtivar, ErroValidacao } from '../../../dominio/comum/erros.js'
 
 const pColecao = z.object({ colecao: E.colecao })
 const pItem = z.object({ colecao: E.colecao, id: E.id })
@@ -31,7 +31,7 @@ const pPagina = z.object({ chave: z.string().max(40) })
 const nomeOriginal = (n) => limparTexto(Buffer.from(n, 'latin1').toString('utf8')).slice(0, 200)
 
 // Rotas do painel de administração: /api/admin/…
-export function rotasAdmin({ servicos, config, armazenamento, privados }) {
+export function rotasAdmin({ servicos, config, armazenamento, privados, correio = null }) {
   const r = Router()
   const ctx = (req) => req.contexto
   r.use(sessaoEmCookie({ nome: COOKIE_PAINEL, caminho: `${config.prefixo ?? ''}/api/admin`, caminhos: ['/entrar', '/entrar-comandante', '/eu/senha'], seguro: config.producao, entreSites: config.sessaoEntreSites }))
@@ -286,10 +286,29 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   // o centro de cibersegurança e monitorização de todos os sistemas
   // cópias de segurança: a lista, fazer uma agora, carregar uma de fora, restaurar e descarregar (o ficheiro cifrado)
   const nomeCopia = z.object({ nome: z.string().max(120) })
+  // o correio (SMTP): se está configurado e um e-mail de experiência (configura-se com CONFIGURAR-CORREIO no servidor)
+  r.get('/correio', async (req, res) => {
+    ctx(req).actor.exigir('seguranca.gerir')
+    const c = correio
+    res.json({ configurado: Boolean(c?.real), servidor: c?.servidor ?? '', remetente: c?.remetente ?? config.remetente ?? '' })
+  })
+  r.post('/correio/experimentar', validar({ body: z.object({ para: z.string().email().max(150) }) }), async (req, res) => {
+    const c = ctx(req)
+    c.actor.exigir('seguranca.gerir')
+    if (!correio?.real) throw new ErroValidacao('O correio ainda não está configurado neste servidor: corra CONFIGURAR-CORREIO no servidor.')
+    try {
+      await correio.experimentar(req.dados.body.para)
+    } catch (e) {
+      throw new ErroValidacao(`O servidor de correio recusou: ${String(e.message).slice(0, 300)}`)
+    }
+    await servicos.auditoria.registar(c, { acao: 'experimentar_correio', colecao: 'correio', alvoTitulo: req.dados.body.para })
+    res.json({ enviado: true })
+  })
   r.get('/copias', async (req, res) => res.json(await servicos.copiasSeguranca.listar(ctx(req))))
   r.post('/copias', async (req, res) => res.json(await servicos.copiasSeguranca.fazer(ctx(req))))
   r.post('/copias/carregar', async (req, res) => res.json(await servicos.copiasSeguranca.carregar(ctx(req), String(req.query.nome ?? ''), req)))
   r.post('/copias/:nome/restaurar', validar({ params: nomeCopia, body: z.object({ confirmacao: z.string().max(200) }) }), async (req, res) => res.json(await servicos.copiasSeguranca.restaurar(ctx(req), req.dados.params.nome, req.dados.body)))
+  r.post('/copias/:nome/ensaiar', validar({ params: nomeCopia }), async (req, res) => res.json(await servicos.copiasSeguranca.ensaiar(ctx(req), req.dados.params.nome)))
   r.get('/copias/:nome', validar({ params: nomeCopia }), async (req, res) => {
     const f = await servicos.copiasSeguranca.ficheiro(ctx(req), req.dados.params.nome)
     res.download(f, req.dados.params.nome, { dotfiles: 'deny' })

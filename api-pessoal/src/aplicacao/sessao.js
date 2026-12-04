@@ -57,7 +57,7 @@ export function exigir(u, permissao) {
   if (!pode(u, permissao)) throw semPermissao()
 }
 
-const publico = (u) => ({ id: u.id, nome: u.nome, email: u.email, papel: u.papel, papelNome: PAPEIS[u.papel]?.nome, ativo: u.ativo, aguardaDespacho: Boolean(u.aguardaDespacho), areas: areasDe(u), permissoesProprias: Boolean(u.permissoes), deveMudar: u.deveMudar, ultimoAcesso: u.ultimoAcesso, permissoes: u.papel ? permissoesDe(u) : [], pessoaId: u.pessoaId ?? null, unidadeId: u.unidadeId ?? null, unidadeNome: u.unidade?.nome ?? '' })
+const publico = (u) => ({ id: u.id, nome: u.nome, email: u.email, papel: u.papel, papelNome: PAPEIS[u.papel]?.nome, ativo: u.ativo, aguardaDespacho: Boolean(u.aguardaDespacho), areas: areasDe(u), permissoesProprias: Boolean(u.permissoes), deveMudar: u.deveMudar, ultimoAcesso: u.ultimoAcesso, criadoEm: u.criadoEm, permissoes: u.papel ? permissoesDe(u) : [], pessoaId: u.pessoaId ?? null, unidadeId: u.unidadeId ?? null, unidadeNome: u.unidade?.nome ?? '' })
 // palavra-passe inicial: 10 caracteres sem os que se confundem (0/O, 1/l), com letras e números
 const ALFABETO = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export function senhaInicial() {

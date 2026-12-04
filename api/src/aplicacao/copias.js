@@ -32,7 +32,24 @@ export class ServicoCopias {
       : []
     let ultimaAutomatica = null
     try { ultimaAutomatica = JSON.parse(fs.readFileSync(path.join(this.pasta, 'estado.json'), 'utf8')) } catch { /* ainda sem cópia automática */ }
-    return { pasta: this.pasta, disponivel: Boolean(this.script && this.env.COPIAS_CHAVE), aCorrer: Boolean(this.aCorrer), ultimaAutomatica, copias }
+    return { pasta: this.pasta, disponivel: Boolean(this.script && this.env.COPIAS_CHAVE), aCorrer: Boolean(this.aCorrer), ultimaAutomatica, ultimoEnsaio: this.estadoEnsaio(), copias }
+  }
+
+  // o último ensaio de restauro (uma cópia reposta numa base à parte): { ok, quando, ficheiro, resumo, erro } ou null
+  estadoEnsaio() {
+    try { return JSON.parse(fs.readFileSync(path.join(this.pasta, 'teste.json'), 'utf8')) } catch { return null }
+  }
+
+  // ensaiar o restauro desta cópia: repõe-na numa base à parte, conta tabelas e linhas, e apaga-a (o sistema não muda)
+  async ensaiar(ctx, nome) {
+    ctx.actor.exigir('seguranca.gerir')
+    const f = this.#caminho(nome)
+    let erro = null
+    await this.#umaDeCadaVez(['testar', f]).catch((e) => { erro = e })
+    // o programa regista o resultado (também quando falha); se nem chegou a correr, o erro é o do pedido
+    if (erro && this.estadoEnsaio()?.ficheiro !== nome) throw erro
+    await this.auditoria.registar(ctx, { acao: 'ensaiar_restauro', colecao: 'copias', alvoTitulo: nome, detalhes: { ok: !erro } })
+    return this.listar(ctx)
   }
 
   // o resultado da última cópia automática (para a vigilância da Cibersegurança): { ok, quando, erro } ou null
@@ -130,7 +147,7 @@ export class ServicoCopias {
       p.on('close', (codigo) => {
         clearTimeout(limite)
         if (codigo === 0) resolve(saida)
-        else reject(new Conflito(`${args[0] === 'restaurar' ? 'O restauro falhou (o sistema ficou como estava)' : 'A cópia falhou'}: ${(saida.trim().split('\n').pop() || `código ${codigo}`).replace(/^Erro:\s*/, '')}`))
+        else reject(new Conflito(`${args[0] === 'restaurar' ? 'O restauro falhou (o sistema ficou como estava)' : args[0] === 'testar' ? 'O ensaio de restauro falhou' : 'A cópia falhou'}: ${(saida.trim().split('\n').pop() || `código ${codigo}`).replace(/^Erro:\s*/, '')}`))
       })
     })
   }
