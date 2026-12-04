@@ -78,6 +78,11 @@ export class ServicoAvisosEquipa {
     return r
   }
 
+  // um aviso nos aparelhos destas contas (quem já escolheu a quem avisar)
+  enviarAparelhos(ids, carga) {
+    return this.#enviarPush(ids, carga).catch((e) => { this.registar({ nivel: 'erro', mensagem: 'Falha nos avisos nos aparelhos', erro: e.message }); return 0 })
+  }
+
   // um aviso por aparelho; os aparelhos que já não aceitam saem da lista
   async #enviarPush(ids, carga) {
     if (!this.push || !ids.length) return 0

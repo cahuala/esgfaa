@@ -11,6 +11,7 @@ import EstadoLigacao from '../components/EstadoLigacao/EstadoLigacao'
 import { API_URL } from '../conteudo/api'
 import { ouvirTempoReal } from '../utils/tempoReal'
 import AvatarConta from './componentes/AvatarConta'
+import JanelaAvisosAparelho from './componentes/AvisosAparelho'
 import AvisoPrivacidade from '../components/AvisoPrivacidade'
 import { useAnoTrabalho } from './anoTrabalho'
 import { nomeDoSistema, useSistema } from './sistema'
@@ -159,7 +160,7 @@ function Layout({ children }) {
   }, [verAcademico])
   // publicações à espera do Comandante (contador no menu)
   const [porAprovar, setPorAprovar] = useState(0)
-  const aprova = pode('publicacoes.aprovar') || pode('utilizadores.aprovar') || pode('academico.conselho')
+  const aprova = pode('publicacoes.aprovar') || pode('utilizadores.aprovar') || pode('academico.conselho') || utilizador.delegacoes?.length > 0
   useEffect(() => {
     if (!aprova) return undefined
     const contar = () => api('/publicacoes/contagem').then((r) => setPorAprovar(r.pendentes)).catch(() => {})
@@ -180,6 +181,7 @@ function Layout({ children }) {
     return () => { clearInterval(id); window.removeEventListener('esg-comentarios', contar) }
   }, [revComentarios])
   // pedidos de visita à biblioteca à espera de verificação (contador em «Visitas marcadas»)
+  const [avisosAparelho, setAvisosAparelho] = useState(false)
   const [visitasPorVerificar, setVisitasPorVerificar] = useState(0)
   const verBiblioteca = pode('biblioteca.ver')
   useEffect(() => {
@@ -204,6 +206,7 @@ function Layout({ children }) {
       style={{ '--esg-sede': `url("${Sede}")` }}
       className={`app app-header-fixed app-sidebar-fixed ${menuMovel ? 'app-sidebar-mobile-toggled' : ''} ${minimizado ? 'app-sidebar-minified' : ''}`}
     >
+      {avisosAparelho && <JanelaAvisosAparelho onFechar={() => setAvisosAparelho(false)} />}
       {/* Cabeçalho */}
       <div id="header" className="app-header">
         <div className="navbar-header">
@@ -247,6 +250,7 @@ function Layout({ children }) {
                 </div>
                 <Link to="/perfil" className="dropdown-item"><i className="fa fa-user-circle fa-fw me-2" />{tx('O meu perfil')}</Link>
                 <Link to="/perfil" className="dropdown-item"><i className="fa fa-key fa-fw me-2" />{tx('Alterar palavra-passe')}</Link>
+                <button type="button" className="dropdown-item" onClick={() => { setMenuUtilizador(false); setAvisosAparelho(true) }}><i className="fa fa-bell fa-fw me-2" />{tx('Avisos neste aparelho')}</button>
                 <a href={SITE} target="_blank" rel="noreferrer" className="dropdown-item"><i className="fa fa-globe fa-fw me-2" />{tx('Ver o site')}</a>
                 {/* o painel usa o manual do Portal Académico (tem as partes da administração, da redação e da biblioteca) */}
                 <a href={`${SITE}portal/manual/index.html`} target="_blank" rel="noreferrer" className="dropdown-item"><i className="fa fa-book fa-fw me-2" />{tx('Manual de utilização')}</a>
@@ -285,6 +289,7 @@ function Layout({ children }) {
               <ItemMenu para="/contas" icone="fa-users-cog" texto={tx('Utilizadores')} />
               <ItemMenu para="/actividade" icone="fa-history" texto={tx('Actividade')} />
               <div className="menu-header">{tx('Configuração')}</div>
+              <ItemMenu para="/delegacoes" icone="fa-user-tie" texto={tx('O que decido e o que delego')} />
               <ItemMenu para="/ligacoes" icone="fa-plug" texto={tx('Ligações aos sistemas')} />
             </>}
             {sistema !== 'revista' && sistema !== 'comandante' && <>

@@ -79,6 +79,13 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
       res.json(await porAprovar.decidir(c, colecao, id, { decisao, motivo }))
     } catch (e) { next(e) }
   })
+  // o que o Comandante decide e o que delega neste sistema
+  r.post('/delegacoes', ...receber(z.object({}).passthrough()), async (req, res, next) => {
+    try { res.json(await servicos.delegacoes.ler(await comandante())) } catch (e) { next(e) }
+  })
+  r.post('/delegacoes/guardar', ...receber(z.object({ escolhas: z.record(z.string().max(40), z.string().max(60)) })), async (req, res, next) => {
+    try { res.json(await servicos.delegacoes.guardar(await comandante(), req.dados.escolhas)) } catch (e) { next(e) }
+  })
   // um anexo do que espera por ele (a credencial do estudante numa visita à biblioteca), em base64
   r.post('/anexo', ...receber(z.object({ colecao: z.literal('visitas_biblioteca'), id: z.string().regex(/^\d{1,12}$/) })), async (req, res, next) => {
     try {

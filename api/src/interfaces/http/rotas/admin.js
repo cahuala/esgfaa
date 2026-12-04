@@ -69,7 +69,8 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   // avisos instantâneos: contadores e listas do painel atualizam-se sem recarregar
   r.get('/eventos', (req, res) => fluxoEventos(req, res, (enviar) => servicos.tempoReal.ouvir('painel', enviar, { conta: req.contexto.actor.id })))
 
-  r.get('/eu', async (req, res) => res.json(await servicos.sessao.eu(ctx(req))))
+  // com as decisões que o Comandante lhe delegou (o menu mostra «Por aprovar» a quem as recebeu)
+  r.get('/eu', async (req, res) => res.json({ ...(await servicos.sessao.eu(ctx(req))), delegacoes: await servicos.delegacoes.doActor(ctx(req)).catch(() => []) }))
   r.get('/eu/privacidade', async (req, res) => res.json(await servicos.privacidade.avisoUtilizador(ctx(req))))
   r.post('/eu/privacidade', async (req, res) => res.json(await servicos.privacidade.aceitarUtilizador(ctx(req))))
   r.get('/privacidade/pedidos', async (req, res) => res.json(await servicos.privacidade.listarPedidos(ctx(req))))
@@ -142,21 +143,29 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
     r.post('/comandante/:sistema/utilizadores', validar({ params: pSis, body: z.object({ id: z.number().int().positive(), accao: z.enum(['bloquear', 'desbloquear', 'papel']), papel: z.string().max(60).optional() }) }), async (req, res) => res.json(await cmd.accaoUtilizador(ctx(req), req.dados.params.sistema, req.dados.body)))
     r.get('/comandante/:sistema/actividade', validar({ params: pSis }), async (req, res) => res.json(await cmd.actividade(ctx(req), req.dados.params.sistema)))
     r.post('/comandante/:sistema/entrar', validar({ params: pSis }), async (req, res) => res.json(await cmd.entrar(ctx(req), req.dados.params.sistema)))
+    r.get('/comandante/delegacoes', async (req, res) => res.json(await cmd.delegacoes(ctx(req))))
+    r.put('/comandante/:sistema/delegacoes', validar({ params: pSis, body: z.record(z.string().max(40), z.string().max(60)) }), async (req, res) => res.json(await cmd.guardarDelegacoes(ctx(req), req.dados.params.sistema, req.dados.body)))
     r.post('/comandante/decidir', validar({ body: z.object({ sistema: z.string().max(20), colecao: z.string().max(40), id: z.string().max(200), decisao: z.string().max(30), motivo: z.string().max(2000).optional() }) }), async (req, res) => res.json(await cmd.decidir(ctx(req), req.dados.body)))
   }
   r.get('/publicacoes', async (req, res) => {
     const c = ctx(req)
     // o Director de Ensino (academico.conselho / academico.distribuir) vê aqui o que é dele
-    if (!c.actor.pode('utilizadores.aprovar') && !c.actor.pode('academico.homologar') && !c.actor.pode('academico.conselho') && !c.actor.pode('academico.distribuir')) c.actor.exigir('publicacoes.aprovar')
+    if (!c.actor.pode('utilizadores.aprovar') && !c.actor.pode('academico.homologar') && !c.actor.pode('academico.conselho') && !c.actor.pode('academico.distribuir') && !(await servicos.delegacoes.doActor(c)).length) c.actor.exigir('publicacoes.aprovar')
     enviar(req, res, await porAprovar.listar(c))
   })
+  // o que o Comandante decide e o que delega (só o Comandante)
+  r.get('/delegacoes', async (req, res) => res.json(await servicos.delegacoes.ler(ctx(req))))
+  r.put('/delegacoes', validar({ body: z.record(z.string().max(40), z.string().max(60)) }), async (req, res) => res.json(await servicos.delegacoes.guardar(ctx(req), req.dados.body)))
   r.get('/publicacoes/contagem', async (req, res) => {
     const c = ctx(req)
     const site = c.actor.pode('publicacoes.aprovar') ? (await servicos.conteudos.contarParaAprovar(c)) + (await servicos.paginas.contarParaAprovar(c)) : 0
     const portal = (await servicos.biblioteca.catalogo.contarParaAprovar(c)) + (await servicos.biblioteca.agendamentos.contarParaAprovar(c)) + (await avisosGerais.contarParaAprovar(c)) + (await inqueritos.contarParaAprovar(c)) + (await aprovacoesEnsino.contarParaAprovar(c))
     const contas = await servicos.utilizadores.contarPorAprovar(c)
     const comentarios = await servicos.interacoes.contarParaAprovar(c)
-    res.json({ pendentes: site + portal + contas + comentarios, site, portal, contas, comentarios })
+    // com decisões delegadas, conta-se o que está na lista de cada um (o Comandante deixa de contar o que delegou)
+    const delegadas = Object.keys(await servicos.delegacoes.mapa()).length > 0
+    const pendentes = delegadas ? (await porAprovar.listar(c).catch(() => [])).length : site + portal + contas + comentarios
+    res.json({ pendentes, site, portal, contas, comentarios })
   })
   r.post('/publicacoes/:colecao/:id/decisao', validar({ params: z.object({ colecao: z.string().max(40), id: z.string().max(200) }), body: E.decisaoPublicacao }), async (req, res) => {
     const { colecao, id } = req.dados.params

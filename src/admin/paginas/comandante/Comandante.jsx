@@ -6,6 +6,7 @@ import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../
 import EscolhaPesquisa from '../../componentes/EscolhaPesquisa'
 import { CartaoEstado, CartaoNumero } from '../../componentes/PainelCartoes'
 import { t as tx } from '../../../i18n/linguas'
+import { FormDelegacoes } from '../Delegacoes'
 
 /*
   O Sistema do Comandante: a Escola inteira num só lugar, sem entrar em cada sistema. Pergunta a todos os sistemas
@@ -406,6 +407,48 @@ export function LigacoesComandante() {
         </div>
         <p className="small text-muted mt-2 mb-0">{tx('Os sistemas instalados neste servidor estão nas portas 3001 (Gestão Escolar), 3002 (Pessoal), 3003 (Gestão do Site), 3004 (Biblioteca) e 3005 (Cibersegurança). Num servidor diferente, escreva o endereço dele (ex.: http://10.0.0.5:3001). Com a Cibersegurança instalada, os pedidos passam por ela.')}</p>
       </Painel>
+    </>
+  )
+}
+
+// o que o Comandante decide e o que delega, em cada sistema (fica guardado no próprio sistema, onde se decide)
+export function DelegacoesComandante() {
+  const [d, setD] = useState(null)
+  const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState(null)
+  const [aGuardar, setAGuardar] = useState('')
+  const carregar = useCallback(() => api('/comandante/delegacoes').then((x) => { setErro(''); setD(x) }).catch((e) => setErro(e.message)), [])
+  useEffect(() => { carregar() }, [carregar])
+  const guardar = async (s, escolhas) => {
+    setAGuardar(s.sistema)
+    try {
+      await api(`/comandante/${s.sistema}/delegacoes`, { metodo: 'PUT', corpo: escolhas })
+      setAviso({ texto: tx('{0}: guardado. As decisões delegadas passam já para quem as recebeu.', { 0: s.nome }) })
+      carregar()
+    } catch (e) {
+      setAviso({ tipo: 'erro', texto: e.message })
+    } finally {
+      setAGuardar('')
+    }
+  }
+  return (
+    <>
+      <CabecalhoPagina titulo={tx('O que decido e o que delego')} subtitulo={tx('por cada tipo de decisão, decide o Comandante ou quem ele escolher; o que delegar sai de «Por decidir»')} migalhas={[{ rotulo: tx('Comandante'), para: '/' }, { rotulo: tx('Delegações') }]} />
+      <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
+      {erro && <Erro texto={erro} onRepetir={carregar} />}
+      {!d && !erro && <Carregando />}
+      {d?.sistemas.length === 0 && <div className="alert alert-light border">{tx('Nenhum sistema com decisões para delegar está ligado.')} <Link to="/ligacoes">{tx('Ligar os sistemas')}</Link></div>}
+      <div className="row">
+        {d?.sistemas.map((s) => (
+          <div key={s.sistema} className="col-xl-6">
+            <Painel titulo={<Selo s={s} />}>
+              {s.ok
+                ? <FormDelegacoes key={JSON.stringify(s.categorias)} dados={s} aGuardar={aGuardar === s.sistema} aoGuardar={(escolhas) => guardar(s, escolhas)} />
+                : <div className="alert alert-warning py-2 small mb-0"><i className="fa fa-plug me-1" />{tx('sem ligação')} — {s.erro}</div>}
+            </Painel>
+          </div>
+        ))}
+      </div>
     </>
   )
 }

@@ -6,6 +6,8 @@ import { Aviso, CabecalhoPagina, Carregando, Erro, Painel } from '../componentes
 import { PreVisualizacao } from '../editor/Laterais'
 import { dataHora } from '../formatar'
 import { t as tx } from '../../i18n/linguas'
+import { useSessao } from '../sessaoContexto'
+import Delegacoes from './Delegacoes'
 
 // os campos que mudam numa alteração (pelos nomes do formulário)
 function camposAlterados(p) {
@@ -60,7 +62,13 @@ function DecisaoDistribuicao({ aoDecidir }) {
   mudanças de papel do painel. Pré-visualizar mostra como fica no site; numa alteração, o site continua com a versão
   aprovada até se decidir. Recusar pede o motivo, que quem pediu vê.
 */
+// quem decide por delegação do Comandante vê-o em cada pedido
+const PorDelegacao = ({ p }) => (p.porDelegacao ? <div className="small mt-1"><span className="badge bg-light text-dark border"><i className="fa fa-user-tie me-1" />{tx('Por delegação do Comandante: {0}', { 0: tx(p.porDelegacao) })}</span></div> : null)
+
 function Publicacoes() {
+  const { utilizador } = useSessao()
+  const eComandante = utilizador?.papel === 'comandante'
+  const [delegar, setDelegar] = useState(false)
   const [papeis, setPapeis] = useState({})
   useEffect(() => { api('/papeis').then((r) => setPapeis(Object.fromEntries(r.papeis.map((p) => [p.id, p.nome])))).catch(() => {}) }, [])
   const [lista, setLista] = useState(null)
@@ -98,7 +106,10 @@ function Publicacoes() {
 
   return (
     <>
-      <CabecalhoPagina titulo={tx('Por aprovar')} subtitulo={tx('o site, os comentários dos visitantes, os avisos e inquéritos do portal, os docentes nas cadeiras, as notas e as contas do painel só avançam com a aprovação do Comandante')} migalhas={[{ rotulo: tx('Por aprovar') }]} />
+      <CabecalhoPagina titulo={tx('Por aprovar')} subtitulo={tx('o site, os comentários dos visitantes, os avisos e inquéritos do portal, os docentes nas cadeiras, as notas e as contas do painel só avançam com a aprovação do Comandante')} migalhas={[{ rotulo: tx('Por aprovar') }]}>
+        {eComandante && <button type="button" className="btn btn-white" onClick={() => setDelegar(true)}><i className="fa fa-user-tie me-1" />{tx('O que delego')}</button>}
+      </CabecalhoPagina>
+      {delegar && <Delegacoes onFechar={() => { setDelegar(false); carregar() }} />}
       {erro && <Erro texto={erro} onRepetir={carregar} />}
       {!lista && !erro && <Carregando />}
       {lista?.length === 0 && <div className="alert alert-success"><i className="fa fa-check-circle me-2" />{tx('Não há nada à espera de aprovação.')}</div>}
@@ -120,6 +131,7 @@ function Publicacoes() {
                   <div className="small text-muted">{p.colecao === 'comentarios'
                     ? tx('Revisto pela equipa de comunicação ({0}), {1}.', { 0: p.pedidoPor || '—', 1: dataHora(p.pedidoEm) })
                     : tx('Pedido por {0}, {1}.', { 0: p.pedidoPor || '—', 1: dataHora(p.pedidoEm) })}</div>
+                  <PorDelegacao p={p} />
                 </div>
                 {p.colecao !== 'distribuicao_docente' && <div className="d-flex flex-wrap gap-2">
                   <button type="button" className="btn btn-success" onClick={() => decidir(p, 'aprovar')}><i className="fa fa-check me-1" />{p.colecao === 'visitas_biblioteca' ? tx('Deferir') : tx('Aprovar')}</button>
@@ -147,6 +159,7 @@ function Publicacoes() {
                 <h4 className="mb-1">{p.titulo || tx('Sem título')}</h4>
                 {def?.documento?.entrada && p.dados[def.documento.entrada] && <p className="text-muted mb-2">{p.dados[def.documento.entrada]}</p>}
                 <div className="small text-muted">{tx('Pedido por {0}, {1}.', { 0: p.pedidoPor || '—', 1: dataHora(p.pedidoEm) })}</div>
+                <PorDelegacao p={p} />
                 {p.tipo === 'alterar' && <div className="small mt-1"><b>{tx('O que muda:')}</b> {mudam.length ? mudam.join(', ') : tx('(sem diferenças visíveis)')} <span className="text-muted">— {tx('o site mostra a versão aprovada até decidir.')}</span></div>}
               </div>
               <div className="d-flex flex-wrap gap-2">

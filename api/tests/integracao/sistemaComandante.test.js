@@ -88,6 +88,15 @@ describe('Sistema do Comandante: o que espera por ele em todos os sistemas, num 
     assert.ok(esc.utilizadores.some((u) => u.papel === 'comandante'))
     assert.ok(esc.papeis.length > 0)
     assert.ok(esc.actividade.length > 0, 'o que se fez')
+    assert.equal(typeof esc.resumo.biblioteca.visitasPorVerificar, 'number')
+  })
+  it('o que decide e o que delega, em cada sistema, a partir do Sistema do Comandante', async () => {
+    const d = (await comandante.get('/api/admin/comandante/delegacoes').expect(200)).body
+    const esc = d.sistemas.find((x) => x.sistema === 'escolar')
+    assert.ok(esc.ok && esc.categorias.some((c) => c.id === 'notas'))
+    await comandante.put('/api/admin/comandante/escolar/delegacoes').send({ notas: 'director_ensino' }).expect(200)
+    assert.equal((await comandante.get('/api/admin/comandante/delegacoes').expect(200)).body.sistemas.find((x) => x.sistema === 'escolar').categorias.find((c) => c.id === 'notas').papel, 'director_ensino')
+    await comandante.put('/api/admin/comandante/escolar/delegacoes').send({}).expect(200)
   })
 
   it('os estudantes de um ano lectivo: as turmas desse ano e, da turma escolhida, a lista com o último acesso', async () => {

@@ -196,6 +196,30 @@ export class ServicoComandante {
     return { nome: r.nome, tipo: r.tipo, dados: Buffer.from(r.dados ?? '', 'base64') }
   }
 
+  // o que o Comandante decide e o que delega, em cada sistema onde se decide (o Pessoal, a Revista e a
+  // Cibersegurança não têm decisões delegáveis)
+  async delegacoes(ctx) {
+    this.#exigir(ctx)
+    const g = await this.#ligacoes()
+    const onde = Object.keys(SISTEMAS).filter((k) => g[k]?.api && !['pessoal', 'revista', 'ciberseguranca'].includes(k))
+    return {
+      sistemas: (await Promise.all(onde.map(async (k) => {
+        try {
+          const r = await this.#pedir(g[k].api, 'delegacoes', {})
+          return { sistema: k, nome: SISTEMAS[k], ok: true, categorias: r.categorias ?? [], papeis: r.papeis ?? [] }
+        } catch (e) {
+          return { sistema: k, nome: SISTEMAS[k], ok: false, erro: e.name === 'TimeoutError' ? 'Não respondeu a tempo.' : e.message, categorias: [], papeis: [] }
+        }
+      }))).filter((x) => !x.ok || x.categorias.length),
+    }
+  }
+
+  async guardarDelegacoes(ctx, sistema, escolhas) {
+    const { r } = await this.#noSistema(ctx, sistema, 'delegacoes/guardar', { escolhas })
+    await this.auditoria.registar(ctx, { acao: 'delegar_decisoes_comandante', colecao: sistema, alvoTitulo: `${SISTEMAS[sistema]}: decisões delegadas`, detalhes: escolhas })
+    return r
+  }
+
   // entrar no painel do sistema já como Comandante: o endereço com o código de uso único (1 minuto)
   async entrar(ctx, sistema) {
     const { ligacao, r } = await this.#noSistema(ctx, sistema, 'entrar')

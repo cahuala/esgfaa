@@ -1,4 +1,4 @@
-import { api } from './api'
+import { api as apiPainel } from './api'
 
 /*
   Avisos neste aparelho (telemóvel ou computador), mesmo com o sistema fechado: o navegador pede autorização uma vez
@@ -30,7 +30,8 @@ export async function estadoAvisos() {
   return sub && Notification.permission === 'granted' ? 'ligado' : 'desligado'
 }
 
-export async function ligarAvisos() {
+// api: a função de pedidos do sistema (o painel por omissão; o Sistema de Pessoal passa a sua)
+export async function ligarAvisos(api = apiPainel) {
   if (!avisosPossiveis()) throw new Error('Este aparelho não recebe avisos.')
   if ((await Notification.requestPermission()) !== 'granted') return 'bloqueado'
   const reg = (await registo()) || (await navigator.serviceWorker.register(new URL('sw.js', base()).href, { scope: base().pathname }))
@@ -41,7 +42,7 @@ export async function ligarAvisos() {
   return 'ligado'
 }
 
-export async function desligarAvisos() {
+export async function desligarAvisos(api = apiPainel) {
   const sub = await (await registo())?.pushManager.getSubscription()
   if (sub) {
     await api('/avisos/subscricao', { metodo: 'DELETE', corpo: { endpoint: sub.endpoint } }).catch(() => {})

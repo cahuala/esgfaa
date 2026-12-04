@@ -3,7 +3,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import { useSessao } from './sessaoContexto'
 import Layout from './Layout'
 import { Carregando } from './componentes/Ui'
-import { LigacoesComandante, PainelComandante } from './paginas/comandante/Comandante'
+import { DelegacoesComandante, LigacoesComandante, PainelComandante } from './paginas/comandante/Comandante'
 import ListaDocentes from './paginas/academico/ListaDocentes'
 import Entrar from './paginas/Entrar'
 import PainelRevista from './paginas/revista/PainelRevista'
@@ -121,6 +121,7 @@ function App() {
         {/* no Sistema de Cibersegurança, a página inicial é o centro de monitorização */}
         <Route path="/" element={utilizador?.sistema === 'ciberseguranca' ? <Monitorizacao /> : utilizador?.sistema === 'revista' ? <PainelRevista /> : utilizador?.sistema === 'comandante' ? <PainelComandante /> : <Painel />} />
         {utilizador?.sistema === 'comandante' && <Route path="/ligacoes" element={<LigacoesComandante />} />}
+        {utilizador?.sistema === 'comandante' && <Route path="/delegacoes" element={<DelegacoesComandante />} />}
         {utilizador?.sistema === 'comandante' && <Route path="/decidir" element={<PainelComandante vista="decidir" />} />}
         {utilizador?.sistema === 'comandante' && <Route path="/estudantes" element={<PainelComandante vista="estudantes" />} />}
         {utilizador?.sistema === 'comandante' && <Route path="/contas" element={<PainelComandante vista="utilizadores" />} />}

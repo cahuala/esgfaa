@@ -98,6 +98,7 @@ import { ServicoPedidos } from './aplicacao/academico/administracao/pedidos.js'
 import { ServicoAvisosGerais } from './aplicacao/academico/administracao/avisos.js'
 import { ServicoAvisosComandante } from './aplicacao/avisosComandante.js'
 import { ServicoAvisosEquipa } from './aplicacao/avisosEquipa.js'
+import { ServicoDelegacoes } from './aplicacao/delegacoes.js'
 import { TempoReal } from './aplicacao/tempoReal.js'
 import { ApoioCadeiras } from './aplicacao/academico/partilhado/apoio.js'
 import { ServicoInscricoes } from './aplicacao/academico/administracao/inscricoes.js'
@@ -408,7 +409,9 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   // os pedidos de visita avisam a equipa da biblioteca onde ela está (no servidor online não há a quem avisar)
   servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico, academico: r.academico, privados, avisos: config.sistema === 'online' ? null : servicos.avisosEquipa })
   servicos.biblioteca.doacoes = new ServicoDoacoesBiblioteca({ prisma, biblioteca: r.biblioteca, catalogo: servicos.biblioteca.catalogo, auditoria, relogio, fichasPessoal })
-  servicos.avisosComandante = new ServicoAvisosComandante({ utilizadores: r.utilizadores, papeis: r.papeis, correio, registar: (x) => console.error(JSON.stringify(x)) })
+  // o que o Comandante delega (por tipo de decisão, a um papel)
+  servicos.delegacoes = new ServicoDelegacoes({ paginas: r.paginas, papeis: r.papeis, auditoria, sistema: config.sistema })
+  servicos.avisosComandante = new ServicoAvisosComandante({ utilizadores: r.utilizadores, papeis: r.papeis, correio, delegacoes: servicos.delegacoes, avisosEquipa: servicos.avisosEquipa, registar: (x) => console.error(JSON.stringify(x)) })
   servicos.avisosComandante.ligar(auditoria)
   // sistemas separados: a troca com os outros (o que é de cada um; sem passar pela cifra — vai tal como está guardado)
   // o Sistema de Cibersegurança só observa (não troca dados): usa a chave só para assinar as consultas
