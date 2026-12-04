@@ -39,7 +39,7 @@ export default function Agendamentos() {
 
   const abrirEncaminhar = (a) => setEncaminhar({ a, parecer: '', livros: (a.verificacao ?? []).map((v) => ({ titulo: v.titulo, temos: v.disponiveis > 0, nota: v.encontrado ? tx('{0} de {1} disponível(eis){2}', { 0: v.disponiveis, 1: v.exemplares, 2: v.digital ? tx(' · tem versão digital') : '' }) : tx('não está no catálogo') })) })
   const guardar = () => api(`/biblioteca/agendamentos/${encaminhar.a.id}/encaminhar`, { metodo: 'POST', corpo: { parecer: encaminhar.parecer, livros: encaminhar.livros } })
-    .then(() => { setAviso({ texto: tx('Encaminhado ao Comandante: decide em «Por aprovar».') }); setEncaminhar(null); carregar() }).catch(falhou)
+    .then(() => { setAviso({ texto: tx('Encaminhado ao Comandante: decide em «Por aprovar».') }); setEncaminhar(null); window.dispatchEvent(new Event('esg-tempo-real')) }).catch(falhou)
   const registarChegada = () => api(`/biblioteca/agendamentos/${chegou.a.id}/chegou`, { metodo: 'POST', corpo: { salaId: Number(chegou.salaId) } })
     .then((v) => { setAviso({ texto: tx('{0} entrou na sala {1}.', { 0: v.nome, 1: v.sala }) }); setChegou(null); carregar() }).catch(falhou)
 
