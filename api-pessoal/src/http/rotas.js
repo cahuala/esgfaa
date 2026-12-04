@@ -69,6 +69,13 @@ export function rotas({ servicos: s, config }) {
   // avisos instantâneos (mensagens, despachos, avisos): a página volta a pedir o que mudou
   r.get('/eventos', (req, res) => fluxoEventos(req, res, (enviar) => s.tempoReal.ouvir('pessoal', enviar, { conta: u(req).id })))
   r.get('/eu', async (req, res) => res.json(await s.sessao.eu(u(req))))
+  // avisos no telemóvel e no computador (cada conta, nos seus aparelhos)
+  const subscricao = z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }), aparelho: z.string().max(80).optional() }).passthrough()
+  r.get('/eu/aparelhos', async (req, res) => res.json(await s.avisosAparelhos.estado(u(req))))
+  r.get('/eu/aparelhos/chave', async (req, res) => res.json(s.avisosAparelhos.chave()))
+  r.post('/eu/aparelhos/subscricao', validar({ body: subscricao }), async (req, res) => res.json(await s.avisosAparelhos.subscrever(u(req), req.dados.body)))
+  r.delete('/eu/aparelhos/subscricao', validar({ body: z.object({ endpoint: z.string().max(1000) }) }), async (req, res) => res.json(await s.avisosAparelhos.cancelar(u(req), req.dados.body)))
+  r.post('/eu/aparelhos/experimentar', async (req, res) => res.json(await s.avisosAparelhos.experimentar(u(req))))
   // verificação em dois passos (aplicação de autenticação)
   r.get('/eu/2fa', async (req, res) => res.json(await s.doisFatores.estado(u(req))))
   r.post('/eu/2fa/iniciar', async (req, res) => res.json(await s.doisFatores.iniciar(u(req))))

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { api as apiPainel } from '../api'
 import { Janela } from './Ui'
 import { desligarAvisos, eIphone, estadoAvisos, ligarAvisos } from '../avisosAparelho'
 import { t as tx } from '../../i18n/linguas'
@@ -15,16 +14,16 @@ const TEXTOS = {
   indisponivel: { cor: 'secondary', icone: 'fa-bell-slash', texto: 'Este aparelho não recebe avisos' },
 }
 
-export function ParteAparelho({ api = apiPainel }) {
+export function ParteAparelho({ api, base = '/avisos' }) {
   const [estado, setEstado] = useState(null)
   const [servidor, setServidor] = useState(null)
   const [msg, setMsg] = useState(null)
   const [aFazer, setAFazer] = useState(false)
-  const recarregar = () => api('/avisos').then(setServidor).catch(() => setServidor({ disponivel: false }))
+  const recarregar = () => api(base).then(setServidor).catch(() => setServidor({ disponivel: false }))
   useEffect(() => {
     estadoAvisos().then(setEstado).catch(() => setEstado('indisponivel'))
-    api('/avisos').then(setServidor).catch(() => setServidor({ disponivel: false }))
-  }, [api])
+    api(base).then(setServidor).catch(() => setServidor({ disponivel: false }))
+  }, [api, base])
   const fazer = async (f, ok) => {
     setAFazer(true)
     setMsg(null)
@@ -38,9 +37,9 @@ export function ParteAparelho({ api = apiPainel }) {
       setAFazer(false)
     }
   }
-  const ligar = () => fazer(async () => { const e = await ligarAvisos(api); setEstado(e); return e }, (e) => (e === 'ligado' ? tx('Avisos ligados: este aparelho recebe-os mesmo com o sistema fechado.') : tx('O navegador não deu autorização.')))
-  const desligar = () => fazer(async () => setEstado(await desligarAvisos(api)), () => tx('Avisos desligados neste aparelho.'))
-  const experimentar = () => fazer(() => api('/avisos/experimentar', { metodo: 'POST' }), (r) => (r.enviados ? tx('Aviso de experiência enviado: deve aparecer dentro de segundos.') : tx('Nenhum aparelho recebeu. Desligue e volte a ligar os avisos.')))
+  const ligar = () => fazer(async () => { const e = await ligarAvisos(api, base); setEstado(e); return e }, (e) => (e === 'ligado' ? tx('Avisos ligados: este aparelho recebe-os mesmo com o sistema fechado.') : tx('O navegador não deu autorização.')))
+  const desligar = () => fazer(async () => setEstado(await desligarAvisos(api, base)), () => tx('Avisos desligados neste aparelho.'))
+  const experimentar = () => fazer(() => api(`${base}/experimentar`, { metodo: 'POST' }), (r) => (r.enviados ? tx('Aviso de experiência enviado: deve aparecer dentro de segundos.') : tx('Nenhum aparelho recebeu. Desligue e volte a ligar os avisos.')))
   const e = TEXTOS[estado] ?? null
   return (
     <>
@@ -63,11 +62,11 @@ export function ParteAparelho({ api = apiPainel }) {
 }
 
 // a janela aberta pelo menu da conta: o que este sistema avisa e o aparelho
-export default function JanelaAvisosAparelho({ api = apiPainel, explicacao, onFechar }) {
+export default function JanelaAvisosAparelho({ api, base = '/avisos', explicacao, onFechar }) {
   return (
     <Janela titulo={<><i className="fa fa-bell me-2" />{tx('Avisos neste aparelho')}</>} onFechar={onFechar} rodape={<button type="button" className="btn btn-white" onClick={onFechar}>{tx('Fechar')}</button>}>
       <p className="text-muted">{explicacao ?? tx('Receba no telemóvel ou no computador o que precisa da sua atenção (pedidos novos, decisões por tomar, prazos), mesmo com o sistema fechado.')}</p>
-      <ParteAparelho api={api} />
+      <ParteAparelho api={api} base={base} />
     </Janela>
   )
 }

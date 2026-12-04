@@ -1,3 +1,5 @@
+import path from 'node:path'
+import { ServicoAvisosAparelhos, criarPushPessoal } from './aplicacao/avisosAparelhos.js'
 import { criarPrisma } from './infraestrutura/bd.js'
 import { CifraDados, comCifra } from './infraestrutura/cifraDados.js'
 import { ServicoDoisFatores } from './aplicacao/doisFatores.js'
@@ -37,7 +39,7 @@ import { ServicoCopias } from './aplicacao/copias.js'
 import { RAIZ } from './config.js'
 
 // liga as peças: base de dados, segurança e serviços (os testes passam outro esquema, relógio e envio)
-export function criarContentor(config, { esquema = null, agora, enviar, enviarBi, copias } = {}) {
+export function criarContentor(config, { esquema = null, agora, enviar, enviarBi, copias, push } = {}) {
   const base = criarPrisma(config.urlBaseDados, { esquema, maximoLigacoes: config.ligacoesBd })
   const cifraDados = new CifraDados(config.chaveDados)
   // os dados pessoais sensíveis vão cifrados para a base de dados e voltam decifrados (cifraDados.js)
@@ -91,6 +93,8 @@ export function criarContentor(config, { esquema = null, agora, enviar, enviarBi
     reunioes: new ServicoReunioes({ bd, auditoria, ficheiros, tempoReal, ...relogio }),
     consultaFichas: new ServicoConsultaFichas({ bd, auditoria, config, pessoas, enviar: rede, ...relogio }),
     cursosMatricula: new ServicoCursosMatricula({ bd, auditoria, pessoas }),
+    // avisos no telemóvel e no computador (os testes trazem um falso; null desliga)
+    avisosAparelhos: new ServicoAvisosAparelhos({ bd, pessoas, push: push === undefined ? criarPushPessoal(path.resolve(config.pastaFicheiros, '..')) : push, ...relogio }),
   }
   despachos.pessoas = pessoas
   despachos.sessao = servicos.sessao

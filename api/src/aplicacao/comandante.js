@@ -27,8 +27,39 @@ const PADRAO = {
 const url = (v) => { const t = String(v ?? '').trim().replace(/\/$/, ''); if (!t) return ''; try { const u = new URL(t); return /^https?:$/.test(u.protocol) ? u.href.replace(/\/$/, '') : null } catch { return null } }
 
 export class ServicoComandante {
-  constructor({ paginas, config, buscar = fetch, auditoria, relogio }) {
-    Object.assign(this, { paginas, config, buscar, auditoria, relogio })
+  // avisos: os avisos nos aparelhos (o Comandante recebe no telemóvel cada assunto novo); contas: quem é Comandante
+  constructor({ paginas, config, buscar = fetch, auditoria, relogio, avisos = null, contas = null }) {
+    Object.assign(this, { paginas, config, buscar, auditoria, relogio, avisos, contas })
+    this.vistos = null // os assuntos já avisados (sistema/colecao/id); null = ainda não se olhou
+  }
+
+  /*
+    De tempos a tempos (no Sistema do Comandante): pergunta a todos os sistemas o que espera por ele e avisa no
+    telemóvel e no computador os assuntos novos. A primeira volta só toma nota do que já lá estava (não avisa).
+  */
+  async vigiar() {
+    if (!this.avisos || !this.contas) return { novos: 0 }
+    const g = await this.#ligacoes()
+    const ligados = Object.keys(SISTEMAS).filter((k) => g[k]?.api && k !== 'ciberseguranca')
+    const atuais = new Map()
+    const falharam = new Set()
+    await Promise.all(ligados.map(async (k) => {
+      try {
+        for (const x of (await this.#pedir(g[k].api, 'pendentes', {})).itens ?? []) atuais.set(`${k}/${x.colecao}/${x.id}`, { sistema: SISTEMAS[k], titulo: x.titulo })
+      } catch { falharam.add(k) }
+    }))
+    const primeira = this.vistos === null
+    const antes = this.vistos ?? new Set()
+    const novos = primeira ? [] : [...atuais].filter(([k]) => !antes.has(k))
+    // um sistema que não respondeu não apaga o que se sabia dele (senão voltava a avisar tudo)
+    this.vistos = new Set([...atuais.keys(), ...[...antes].filter((k) => falharam.has(k.split('/')[0]))])
+    if (!novos.length) return { novos: 0 }
+    const ids = (await this.contas.listar()).filter((u) => u.ativo && u.papel === 'comandante').map((u) => u.id)
+    const carga = novos.length === 1
+      ? { titulo: 'Novo assunto por decidir', texto: `${novos[0][1].sistema}: ${novos[0][1].titulo}`, ligacao: '/decidir' }
+      : { titulo: `${novos.length} assuntos novos por decidir`, texto: novos.slice(0, 3).map(([, x]) => `${x.sistema}: ${x.titulo}`).join(' · '), ligacao: '/decidir' }
+    await this.avisos.enviarAparelhos(ids, carga)
+    return { novos: novos.length }
   }
 
   #exigir(ctx) {

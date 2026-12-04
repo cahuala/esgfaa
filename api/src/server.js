@@ -55,6 +55,13 @@ if (config.sistema === 'ciberseguranca') {
   console.log('Sistema de Cibersegurança: a vigiar os sistemas de minuto a minuto.')
 }
 
+// o Sistema do Comandante: de 5 em 5 minutos vê se há assuntos novos por decidir e avisa o Comandante no telemóvel
+if (config.sistema === 'comandante') {
+  const vigiar = () => contentor.servicos.comandante.vigiar().catch((e) => console.error(JSON.stringify({ nivel: 'erro', mensagem: 'Vigiar os assuntos por decidir', erro: e.message })))
+  vigiar()
+  setInterval(vigiar, 5 * 60_000).unref()
+}
+
 const app = criarApp(contentor)
 const servidor = app.listen(config.porta, config.anfitriao || undefined, () => {
   console.log(`API ESGFAA a correr em http://${config.anfitriao || 'localhost'}:${config.porta}`)

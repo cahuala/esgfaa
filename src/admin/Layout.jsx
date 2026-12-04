@@ -206,7 +206,7 @@ function Layout({ children }) {
       style={{ '--esg-sede': `url("${Sede}")` }}
       className={`app app-header-fixed app-sidebar-fixed ${menuMovel ? 'app-sidebar-mobile-toggled' : ''} ${minimizado ? 'app-sidebar-minified' : ''}`}
     >
-      {avisosAparelho && <JanelaAvisosAparelho onFechar={() => setAvisosAparelho(false)} />}
+      {avisosAparelho && <JanelaAvisosAparelho api={api} onFechar={() => setAvisosAparelho(false)} />}
       {/* Cabeçalho */}
       <div id="header" className="app-header">
         <div className="navbar-header">

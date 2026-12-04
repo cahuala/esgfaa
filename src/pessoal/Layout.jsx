@@ -4,6 +4,7 @@ import EstadoLigacao from '../components/EstadoLigacao/EstadoLigacao'
 import { ouvirTempoReal } from '../utils/tempoReal'
 import AvisoPrivacidade from '../components/AvisoPrivacidade'
 import PesquisaGeral from './componentes/PesquisaGeral'
+import JanelaAvisosAparelho from '../admin/componentes/AvisosAparelho'
 import { Link, NavLink, useLocation, useMatch } from 'react-router-dom'
 import { useSessao } from './sessao'
 import Brasao from '../assets/Logo-ecra.webp'
@@ -62,6 +63,7 @@ export default function Layout({ children }) {
   const menuMovel = menuEm === pathname
   // documentos por receber e mensagens por ler (de 30 em 30 segundos, e logo que se lê uma conversa)
   const [avisos, setAvisos] = useState({ porReceber: 0, mensagens: 0 })
+  const [avisosAparelho, setAvisosAparelho] = useState(false)
   // uma convocatória nova (o Comandante marcou uma reunião): o computador toca e mostra um aviso
   const reunioesAntes = useRef(null)
   useEffect(() => {
@@ -96,6 +98,7 @@ export default function Layout({ children }) {
 
   return (
     <div id="app" style={{ '--esg-sede': `url("${Sede}")` }} className={`app app-header-fixed app-sidebar-fixed ${menuMovel ? 'app-sidebar-mobile-toggled' : ''} ${minimizado ? 'app-sidebar-minified' : ''}`}>
+      {avisosAparelho && <JanelaAvisosAparelho api={api} base="/eu/aparelhos" explicacao="Receba no telemóvel ou no computador, mesmo com o sistema fechado, os prazos do dia (licenças a terminar, passagens à reserva e à reforma)." onFechar={() => setAvisosAparelho(false)} />}
       <div id="header" className="app-header">
         <div className="navbar-header">
           <Link to="/" className="navbar-brand">
@@ -120,7 +123,8 @@ export default function Layout({ children }) {
               <span className="fw-bold lh-1">{utilizador.nome}</span>
               <small className="text-muted">{utilizador.unidadeNome || utilizador.papelNome}</small>
             </span>
-            <button type="button" className="btn btn-sm btn-outline-secondary ms-2" onClick={sair} title="Sair"><i className="fa fa-sign-out-alt" /></button>
+            <button type="button" className="btn btn-sm btn-outline-secondary ms-2" onClick={() => setAvisosAparelho(true)} title="Avisos neste aparelho (telemóvel ou computador)" aria-label="Avisos neste aparelho"><i className="fa fa-bell" /></button>
+            <button type="button" className="btn btn-sm btn-outline-secondary ms-1" onClick={sair} title="Sair"><i className="fa fa-sign-out-alt" /></button>
           </div>
         </div>
       </div>

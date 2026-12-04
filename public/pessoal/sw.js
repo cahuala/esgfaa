@@ -33,3 +33,25 @@ self.addEventListener('fetch', (e) => {
     return res
   })))
 })
+
+// um aviso do sistema (ex.: os prazos do dia), mesmo com o sistema fechado
+self.addEventListener('push', (e) => {
+  let d
+  try { d = e.data ? e.data.json() : {} } catch { d = { titulo: e.data?.text() } }
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Sistema de Pessoal', {
+    body: d.texto || '',
+    icon: 'icones/icone-192.png',
+    data: { ligacao: d.ligacao || '/' },
+  }))
+})
+
+// tocar no aviso abre o sistema no sítio certo (ou traz para a frente o que já estava aberto)
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  const destino = new URL(`./#${e.notification.data?.ligacao || '/'}`, self.registration.scope).href
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((janelas) => {
+    const aberta = janelas.find((j) => j.url.startsWith(self.registration.scope))
+    if (aberta) return aberta.navigate(destino).then((j) => (j || aberta).focus())
+    return self.clients.openWindow(destino)
+  }))
+})

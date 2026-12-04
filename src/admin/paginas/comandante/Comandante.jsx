@@ -71,6 +71,51 @@ export function PainelComandante({ vista = 'geral' }) {
   )
 }
 
+/*
+  A saúde de cada sistema, numa linha: se responde, a cópia de segurança de hoje, o último ensaio de restauro (uma
+  cópia reposta numa base à parte, para provar que serve) e a sincronização com o servidor online.
+*/
+const HORA = 3_600_000
+const ha = (v, agora) => { if (!v) return ''; const h = (agora - new Date(v).getTime()) / HORA; return h < 1 ? tx('há {0} min', { 0: Math.max(1, Math.round(h * 60)) }) : h < 48 ? tx('há {0} h', { 0: Math.round(h) }) : tx('há {0} dias', { 0: Math.round(h / 24) }) }
+const Sinal = ({ bom, aviso, children }) => <span className={bom ? 'text-success' : aviso ? 'text-warning' : 'text-danger'}><i className={`fa ${bom ? 'fa-check-circle' : aviso ? 'fa-exclamation-circle' : 'fa-times-circle'} me-1`} />{children}</span>
+function SaudeSistemas({ d }) {
+  const linhas = d.sistemas.filter((s) => s.sistema !== 'revista')
+  if (!linhas.length) return null
+  // o momento em que os sistemas responderam
+  const agora = new Date(d.em).getTime()
+  return (
+    <Painel titulo={<><i className="fa fa-heartbeat me-2 text-danger" />{tx('Saúde dos sistemas')}</>} corpo={false}>
+      <div className="table-responsive">
+        <table className="table table-sm align-middle mb-0 small">
+          <thead><tr><th>{tx('Sistema')}</th><th>{tx('Responde')}</th><th>{tx('Cópia de segurança')}</th><th>{tx('Ensaio de restauro')}</th><th>{tx('Sincronização com o online')}</th></tr></thead>
+          <tbody>
+            {linhas.map((s) => {
+              const sa = s.resumo?.saude
+              const c = sa?.copia
+              const t = sa?.teste
+              const sinc = sa?.sincronizacao
+              const copiaRecente = c?.ok && agora - new Date(c.quando).getTime() < 30 * HORA
+              const testeRecente = t?.ok && agora - new Date(t.quando).getTime() < 40 * 24 * HORA
+              const par = sinc?.pares?.[0]
+              const sincBoa = par && !par.ultimoErro && agora - new Date(par.ultimaTroca).getTime() < HORA
+              return (
+                <tr key={s.sistema}>
+                  <td><Selo s={s} /></td>
+                  <td>{s.ok ? <Sinal bom>{tx('sim')}</Sinal> : <Sinal>{tx('não')}</Sinal>}</td>
+                  <td>{!s.ok || !sa ? '—' : !c ? <Sinal aviso>{tx('ainda sem cópia automática')}</Sinal> : c.ok ? <Sinal bom={copiaRecente} aviso={!copiaRecente}>{ha(c.quando, agora)}</Sinal> : <Sinal>{tx('falhou {0}', { 0: ha(c.quando, agora) })}{c.erro ? `: ${c.erro}` : ''}</Sinal>}</td>
+                  <td>{!s.ok || !sa ? '—' : !t ? <Sinal aviso>{tx('nunca ensaiado')}</Sinal> : t.ok ? <Sinal bom={testeRecente} aviso={!testeRecente}>{tx('serviu, {0}', { 0: ha(t.quando, agora) })}</Sinal> : <Sinal>{tx('falhou {0}', { 0: ha(t.quando, agora) })}</Sinal>}</td>
+                  <td>{!s.ok || !sa ? '—' : !sinc ? <span className="text-muted">{tx('não sincroniza')}</span> : !par ? <Sinal aviso>{tx('ainda não trocou')}</Sinal> : par.ultimoErro ? <Sinal>{tx('erro {0}', { 0: ha(par.ultimaTroca, agora) })}</Sinal> : <Sinal bom={sincBoa} aviso={!sincBoa}>{ha(par.ultimaTroca, agora)}{sinc.porEnviar ? ` · ${tx('{0} por enviar', { 0: sinc.porEnviar })}` : ''}</Sinal>}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="small text-muted px-3 py-2 mb-0">{tx('A cópia automática é feita todas as noites; o ensaio de restauro repõe uma cópia numa base à parte (no dia 1 de cada mês, ou em «Cópias de segurança › Ensaiar o restauro»).')}</p>
+    </Painel>
+  )
+}
+
 // a primeira resposta de qualquer sistema com essa parte (a Gestão completa responde pela escola, o site e a biblioteca)
 const parte = (d, k) => d.sistemas.map((s) => s.resumo?.[k]).find(Boolean) ?? null
 
@@ -89,6 +134,8 @@ function VisaoGeral({ d, itens }) {
           {itens.length > 0 && <Link to="/decidir" className="btn btn-sm btn-theme ms-auto"><i className="fa fa-stamp me-1" />{tx('Decidir agora')}</Link>}
         </div>
       </Painel>
+
+      <SaudeSistemas d={d} />
 
       {pes && (
         <Painel titulo={<><i className="fa fa-id-card me-2" style={{ color: CORES.pessoal }} />{tx('Pessoal e Quadros — o efectivo da Escola')}</>}>

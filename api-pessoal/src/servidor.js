@@ -21,6 +21,11 @@ const limpar = () => contentor.servicos.privacidade.aplicarConservacao().catch((
 limpar()
 setInterval(limpar, 24 * 3_600_000).unref()
 
+// os prazos do dia (licenças a terminar, passagens à reserva e à reforma) a quem gere o pessoal: de manhã, uma vez
+const prazos = () => contentor.servicos.avisosAparelhos.avisarPrazos().catch((e) => console.error('Avisos dos prazos:', e.message))
+setInterval(prazos, 30 * 60_000).unref()
+prazos()
+
 // a conta do Comandante segue o quadro orgânico (quem ocupa o cargo): no arranque e de minuto a minuto
 // e os civis da Repartição de Pessoal e Quadros têm conta (entram com o BI)
 const contaComandante = () => contentor.servicos.sessao.garantirContaDoComandante().then((r) => {

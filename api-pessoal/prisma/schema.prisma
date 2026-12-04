@@ -38,6 +38,7 @@ model Utilizador {
   participacoes      Participante[]
   mensagens          Mensagem[]
   doisFatores        DoisFatores?
+  subscricoesAvisos  SubscricaoAviso[]
   pedidosDespacho    PedidoDespacho[]
   sessoes            Sessao[]
   documentos         DocumentoGuardado[]
@@ -81,6 +82,21 @@ model DocumentoGuardado {
 
   @@index([utilizadorId])
   @@map("documentos_guardados")
+}
+
+// os aparelhos onde a conta ligou os avisos (telemóvel ou computador, Web Push)
+model SubscricaoAviso {
+  id           Int        @id @default(autoincrement())
+  utilizadorId Int        @map("utilizador_id")
+  endpoint     String     @unique
+  p256dh       String
+  auth         String
+  aparelho     String     @default("")
+  criadaEm     DateTime   @default(now()) @map("criada_em") @db.Timestamptz(3)
+  utilizador   Utilizador @relation(fields: [utilizadorId], references: [id], onDelete: Cascade)
+
+  @@index([utilizadorId])
+  @@map("subscricoes_avisos")
 }
 
 model DoisFatores {

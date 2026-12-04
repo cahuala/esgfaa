@@ -397,7 +397,7 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   // o Sistema da Revista (as suas tabelas só existem para ele; nos outros sistemas fica sem uso)
   servicos.revista = new ServicoRevista({ prisma, paginas: r.paginas, utilizadores: r.utilizadores, papeis: r.papeis, auditoria, relogio, privados, cifraDados, correio, registar: (x) => console.error(JSON.stringify(x)) })
   // o Sistema do Comandante: o que espera por ele em todos os sistemas, num só lugar
-  servicos.comandante = new ServicoComandante({ paginas: r.paginas, config, buscar: externos.buscarComandante ?? fetch, auditoria, relogio })
+  servicos.comandante = new ServicoComandante({ paginas: r.paginas, config, buscar: externos.buscarComandante ?? fetch, auditoria, relogio, contas: r.utilizadores })
   // a montagem dos números (o texto de cada artigo para a revista, a capa, o editorial, a ordem e o sumário)
   servicos.revistaNumeros = new ServicoNumerosRevista({ prisma, privados, auditoria, revista: servicos.revista })
   // o Director de curso escolhe-se entre todos os docentes: quem ainda não tem conta no painel recebe-a do Pessoal
@@ -406,6 +406,10 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   // visitas à biblioteca marcadas no site
   // avisos a quem trabalha no painel (telemóvel, computador e e-mail), mesmo com o sistema fechado
   servicos.avisosEquipa = new ServicoAvisosEquipa({ prisma, utilizadores: r.utilizadores, papeis: r.papeis, correio, push: notificacoes.push, registar: (x) => console.error(JSON.stringify(x)) })
+  servicos.comandante.avisos = servicos.avisosEquipa
+  // os pedidos de documentos feitos no portal avisam a Repartição (aqui, na instalação completa; na Gestão Escolar
+  // chegam pela troca com o servidor online)
+  if (config.sistema !== 'online') auditoria.ouvir((x) => { if (x.acao === 'pedido_documento' && x.alvoId) servicos.avisosEquipa.pedidoDocumento(x.alvoId, relogio.agora()).catch(() => {}) })
   // os pedidos de visita avisam a equipa da biblioteca onde ela está (no servidor online não há a quem avisar)
   servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico, academico: r.academico, privados, avisos: config.sistema === 'online' ? null : servicos.avisosEquipa })
   servicos.biblioteca.doacoes = new ServicoDoacoesBiblioteca({ prisma, biblioteca: r.biblioteca, catalogo: servicos.biblioteca.catalogo, auditoria, relogio, fichasPessoal })
@@ -420,7 +424,8 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
       // no servidor online: os avisos que chegam da Gestão Escolar vão logo para os telemóveis e as páginas abertas
       // na Biblioteca: um pedido de visita feito no site chega pela troca e avisa logo a equipa (mesmo com o sistema fechado)
       aoCriar: config.sistema === 'online' ? (modelo, d) => (modelo === 'Notificacao' ? notificacoes.avisarRecebido(d) : null)
-        : config.sistema === 'biblioteca' ? (modelo, d) => (modelo === 'AgendamentoBiblioteca' ? servicos.biblioteca.agendamentos.recebido(d) : null) : null })
+        : config.sistema === 'biblioteca' ? (modelo, d) => (modelo === 'AgendamentoBiblioteca' ? servicos.biblioteca.agendamentos.recebido(d) : null)
+          : config.sistema === 'escolar' ? (modelo, d) => (modelo === 'Pedido' && d?.id ? servicos.avisosEquipa.pedidoDocumento(d.id, relogio.agora()) : null) : null })
     : null
   // a passagem da Cibersegurança (no Sistema de Cibersegurança e na instalação completa): verifica e entrega
   servicos.passagem = new ServicoPassagem({ destinos: config.ciberseguranca?.destinos ?? [], chaveCiber: config.ciberseguranca?.chave ?? '', chaveIntegracao: config.chaveIntegracaoPessoal, chaveReplicacao: config.replicacao.chave, monitor: servicos.seguranca.monitor, buscar: externos.buscarPassagem ?? fetch })

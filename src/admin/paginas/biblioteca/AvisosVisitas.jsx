@@ -49,7 +49,7 @@ export default function AvisosVisitas({ gere, onFechar }) {
   return (
     <Janela titulo={<><i className="fa fa-bell me-2" />{tx('Avisos dos pedidos de visita')}</>} onFechar={onFechar} rodape={<button type="button" className="btn btn-white" onClick={onFechar}>{tx('Fechar')}</button>}>
       <p className="text-muted">{tx('Quando um visitante pede uma visita no site, a biblioteca é avisada logo, mesmo que ninguém tenha o sistema aberto.')}</p>
-      <ParteAparelho />
+      <ParteAparelho api={api} />
       <hr />
       <h6 className="fw-bold"><i className="fa fa-envelope me-2" />{tx('Por e-mail')}</h6>
       {msg && <div className={`alert alert-${msg.tipo} py-2`}>{msg.texto}</div>}

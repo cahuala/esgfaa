@@ -59,12 +59,12 @@ export class ServicoAvisosEquipa {
     Telemóvel/computador: quem tem a permissão e ligou os avisos. E-mail: os endereços indicados ou, sem eles, as
     contas com a permissão (sem o Administrador). Devolve quantos aparelhos e e-mails receberam.
   */
-  async avisar({ permissao, titulo, texto, ligacao = '/', assunto = '', emails = [] }) {
+  async avisar({ permissao, titulo, texto, ligacao = '/', assunto = '', emails = [], semEmail = false }) {
     const r = { aparelhos: 0, emails: 0 }
     try {
       const contas = await this.destinatarios(permissao)
       if (this.push) r.aparelhos = await this.#enviarPush(contas.map((u) => u.id), { titulo, texto, ligacao })
-      if (this.correio?.real) {
+      if (this.correio?.real && !semEmail) {
         const para = emails.length ? emails : contas.filter((u) => u.papel !== 'administrador').map((u) => u.email)
         for (const email of [...new Set(para)]) {
           const ok = await this.correio.enviar({ para: email, assunto: `[ESG] ${assunto || titulo}`, texto: `${titulo}\n\n${texto}\n\nAbra o sistema para tratar.\n\nEscola Superior de Guerra — aviso automático.` })
@@ -76,6 +76,16 @@ export class ServicoAvisosEquipa {
       this.registar({ nivel: 'erro', mensagem: 'Falha nos avisos à equipa', erro: e.message })
     }
     return r
+  }
+
+  /*
+    Um pedido de documento de um estudante (feito no portal): avisa a Repartição nos aparelhos (sem e-mail: são
+    muitos e já aparecem no menu). Só os pedidos por tratar e recentes (a primeira troca traz os antigos).
+  */
+  async pedidoDocumento(id, agora = new Date()) {
+    const p = await this.prisma.pedido.findUnique({ where: { id: Number(id) }, include: { estudante: { select: { nome: true } } } })
+    if (!p || p.estado !== 'pendente' || agora.getTime() - new Date(p.criadoEm).getTime() > 24 * 3600 * 1000) return null
+    return this.avisar({ permissao: 'academico.gerir', titulo: 'Novo pedido de documento', texto: `${p.estudante?.nome ?? 'Estudante'}: ${p.tipo}`, ligacao: '/academico/pedidos', semEmail: true })
   }
 
   // um aviso nos aparelhos destas contas (quem já escolheu a quem avisar)
