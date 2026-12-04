@@ -47,8 +47,61 @@ const estadoDe = (a) => (a.canceladoEm && !['realizado', 'faltou'].includes(a.es
 const conta = (a) => !['recusado', 'cancelado', 'faltou'].includes(estadoDe(a))
 
 export class ServicoAgendamentos {
-  constructor({ prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite = '', academico = null, privados = null }) {
-    Object.assign(this, { prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite, academico, privados })
+  constructor({ prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite = '', academico = null, privados = null, avisos = null }) {
+    // avisos: os avisos à equipa da biblioteca (só onde está a biblioteca; no servidor online não há a quem avisar)
+    Object.assign(this, { prisma, leitura, biblioteca, salas, correio, auditoria, relogio, tempoReal, urlSite, academico, privados, avisos })
+  }
+
+  // ---------- avisos à equipa: cada pedido novo, mesmo com o sistema fechado ----------
+
+  // os endereços de e-mail da biblioteca que recebem os pedidos novos (vazio = as contas da biblioteca)
+  async configAvisos(ctx) {
+    ctx.actor.exigir('biblioteca.ver')
+    const c = (await this.leitura.config('avisos')) ?? {}
+    return { emails: Array.isArray(c.emails) ? c.emails : [] }
+  }
+
+  async guardarConfigAvisos(ctx, { emails = [] }) {
+    ctx.actor.exigir('biblioteca.gerir')
+    const lista = [...new Set((Array.isArray(emails) ? emails : String(emails).split(/[,;\s]+/)).map((e) => String(e).trim().toLowerCase()).filter(Boolean))]
+    if (lista.length > 5) throw erro('emails', 'No máximo 5 endereços.')
+    for (const e of lista) if (e.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw erro('emails', `E-mail inválido: ${e}`)
+    await this.leitura.guardarConfig('avisos', { emails: lista })
+    await this.auditoria.registar(ctx, { acao: 'avisos_biblioteca', colecao: 'biblioteca', alvoTitulo: 'avisos dos pedidos de visita' })
+    return this.configAvisos(ctx)
+  }
+
+  async #avisarNovo(a) {
+    if (!this.avisos) return null
+    const c = (await this.leitura.config('avisos').catch(() => null)) ?? {}
+    const dia = a.data.split('-').reverse().join('/')
+    const quem = [TIPOS_VISITANTE[a.tipo], a.instituicao].filter(Boolean).join(' · ')
+    return this.avisos.avisar({
+      permissao: 'biblioteca.gerir',
+      titulo: 'Novo pedido de visita à biblioteca',
+      texto: `${a.nome}${quem ? ` (${quem})` : ''} — ${dia} às ${a.hora} · ${a.pessoas} pessoa(s)`,
+      assunto: `Novo pedido de visita à biblioteca: ${a.nome}, ${dia} às ${a.hora}`,
+      ligacao: '/biblioteca/visitas',
+      emails: Array.isArray(c.emails) ? c.emails : [],
+    })
+  }
+
+  /*
+    Um pedido feito no site chegou pela troca com o servidor online: avisa a equipa e as páginas abertas.
+    Só os pedidos por verificar e recentes (a primeira troca de uma instalação nova traz os antigos: não avisam).
+  */
+  async recebido(d) {
+    const a = d?.codigo ? await this.prisma.agendamentoBiblioteca.findUnique({ where: { codigo: String(d.codigo) } }) : null
+    if (!a) return null
+    this.tempoReal?.avisar('painel', { tipo: 'biblioteca' })
+    const recente = this.relogio.agora().getTime() - new Date(a.criadoEm).getTime() < 24 * 3600 * 1000
+    if (a.estado !== 'pendente' || a.canceladoEm || !recente) return null
+    return this.#avisarNovo(a)
+  }
+
+  contarPorVerificar(ctx) {
+    ctx.actor.exigir('biblioteca.ver')
+    return this.contarPorConfirmar()
   }
 
   // a credencial do estudante (PDF ou fotografia, até 8 MB): fica na pasta privada, como os outros ficheiros
@@ -212,6 +265,8 @@ export class ServicoAgendamentos {
     const a = await this.prisma.agendamentoBiblioteca.create({ data: { ...dados, pessoas, credencialId, codigo: await this.#codigo() } })
     await this.#email(a, 'pedido recebido', `Olá, ${a.nome}.\n\nRecebemos o seu pedido de visita. A biblioteca verifica os livros pedidos e o Comandante da Escola decide; guarde o código para consultar a resposta ou cancelar.`)
     this.tempoReal?.avisar('painel', { tipo: 'biblioteca' })
+    // o aviso não atrasa a resposta ao visitante
+    this.#avisarNovo(a).catch(() => {})
     return this.#publico(a)
   }
 
@@ -256,6 +311,10 @@ export class ServicoAgendamentos {
 
   contarPorConfirmar() {
     return this.prisma.agendamentoBiblioteca.count({ where: { estado: 'pendente', canceladoEm: null } })
+  }
+
+  contarEncaminhadas() {
+    return this.prisma.agendamentoBiblioteca.count({ where: { estado: 'encaminhado', canceladoEm: null } })
   }
 
   async #doPainel(id) {

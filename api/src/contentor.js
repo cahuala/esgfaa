@@ -97,6 +97,7 @@ import { ServicoCalendarioAcademico } from './aplicacao/academico/administracao/
 import { ServicoPedidos } from './aplicacao/academico/administracao/pedidos.js'
 import { ServicoAvisosGerais } from './aplicacao/academico/administracao/avisos.js'
 import { ServicoAvisosComandante } from './aplicacao/avisosComandante.js'
+import { ServicoAvisosEquipa } from './aplicacao/avisosEquipa.js'
 import { TempoReal } from './aplicacao/tempoReal.js'
 import { ApoioCadeiras } from './aplicacao/academico/partilhado/apoio.js'
 import { ServicoInscricoes } from './aplicacao/academico/administracao/inscricoes.js'
@@ -402,7 +403,10 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   if (servicos.administracaoEscolar?.turmas) servicos.administracaoEscolar.turmas.criarContaDoPessoal = (ctx, ref, papel) => servicos.utilizadores.criarDoPessoal(ctx, { ref, papel }, { directorDeCurso: true })
   servicos.procuraGeral = new ServicoProcuraGeral({ turmas: servicos.administracaoEscolar.turmas, biblioteca: r.biblioteca, leituraBiblioteca: r.bibliotecaLeitura, conteudos: r.conteudos, utilizadores: r.utilizadores })
   // visitas à biblioteca marcadas no site
-  servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico, academico: r.academico, privados })
+  // avisos a quem trabalha no painel (telemóvel, computador e e-mail), mesmo com o sistema fechado
+  servicos.avisosEquipa = new ServicoAvisosEquipa({ prisma, utilizadores: r.utilizadores, papeis: r.papeis, correio, push: notificacoes.push, registar: (x) => console.error(JSON.stringify(x)) })
+  // os pedidos de visita avisam a equipa da biblioteca onde ela está (no servidor online não há a quem avisar)
+  servicos.biblioteca.agendamentos = new ServicoAgendamentos({ prisma, leitura: r.bibliotecaLeitura, biblioteca: r.biblioteca, salas: servicos.biblioteca.leitura, correio, auditoria, relogio, tempoReal, urlSite: config.urlPublico, academico: r.academico, privados, avisos: config.sistema === 'online' ? null : servicos.avisosEquipa })
   servicos.biblioteca.doacoes = new ServicoDoacoesBiblioteca({ prisma, biblioteca: r.biblioteca, catalogo: servicos.biblioteca.catalogo, auditoria, relogio, fichasPessoal })
   servicos.avisosComandante = new ServicoAvisosComandante({ utilizadores: r.utilizadores, papeis: r.papeis, correio, registar: (x) => console.error(JSON.stringify(x)) })
   servicos.avisosComandante.ligar(auditoria)
@@ -411,7 +415,9 @@ export function criarContentor(config, { relogio = relogioSistema, esquema = nul
   const replicacao = !['completo', 'ciberseguranca'].includes(config.sistema) && config.replicacao.chave
     ? new Replicacao({ prisma: prismaBase, Prisma, sistema: config.sistema, chave: config.replicacao.chave, url: config.replicacao.url, pares: config.replicacao.pares, intervaloS: config.replicacao.intervaloS, urlBaseDados: config.urlBaseDados, privados, pastaUploads: config.pastaUploads, fetch: rede, registar: (x) => console.error(JSON.stringify(x)),
       // no servidor online: os avisos que chegam da Gestão Escolar vão logo para os telemóveis e as páginas abertas
-      aoCriar: config.sistema === 'online' ? (modelo, d) => (modelo === 'Notificacao' ? notificacoes.avisarRecebido(d) : null) : null })
+      // na Biblioteca: um pedido de visita feito no site chega pela troca e avisa logo a equipa (mesmo com o sistema fechado)
+      aoCriar: config.sistema === 'online' ? (modelo, d) => (modelo === 'Notificacao' ? notificacoes.avisarRecebido(d) : null)
+        : config.sistema === 'biblioteca' ? (modelo, d) => (modelo === 'AgendamentoBiblioteca' ? servicos.biblioteca.agendamentos.recebido(d) : null) : null })
     : null
   // a passagem da Cibersegurança (no Sistema de Cibersegurança e na instalação completa): verifica e entrega
   servicos.passagem = new ServicoPassagem({ destinos: config.ciberseguranca?.destinos ?? [], chaveCiber: config.ciberseguranca?.chave ?? '', chaveIntegracao: config.chaveIntegracaoPessoal, chaveReplicacao: config.replicacao.chave, monitor: servicos.seguranca.monitor, buscar: externos.buscarPassagem ?? fetch })

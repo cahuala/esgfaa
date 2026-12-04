@@ -21,12 +21,13 @@ const pelaRede = (online) => async (url, op) => {
 describe('Sistemas separados: Gestão Escolar, Gestão do Site e servidor online', () => {
   let escolar, site, online, biblioteca
   const avisos = []
+  const avisosBiblioteca = []
   const p = (amb) => amb.contentor.prisma
   before(async () => {
     online = await criarAmbiente({ env: { SISTEMA: 'online', REPLICACAO_CHAVE: CHAVE }, externos: { push: { chavePublica: 'x', enviar: async (s, n) => { avisos.push({ s: s.endpoint, ...n }); return 'ok' } } } })
     escolar = await criarAmbiente({ env: { SISTEMA: 'escolar', REPLICACAO_CHAVE: CHAVE, REPLICACAO_URL: 'https://portal.teste.ao' } })
     site = await criarAmbiente({ env: { SISTEMA: 'site', REPLICACAO_CHAVE: CHAVE, REPLICACAO_URL: 'https://portal.teste.ao' } })
-    biblioteca = await criarAmbiente({ env: { SISTEMA: 'biblioteca', REPLICACAO_CHAVE: CHAVE, REPLICACAO_URL: 'https://portal.teste.ao' } })
+    biblioteca = await criarAmbiente({ env: { SISTEMA: 'biblioteca', REPLICACAO_CHAVE: CHAVE, REPLICACAO_URL: 'https://portal.teste.ao' }, externos: { push: { chavePublica: 'chave-vapid', enviar: async (s, n) => { avisosBiblioteca.push({ s: s.endpoint, ...n }); return 'ok' } } } })
     for (const a of [online, escolar, site, biblioteca]) await a.contentor.replicacao.preparar()
     biblioteca.contentor.replicacao.buscar = pelaRede(online)
     escolar.contentor.replicacao.buscar = pelaRede(online)
@@ -167,12 +168,22 @@ describe('Sistemas separados: Gestão Escolar, Gestão do Site e servidor online
     assert.equal((await p(online).configuracaoBiblioteca.findUnique({ where: { chave: 'horario' } }))?.valor.nota, 'Aberta à segunda')
     assert.equal((await p(online).estanteBiblioteca.findUnique({ where: { id: est.id } }))?.codigo, 'A')
     assert.equal((await p(online).salaLeitura.findUnique({ where: { id: sala.id } }))?.ocupados, 7)
+    // o bibliotecário ligou os avisos no telemóvel (sem o sistema aberto, recebe cada pedido novo)
+    const bib = biblioteca.com((await biblioteca.criarUtilizador('bibliotecario')).token)
+    assert.equal((await bib.get('/api/admin/avisos/chave').expect(200)).body.chave, 'chave-vapid')
+    assert.equal((await bib.post('/api/admin/avisos/subscricao').send({ endpoint: 'https://push.teste/bib-1', keys: { p256dh: 'p', auth: 'a' }, aparelho: 'Android · Chrome' }).expect(200)).body.aparelhos, 1)
+    await bib.post('/api/admin/avisos/experimentar').expect(200)
+    assert.equal(avisosBiblioteca.pop().titulo, 'Avisos ligados')
     // a visita marcada no site e a sugestão do portal chegam à Biblioteca
     const conta = await p(online).contaPortal.findFirst({ where: { numero: 'E2026-0001' } })
     const ag = await p(online).agendamentoBiblioteca.create({ data: { codigo: 'ABCD2345', nome: 'Visitante', documento: 'BI123456', data: '2026-12-01', hora: '10:00', pessoas: 2 } })
     const sg = await p(online).sugestaoBiblioteca.create({ data: { contaId: conta.id, nome: conta.nome, titulo: 'Da Guerra' } })
     await biblioteca.contentor.replicacao.trocar()
     assert.ok(await p(biblioteca).agendamentoBiblioteca.findUnique({ where: { id: ag.id } }), 'a visita chegou à Biblioteca')
+    for (let i = 0; i < 50 && !avisosBiblioteca.length; i++) await new Promise((r) => setTimeout(r, 20))
+    assert.deepEqual(avisosBiblioteca.map((x) => [x.s, x.titulo, x.ligacao]), [['https://push.teste/bib-1', 'Novo pedido de visita à biblioteca', '/biblioteca/visitas']])
+    assert.match(avisosBiblioteca[0].texto, /Visitante — 01\/12\/2026 às 10:00 · 2 pessoa/)
+    assert.equal((await bib.get('/api/admin/biblioteca/agendamentos/contagem').expect(200)).body.porVerificar, 1)
     assert.ok(await p(biblioteca).sugestaoBiblioteca.findUnique({ where: { id: sg.id } }), 'a sugestão chegou à Biblioteca')
     // a decisão da Biblioteca volta ao online (o visitante vê-a no site com o código)
     await p(biblioteca).agendamentoBiblioteca.update({ where: { id: ag.id }, data: { estado: 'confirmado', resposta: 'Esperamos por si.' } })

@@ -194,6 +194,13 @@ describe('biblioteca: visitas marcadas no site (sem conta)', () => {
     assert.equal(mes.dias.find((d) => d.data === '2026-11-08').fechado, true) // domingo
   })
 
+  it('os e-mails que recebem os pedidos novos: a biblioteca escolhe (até 5, válidos)', async () => {
+    assert.deepEqual((await bib.get('/api/admin/biblioteca/agendamentos/avisos').expect(200)).body.emails, [])
+    assert.match((await bib.put('/api/admin/biblioteca/agendamentos/avisos').send({ emails: ['nao-e-email'] })).body.erro, /E-mail inválido/)
+    assert.deepEqual((await bib.put('/api/admin/biblioteca/agendamentos/avisos').send({ emails: ['Biblioteca@ESG.ao', 'biblioteca@esg.ao'] }).expect(200)).body.emails, ['biblioteca@esg.ao'])
+    assert.equal((await bib.get('/api/admin/avisos').expect(200)).body.aparelhos, 0)
+  })
+
   it('o visitante vê as horas livres, pede, consulta e cancela pelo código; a biblioteca confirma e regista a chegada', async () => {
     const hoje = (await amb.http().get('/api/publico/biblioteca/disponibilidade?data=2026-11-02').expect(200)).body
     assert.equal(hoje.horas[0].hora, '11:00') // as horas já passadas (e a próxima meia hora) não aparecem

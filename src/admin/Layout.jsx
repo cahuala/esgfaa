@@ -179,6 +179,17 @@ function Layout({ children }) {
     window.addEventListener('esg-comentarios', contar)
     return () => { clearInterval(id); window.removeEventListener('esg-comentarios', contar) }
   }, [revComentarios])
+  // pedidos de visita à biblioteca à espera de verificação (contador em «Visitas marcadas»)
+  const [visitasPorVerificar, setVisitasPorVerificar] = useState(0)
+  const verBiblioteca = pode('biblioteca.ver')
+  useEffect(() => {
+    if (!verBiblioteca) return undefined
+    const contar = () => api('/biblioteca/agendamentos/contagem').then((r) => setVisitasPorVerificar(r.porVerificar)).catch(() => {})
+    contar()
+    const id = setInterval(contar, 120_000)
+    window.addEventListener('esg-tempo-real', contar)
+    return () => { clearInterval(id); window.removeEventListener('esg-tempo-real', contar) }
+  }, [verBiblioteca])
   // avisos instantâneos: quando algo muda, os contadores e a página aberta voltam a pedir os dados
   useEffect(() => ouvirTempoReal(`${API_URL}/api/admin/eventos`, () => comSessao(), () => {
     for (const e of ['esg-contactos', 'esg-pendentes', 'esg-publicacoes', 'esg-comentarios', 'esg-tempo-real']) window.dispatchEvent(new Event(e))
@@ -365,7 +376,7 @@ function Layout({ children }) {
               { para: '/biblioteca/salas', icone: 'fa-book-reader', texto: tx('Salas de leitura'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/estantes', icone: 'fa-th', texto: tx('Estantes e prateleiras'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/espaco', icone: 'fa-clock', texto: tx('Horário e planta'), ver: pode('biblioteca.ver') },
-              { para: '/biblioteca/visitas', icone: 'fa-calendar-check', texto: tx('Visitas marcadas'), ver: pode('biblioteca.ver') },
+              { para: '/biblioteca/visitas', icone: 'fa-calendar-check', texto: tx('Visitas marcadas'), ver: pode('biblioteca.ver'), contador: visitasPorVerificar },
               { para: '/biblioteca/leitores', icone: 'fa-id-card', texto: tx('Leitores'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/sugestoes', icone: 'fa-lightbulb', texto: tx('Sugestões de aquisição'), ver: pode('biblioteca.ver') },
               { para: '/biblioteca/inventario', icone: 'fa-clipboard-check', texto: tx('Inventário'), ver: pode('biblioteca.ver') },

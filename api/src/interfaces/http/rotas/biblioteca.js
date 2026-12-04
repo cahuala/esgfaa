@@ -96,6 +96,10 @@ export function rotasBiblioteca({ servicos, config, privados }) {
 
   // visitas marcadas no site: a lista (com a verificação dos livros), encaminhar ao Comandante, «chegou» e «faltou»
   const ag = servicos.biblioteca.agendamentos
+  r.get('/agendamentos/contagem', async (req, res) => res.json({ porVerificar: await ag.contarPorVerificar(ctx(req)) }))
+  // os e-mails que recebem cada pedido novo (além dos avisos no telemóvel de quem os ligou)
+  r.get('/agendamentos/avisos', async (req, res) => res.json(await ag.configAvisos(ctx(req))))
+  r.put('/agendamentos/avisos', validar({ body: z.object({ emails: z.array(z.string().max(150)).max(10) }) }), async (req, res) => res.json(await ag.guardarConfigAvisos(ctx(req), req.dados.body)))
   r.get('/agendamentos', validar({ query: z.object({ de: z.string().max(10).optional(), ate: z.string().max(10).optional(), estado: z.string().max(20).default('') }) }), async (req, res) => res.json(await ag.listar(ctx(req), req.dados.query)))
   r.post('/agendamentos/:id/encaminhar', validar({ params: pId, body: z.object({ parecer: z.string().max(900).optional(), livros: z.array(z.object({ titulo: z.string().max(250), temos: z.boolean(), nota: z.string().max(250).optional() })).max(10).optional() }) }), async (req, res) => res.json(await ag.encaminhar(ctx(req), req.dados.params.id, req.dados.body)))
   r.get('/agendamentos/:id/credencial', validar({ params: pId }), async (req, res) => enviarFicheiro(req, res, await ag.credencial(ctx(req), req.dados.params.id)))

@@ -183,7 +183,10 @@ export function rotasComandante({ servicos, config, sistema, contentor }) {
         temBiblioteca ? tentar(async () => {
           const d = await servicos.biblioteca.catalogo.resumo(c)
           const CAMPOS = ['obras', 'exemplares', 'ativos', 'atrasados', 'digitais', 'reservas', 'fisicas', 'perdidos', 'danificados', 'emprestimosMes', 'leitores', 'novasMes', 'porTipo']
-          return { ...Object.fromEntries(CAMPOS.map((k) => [k, d[k] ?? null])), nomesTipos: d.tipos ?? {} }
+          // as visitas marcadas no site: à espera da biblioteca (verificar os livros) e já encaminhadas ao Comandante
+          const visitasPorVerificar = await servicos.biblioteca.agendamentos.contarPorConfirmar()
+          const visitasPorDecidir = await servicos.biblioteca.agendamentos.contarEncaminhadas()
+          return { ...Object.fromEntries(CAMPOS.map((k) => [k, d[k] ?? null])), nomesTipos: d.tipos ?? {}, visitasPorVerificar, visitasPorDecidir }
         }) : null,
         sistema === 'revista' ? tentar(() => servicos.revista.resumo(c)) : null,
       ])

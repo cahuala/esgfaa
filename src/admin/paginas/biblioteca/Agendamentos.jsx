@@ -4,6 +4,7 @@ import { useSessao } from '../../sessaoContexto'
 import { Aviso, CabecalhoPagina, Carregando, Erro, Janela, Painel } from '../../componentes/Ui'
 import { descarregarCsv } from '../academico/documentos/csv'
 import { t as tx, localAtual } from '../../../i18n/linguas'
+import AvisosVisitas, { BotaoAvisos } from './AvisosVisitas'
 
 const COR = { pendente: 'bg-warning text-dark', encaminhado: 'bg-purple', confirmado: 'bg-success', recusado: 'bg-secondary', realizado: 'bg-info', faltou: 'bg-danger', cancelado: 'bg-light text-dark border' }
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -26,10 +27,14 @@ export default function Agendamentos() {
   const [aviso, setAviso] = useState(null)
   const [encaminhar, setEncaminhar] = useState(null) // { a, livros: [{ titulo, temos, nota }], parecer }
   const [chegou, setChegou] = useState(null) // { a, salaId }
+  const [avisos, setAvisos] = useState(false)
+  const [vezAvisos, setVezAvisos] = useState(0)
   const falhou = useCallback((e) => setAviso({ tipo: 'erro', texto: e.message }), [])
   const verCredencial = (a) => obterFicheiro(`/biblioteca/agendamentos/${a.id}/credencial?ver=1`, `credencial-${a.codigo}`, { abrir: true }).catch(falhou)
   const carregar = useCallback(() => api(`/biblioteca/agendamentos?de=${de}&ate=${ate}&estado=${estado}`).then((r) => { setErro(''); setD(r) }).catch((e) => setErro(e.message)), [de, ate, estado])
   useEffect(() => { carregar() }, [carregar])
+  // um pedido novo (no site ou pela troca com o servidor online) aparece logo, sem recarregar a página
+  useEffect(() => { window.addEventListener('esg-tempo-real', carregar); return () => window.removeEventListener('esg-tempo-real', carregar) }, [carregar])
   useEffect(() => { api('/biblioteca/salas').then((r) => setSalas(r.salas.filter((s) => s.ativa))).catch(() => {}) }, [])
 
   const abrirEncaminhar = (a) => setEncaminhar({ a, parecer: '', livros: (a.verificacao ?? []).map((v) => ({ titulo: v.titulo, temos: v.disponiveis > 0, nota: v.encontrado ? tx('{0} de {1} disponível(eis){2}', { 0: v.disponiveis, 1: v.exemplares, 2: v.digital ? tx(' · tem versão digital') : '' }) : tx('não está no catálogo') })) })
@@ -44,9 +49,11 @@ export default function Agendamentos() {
   return (
     <>
       <CabecalhoPagina titulo={tx('Visitas marcadas')} subtitulo={tx('pedidos de visita feitos no site')} migalhas={[{ rotulo: tx('Biblioteca'), para: '/biblioteca' }, { rotulo: tx('Visitas marcadas') }]}>
+        <BotaoAvisos key={vezAvisos} onAbrir={() => setAvisos(true)} />
         {d.agendamentos.length > 0 && <button type="button" className="btn btn-white" onClick={() => descarregarCsv(`visitas-${de}-${ate}`, [['Dia', 'Hora', 'Nome', 'Documento', 'Instituição', 'Telefone', 'E-mail', 'Pessoas', 'Motivo', 'Estado', 'Resposta'], ...d.agendamentos.map((a) => [a.data, a.hora, a.nome, a.documento, a.instituicao, a.contacto, a.email, a.pessoas, a.motivo, a.estadoTexto, a.resposta])])}><i className="fa fa-file-excel me-1 text-success" />{tx('Excel')}</button>}
       </CabecalhoPagina>
       <Aviso aviso={aviso} onFechar={() => setAviso(null)} />
+      {avisos && <AvisosVisitas gere={gere} onFechar={() => { setAvisos(false); setVezAvisos((n) => n + 1) }} />}
       {d.porVerificar > 0 && <div className="alert alert-warning"><i className="fa fa-hourglass-half me-2" />{tx('{0} pedido(s) por verificar e encaminhar ao Comandante.', { 0: d.porVerificar })}</div>}
       <Painel titulo={tx('Pedidos ({0})', { 0: d.agendamentos.length })} corpo={false}>
         <div className="p-3 d-flex flex-wrap gap-2 align-items-end border-bottom">

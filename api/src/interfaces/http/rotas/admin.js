@@ -104,6 +104,15 @@ export function rotasAdmin({ servicos, config, armazenamento, privados }) {
   })
   r.post('/utilizadores/:id/2fa/repor', validar({ params: pNumero }), async (req, res) => res.json(await df.repor(ctx(req), req.dados.params.id)))
 
+  // ---------- avisos neste aparelho (telemóvel ou computador), mesmo com o sistema fechado ----------
+  const av = servicos.avisosEquipa
+  const subscricao = z.object({ endpoint: z.string().max(1000), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }), aparelho: z.string().max(80).optional() }).passthrough()
+  r.get('/avisos', async (req, res) => res.json(await av.estado(ctx(req))))
+  r.get('/avisos/chave', async (req, res) => res.json(av.chave()))
+  r.post('/avisos/subscricao', validar({ body: subscricao }), async (req, res) => res.json(await av.subscrever(ctx(req), req.dados.body)))
+  r.delete('/avisos/subscricao', validar({ body: z.object({ endpoint: z.string().max(1000) }) }), async (req, res) => res.json(await av.cancelar(ctx(req), req.dados.body)))
+  r.post('/avisos/experimentar', async (req, res) => res.json(await av.experimentar(ctx(req))))
+
   // ---------- painel e estatísticas ----------
 
   r.get('/painel', async (req, res) => res.json(await servicos.estatisticas.painel(ctx(req))))

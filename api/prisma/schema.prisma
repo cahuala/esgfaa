@@ -74,9 +74,25 @@ model Utilizador {
   anoTrabalho        String       @default("") @map("ano_trabalho")
   edicoes            Item[]       @relation("edicoes")
   doisFatores        DoisFatores?
+  subscricoesPainel  SubscricaoPainel[]
 
   @@index([papel])
   @@map("utilizadores")
+}
+
+// avisos no telemóvel e no computador de quem trabalha no painel (Web Push): um aparelho por linha
+model SubscricaoPainel {
+  id           Int        @id @default(autoincrement())
+  utilizadorId Int        @map("utilizador_id")
+  endpoint     String     @unique
+  p256dh       String
+  auth         String
+  aparelho     String     @default("")
+  criadaEm     DateTime   @default(now()) @map("criada_em") @db.Timestamptz(3)
+  utilizador   Utilizador @relation(fields: [utilizadorId], references: [id], onDelete: Cascade)
+
+  @@index([utilizadorId])
+  @@map("subscricoes_painel")
 }
 
 // verificação em dois passos (TOTP) de uma conta do painel; o segredo fica cifrado (DADOS_CHAVE)

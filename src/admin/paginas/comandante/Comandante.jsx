@@ -150,6 +150,8 @@ function VisaoGeral({ d, itens }) {
             <CartaoEstado coluna="col-6" icone="fa-exchange-alt" titulo={tx('Empréstimos')} valor={n(bib.ativos)} dica={tx('{0} este mês', { 0: n(bib.emprestimosMes) })} para="/" />
             <CartaoEstado coluna="col-6" icone="fa-clock" titulo={tx('Em atraso')} valor={n(bib.atrasados)} alerta={bib.atrasados > 0} para="/" />
             <CartaoEstado coluna="col-6" icone="fa-id-badge" titulo={tx('Leitores')} valor={n(bib.leitores)} dica={tx('{0} reserva(s)', { 0: n(bib.reservas) })} para="/" />
+            {bib.visitasPorVerificar !== undefined && <CartaoEstado coluna="col-6" icone="fa-calendar-check" titulo={tx('Visitas por verificar')} valor={n(bib.visitasPorVerificar)} dica={tx('pedidos do site na biblioteca')} alerta={bib.visitasPorVerificar > 0} para="/" />}
+            {bib.visitasPorDecidir !== undefined && <CartaoEstado coluna="col-6" icone="fa-gavel" titulo={tx('Visitas por decidir')} valor={n(bib.visitasPorDecidir)} dica={tx('encaminhadas ao Comandante')} alerta={bib.visitasPorDecidir > 0} para="/decidir" />}
           </div>
         </Painel></div>}
         {rev && <div className="col-xl-4 col-lg-6"><Painel titulo={<><i className="fa fa-newspaper me-2" style={{ color: CORES.revista }} />{tx('A revista (Angola — Rússia)')}</>}>

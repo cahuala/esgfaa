@@ -5,12 +5,12 @@ import { criarAmbiente } from '../apoio/ambiente.js'
 
 /*
   As regras não ficam só no ecrã: todas as rotas de leitura do painel (/api/admin) chamadas com papéis de poucas
-  permissões (Redactor, Moderador, Analista). Só respondem com dados as que são de todos (o próprio perfil, o painel,
+  permissões (Redactor, Moderador, Analista). Só respondem com dados as que são de todos (o próprio perfil, os avisos nos seus aparelhos, o painel,
   as contagens) ou as da permissão do papel; qualquer outra que abra é uma regra que só estava no menu.
 */
 const FICHEIROS = { 'admin.js': '/api/admin', 'secretaria.js': '/api/admin/academico', 'biblioteca.js': '/api/admin/biblioteca', 'integridade.js': '/api/admin/integridade', 'traducoes.js': '/api/admin/traducoes' }
 const PERMITIDAS = new Set([
-  ...['redator', 'moderador', 'analista'].flatMap((p) => ['/api/admin/desafio', '/api/admin/eu', '/api/admin/eu/privacidade', '/api/admin/eu/2fa', '/api/admin/painel', '/api/admin/publicacoes/contagem', '/api/admin/contactos/novas', '/api/admin/comentarios/contagem', '/api/admin/academico/pendentes'].map((r) => `${p} ${r}`)),
+  ...['redator', 'moderador', 'analista'].flatMap((p) => ['/api/admin/desafio', '/api/admin/eu', '/api/admin/eu/privacidade', '/api/admin/eu/2fa', '/api/admin/avisos', '/api/admin/avisos/chave', '/api/admin/painel', '/api/admin/publicacoes/contagem', '/api/admin/contactos/novas', '/api/admin/comentarios/contagem', '/api/admin/academico/pendentes'].map((r) => `${p} ${r}`)),
   'redator /api/admin/comentarios', 'moderador /api/admin/comentarios', 'analista /api/admin/estatisticas',
 ])
 
